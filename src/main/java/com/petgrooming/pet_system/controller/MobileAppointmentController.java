@@ -237,10 +237,8 @@ public class MobileAppointmentController {
         model.addAttribute("a", a);
         model.addAttribute("card", cards.toCard(a, LocalDate.now()));
         model.addAttribute("pet", pet);
-        model.addAttribute("mainItems", items.stream()
-                .filter(i -> !"OTHER".equals(i.getPerformanceCategory())).toList());
-        model.addAttribute("otherItems", items.stream()
-                .filter(i -> "OTHER".equals(i.getPerformanceCategory())).toList());
+        model.addAttribute("mainItems", items.stream().filter(i -> !GroomingMenuFilter.isOtherAddon(i)).toList());
+        model.addAttribute("otherItems", items.stream().filter(GroomingMenuFilter::isOtherAddon).toList());
         model.addAttribute("preselected", preselected);
         model.addAttribute("staffOptions", view.staffOptions()); // 開單可選經手人
         model.addAttribute("activeTab", "appointments");
