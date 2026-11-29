@@ -337,6 +337,15 @@
                     <button type="submit" class="btn btn-outline"
                             style="padding:3px 10px; font-size:12px; color:#c62828; border-color:#c67a5c;">💸 退款</button>
                   </form>
+
+                  <!-- 還沒結帳：可取消（開錯單、客人不買了） -->
+                  <form th:unless="${o.paid}"
+                        th:action="@{/admin/walk-in-orders/{id}/cancel(id=${o.id})}" method="post"
+                        onsubmit="return confirm('確定要取消這張現場單嗎？取消後此筆紀錄會直接刪除。');"
+                        style="margin-top:4px;">
+                    <button type="submit" class="btn btn-outline"
+                            style="padding:3px 10px; font-size:12px; color:#c62828; border-color:#c67a5c;">🗑 取消</button>
+                  </form>
                 </td>
                 <td th:text="${o.createdBy}"></td>
               </tr>
