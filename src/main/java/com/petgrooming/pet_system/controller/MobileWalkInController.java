@@ -138,8 +138,8 @@ public class MobileWalkInController {
         model.addAttribute("petSpecies", selectedPet != null ? view.speciesKey(selectedPet.getPetType().name()) : "other");
         model.addAttribute("petInitial", selectedPet != null ? view.initial(selectedPet.getName(), "?")
                 : (hasMember ? view.initial(memberName, "?") : "客"));
-        model.addAttribute("mainItems", menu.stream().filter(i -> !"OTHER".equals(i.getPerformanceCategory())).toList());
-        model.addAttribute("otherItems", menu.stream().filter(i -> "OTHER".equals(i.getPerformanceCategory())).toList());
+        model.addAttribute("mainItems", menu.stream().filter(i -> !GroomingMenuFilter.isOtherAddon(i)).toList());
+        model.addAttribute("otherItems", menu.stream().filter(GroomingMenuFilter::isOtherAddon).toList());
         model.addAttribute("suggestedCode", walkInViews.suggestItemCode(selectedPet, all, menu));
         model.addAttribute("staffOptions", view.staffOptions());
         model.addAttribute("meId", user.getId());

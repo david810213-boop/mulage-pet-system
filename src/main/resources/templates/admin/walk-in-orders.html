@@ -352,9 +352,10 @@
       // 可加購的零售商品清單
       const RETAIL_PRODUCTS = /*[[${retailProducts}]]*/ [];
       // 預設只給「會計積分」的項目；勾選/選到「特殊項目」(SPECIAL) 之後，
-      // 才把不計分的加購/調理項目 (OTHER) 加進所有列的下拉選單裡。
-      const POINT_ITEMS = GROOMING_ITEMS.filter(function (i) { return i.performanceCategory !== 'OTHER'; });
-      const OTHER_ITEMS = GROOMING_ITEMS.filter(function (i) { return i.performanceCategory === 'OTHER'; });
+      // 才把不計分的加購 (OTHER) 加進所有列的下拉選單裡。
+      // 依體型的定制調理加購（tierAddon）是精緻洗的常規加購，基礎調理雖然 0 分也要一開始就能選。
+      const POINT_ITEMS = GROOMING_ITEMS.filter(function (i) { return i.performanceCategory !== 'OTHER' || i.tierAddon; });
+      const OTHER_ITEMS = GROOMING_ITEMS.filter(function (i) { return i.performanceCategory === 'OTHER' && !i.tierAddon; });
       let otherItemsUnlocked = false;
 
       function appendItemOptions(select, items) {

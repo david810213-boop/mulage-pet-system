@@ -217,7 +217,7 @@
               >
                 <label
                   th:each="item : ${groomingItems}"
-                  th:if="${item.performanceCategory != 'OTHER'}"
+                  th:if="${item.performanceCategory != 'OTHER' or item.tierAddon}"
                   th:class="${item.performanceCategory == 'SPECIAL'} ? 'special-trigger-label' : ''"
                   th:attr="data-requires-existing=${item.requiresExistingCustomer},data-applicable-pet-type=${item.applicablePetType},data-item-id=${item.id},data-dog-weight-tier=${item.dogWeightTier},data-dog-coat-length=${item.dogCoatLength},data-cat-coat-category=${item.catCoatCategory},data-tier-addon=${item.tierAddon}"
                   style="
@@ -278,7 +278,7 @@
                 >
                   <label
                     th:each="item : ${groomingItems}"
-                    th:if="${item.performanceCategory == 'OTHER'}"
+                    th:if="${item.performanceCategory == 'OTHER' and !item.tierAddon}"
                     th:attr="data-requires-existing=${item.requiresExistingCustomer},data-applicable-pet-type=${item.applicablePetType},data-item-id=${item.id},data-dog-weight-tier=${item.dogWeightTier},data-dog-coat-length=${item.dogCoatLength},data-cat-coat-category=${item.catCoatCategory},data-tier-addon=${item.tierAddon}"
                     style="
                       display: flex;
