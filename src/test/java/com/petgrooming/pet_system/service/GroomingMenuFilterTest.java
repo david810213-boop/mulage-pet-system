@@ -101,6 +101,20 @@ class GroomingMenuFilterTest {
         assertThat(filter.needsWeight("DOG", null)).isFalse();
     }
 
+    @Test
+    void zeroPointCareAddonStaysInMainItemsButOtherAddonsAreTucked() {
+        GroomingItemResponse basicCare = addon(20L, "SMALL", "LONG");
+        basicCare.setPerformanceCategory("OTHER");
+        GroomingItemResponse partialTrim = item(21L, "DOG", null, null, null);
+        partialTrim.setPerformanceCategory("OTHER");
+        GroomingItemResponse bath = item(22L, "DOG", "SMALL", "LONG", null);
+        bath.setPerformanceCategory("BATH_DOG_S");
+
+        assertThat(GroomingMenuFilter.isOtherAddon(basicCare)).isFalse();
+        assertThat(GroomingMenuFilter.isOtherAddon(bath)).isFalse();
+        assertThat(GroomingMenuFilter.isOtherAddon(partialTrim)).isTrue();
+    }
+
     private static PetResponse dog(Double weight, CoatType coat) {
         PetResponse dog = new PetResponse();
         dog.setWeight(weight);

@@ -15,6 +15,14 @@ import java.util.List;
 public class GroomingMenuFilter {
 
     /**
+     * 開單選單收在「其他加購（不計積分）」的項目。依體型的定制調理加購是精緻洗的常規加購，
+     * 基礎調理雖然 0 分（分類 OTHER）也放在主要項目，跟 AD、HC 一起。
+     */
+    public static boolean isOtherAddon(GroomingItemResponse item) {
+        return "OTHER".equals(item.getPerformanceCategory()) && !item.isTierAddon();
+    }
+
+    /**
      * 「僅限既有客戶」＋「適用物種」篩選。
      */
     public List<GroomingItemResponse> filterFor(List<GroomingItemResponse> items,

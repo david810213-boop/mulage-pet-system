@@ -84,7 +84,7 @@
               >
                 <label
                   th:each="item : ${groomingItems}"
-                  th:if="${item.performanceCategory != 'OTHER'}"
+                  th:if="${item.performanceCategory != 'OTHER' or item.tierAddon}"
                   style="
                     display: flex;
                     flex-wrap: wrap;
@@ -139,7 +139,7 @@
                 >
                   <label
                     th:each="item : ${groomingItems}"
-                    th:if="${item.performanceCategory == 'OTHER'}"
+                    th:if="${item.performanceCategory == 'OTHER' and !item.tierAddon}"
                     style="
                       display: flex;
                       flex-wrap: wrap;
