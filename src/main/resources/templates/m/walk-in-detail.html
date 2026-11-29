@@ -91,6 +91,10 @@
         data-confirm="確定要退款嗎？退款後這張現場單會直接刪除，需要重新開單。">
     <button type="submit" class="btn ghost-danger">退款</button>
   </form>
+  <form th:if="${stage != 'done'}" method="post" th:action="@{/m/walk-in/{id}/cancel(id=${o.id})}" class="btn-row js-once"
+        data-confirm="確定要取消這張現場單嗎？取消後會直接刪除。">
+    <button type="submit" class="btn ghost-danger">取消這張單</button>
+  </form>
 </div>
 
 <th:block th:replace="~{m/fragments/app :: weightReminder}"></th:block>

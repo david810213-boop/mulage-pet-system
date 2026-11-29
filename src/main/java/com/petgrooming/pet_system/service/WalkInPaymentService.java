@@ -190,17 +190,49 @@ public class WalkInPaymentService {
                     "現場單 #" + orderId + " 退款");
         }
 
-        // 2. 刪除這張單已經記過的所有績效積分（接進/完成/接出/服務項目）
-        List<PerformanceRecord> records =
-                performanceRecordRepository.findByWalkInOrderId(orderId);
+        // 2. 結帳時扣掉的零售商品庫存補回：退款會刪單重開，不補回的話重開結帳會再扣一次
+        restoreRetailStock(order);
+        deleteOrderAndPoints(order);
+        log.info("現場單 #{} 已退款並刪除，操作人：{}", orderId, username);
+    }
+
+    // ── 取消：還沒結帳的現場單（開錯單、客人不買了）──────────────────────
+    // 已結帳的要走退款。匯款待對帳的單在送出結帳時已經扣過庫存，取消時補回。
+    @Transactional
+    public void cancel(Long orderId, String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到使用者"));
+        if (!user.isStaffOrAdmin()) {
+            throw new PaymentException(ErrorCode.FORBIDDEN, "權限不足：僅店家 / 員工可取消現場單");
+        }
+        boolean paid = lockPaid(orderId);
+        WalkInOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
+        if (paid) {
+            throw new PaymentException("此單已結帳，請改用退款");
+        }
+        if (order.getPaymentMethod() == PaymentMethod.WIRE_TRANSFER) {
+            restoreRetailStock(order);
+        }
+        deleteOrderAndPoints(order);
+        log.info("現場單 #{} 未結帳取消並刪除，操作人：{}", orderId, username);
+    }
+
+    private void restoreRetailStock(WalkInOrder order) {
+        for (WalkInOrderItem item : order.getItems()) {
+            if (item.getRetailProductId() != null) {
+                retailProductService.adjustStock(item.getRetailProductId(), 1);
+            }
+        }
+    }
+
+    // 經手人的積分在指定經手人當下就發放，刪單時一併刪除；items 有 cascade + orphanRemoval
+    private void deleteOrderAndPoints(WalkInOrder order) {
+        List<PerformanceRecord> records = performanceRecordRepository.findByWalkInOrderId(order.getId());
         if (!records.isEmpty()) {
             performanceRecordRepository.deleteAll(records);
         }
-
-        // 3. 直接刪除整筆現場單（items 設定了 cascade + orphanRemoval，會一併刪除）
         orderRepository.delete(order);
-
-        log.info("現場單 #{} 已退款並刪除，操作人：{}", orderId, username);
     }
 
     // 消費明細要能看出每個項目實際套用的是回洗優惠還是會員折扣，
