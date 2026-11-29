@@ -437,4 +437,18 @@ public class WalkInOrderMvcController {
         }
         return "redirect:/admin/walk-in-orders";
     }
+
+    // ── POST /admin/walk-in-orders/{id}/cancel：還沒結帳的單直接取消刪除 ──
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/{id}/cancel")
+    public String cancel(@PathVariable Long id, RedirectAttributes ra, @CurrentUser User user) {
+        try {
+            walkInPaymentService.cancel(id, user.getUsername());
+            operationLogService.log(user, "WALKIN", "CANCEL_WALKIN", "現場單 #" + id, null);
+            ra.addFlashAttribute("successMsg", "已取消並刪除現場單 #" + id);
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("errorMsg", "取消失敗：" + e.getMessage());
+        }
+        return "redirect:/admin/walk-in-orders";
+    }
 }

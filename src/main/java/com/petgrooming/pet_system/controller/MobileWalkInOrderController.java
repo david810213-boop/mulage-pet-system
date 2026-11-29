@@ -119,6 +119,12 @@ public class MobileWalkInOrderController {
                 u -> walkInPaymentService.refund(id, u.getUsername()), "/m/walk-in");
     }
 
+    @PostMapping("/{id}/cancel")
+    public String cancel(@PathVariable Long id, HttpServletRequest request, RedirectAttributes ra) {
+        return runAction(id, request, ra, "CANCEL_WALKIN", "已取消並刪除這張現場單",
+                u -> walkInPaymentService.cancel(id, u.getUsername()), "/m/walk-in");
+    }
+
     @PostMapping("/{id}/items/{itemId}/operator")
     public String fillOperator(@PathVariable Long id, @PathVariable Long itemId,
             @RequestParam(required = false) Long staffId,

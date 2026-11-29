@@ -75,6 +75,7 @@ public class OperationLog {
             // 預約
             Map.entry("BOOK", "建立預約"),
             Map.entry("CANCEL", "取消預約"),
+            Map.entry("CANCEL_WALKIN", "取消現場單"),
             Map.entry("CONFIRM", "確認預約"),
             Map.entry("CHECKIN_ORDER", "現場開單（依預約）"),
             Map.entry("START", "開始服務"),
