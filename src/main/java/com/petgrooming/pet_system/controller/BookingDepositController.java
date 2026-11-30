@@ -7,6 +7,7 @@ import com.petgrooming.pet_system.dto.DepositStatusResponse;
 import com.petgrooming.pet_system.exception.AuthException;
 import com.petgrooming.pet_system.service.AppointmentService;
 import com.petgrooming.pet_system.service.BookingDepositService;
+import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -31,12 +32,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingDepositController {
 
     private final BookingDepositService bookingDepositService;
+    private final OnlineBookingService onlineBookingService;
     private final OperationLogService operationLogService;
 
-    /** 線上可預約的最早日期（三日後），LIFF 預約頁的日期選擇器用。 */
+    /** 線上預約是否開放與最早可預約日期（三日後），LIFF 預約頁進入時檢查、日期選擇器用。 */
     @GetMapping("/api/appointments/booking-window")
-    public ResponseEntity<Map<String, String>> bookingWindow() {
-        return ResponseEntity.ok(Map.of("earliestDate", AppointmentService.earliestOnlineBookingDate().toString()));
+    public ResponseEntity<Map<String, Object>> bookingWindow() {
+        boolean enabled = onlineBookingService.isEnabled();
+        return ResponseEntity.ok(Map.of(
+                "earliestDate", AppointmentService.earliestOnlineBookingDate().toString(),
+                "onlineBookingEnabled", enabled,
+                "closedMessage", enabled ? "" : OnlineBookingService.CLOSED_MESSAGE));
     }
 
     @GetMapping("/api/me/deposits/preview")

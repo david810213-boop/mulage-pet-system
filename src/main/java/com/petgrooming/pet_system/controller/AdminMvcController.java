@@ -13,6 +13,8 @@ import com.petgrooming.pet_system.export.ExcelSupport;
 import com.petgrooming.pet_system.export.FinancialReportExcel;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinancialReportService;
+import com.petgrooming.pet_system.service.OnlineBookingService;
+import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
 
@@ -44,12 +46,15 @@ public class AdminMvcController {
     // 存檔後回到原本的區塊，不用從頁首重新往下捲
     private static final String STAFF_SECTION = "redirect:/admin#staff";
     private static final String ITEMS_SECTION = "redirect:/admin#items";
+    private static final String BOOKING_SECTION = "redirect:/admin#online-booking";
     private static final List<Integer> POINT_OPTIONS = List.of(0, 5, 10, 15, 20, 25, 30, 35);
 
 
     private final UserService userService;
     private final FinancialReportService financialReportService;
     private final GroomingService groomingService;
+    private final OnlineBookingService onlineBookingService;
+    private final OperationLogService operationLogService;
 
     /**
      * JWT 版獲取當前登入使用者
@@ -80,6 +85,21 @@ public class AdminMvcController {
         
         addHomeModel(model, user);
         return "admin/home";
+    }
+
+    /** 開放／暫停顧客線上預約（LINE 預約頁、預約 API、慕馬）；店員代客預約不受影響。 */
+    @PostMapping("/online-booking")
+    public String setOnlineBooking(@RequestParam boolean enabled, HttpServletRequest request,
+                                   RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        if (!isAdmin(request)) {
+            return "redirect:/dashboard";
+        }
+        onlineBookingService.setEnabled(enabled, user.getUsername());
+        operationLogService.log(user, "SETTING", enabled ? "ONLINE_BOOKING_ON" : "ONLINE_BOOKING_OFF",
+                "顧客線上預約", null);
+        redirectAttributes.addFlashAttribute("successMsg",
+                enabled ? "已開放顧客線上預約" : "已暫停顧客線上預約，顧客會看到請聯繫官方 LINE 的提示");
+        return BOOKING_SECTION;
     }
 
     // 處理新增員工表單提交
@@ -313,6 +333,7 @@ public class AdminMvcController {
     /** 管理首頁需要的資料；表單驗證失敗重新顯示時保留使用者剛填的內容。 */
     private void addHomeModel(Model model, User user) {
         model.addAttribute("user", user);
+        model.addAttribute("onlineBookingEnabled", onlineBookingService.isEnabled());
         model.addAttribute("allUsers", userService.getAllUsers());
         model.addAttribute("allStaff", userService.getStaffAndAdmins());
         if (!model.containsAttribute("createStaffRequest")) {

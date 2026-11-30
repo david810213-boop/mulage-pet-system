@@ -38,12 +38,40 @@
         ></div>
           <nav class="admin-nav" aria-label="管理後台區塊">
             <a th:href="@{/admin/report}" class="btn btn-outline nav-report">📊 財務報告</a>
+            <a href="#online-booking" class="nav-link">🌐 線上預約</a>
             <a href="#staff" class="nav-link">👥 員工清單</a>
             <a href="#add-staff" class="nav-link">➕ 新增員工／代班</a>
             <a href="#items" class="nav-link">✂️ 美容項目</a>
             <a href="#users" class="nav-link">👤 所有使用者</a>
           </nav>
         </div>
+
+        <section id="online-booking" class="admin-section">
+          <div class="card" style="margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+            <div style="flex: 1; min-width: 260px;">
+              <h3 style="margin: 0 0 6px; color: var(--brown-dark);">🌐 顧客線上預約</h3>
+              <div style="font-size: 14px;">
+                目前狀態：
+                <strong th:if="${onlineBookingEnabled}" style="color: #2e7d32;">開放中</strong>
+                <strong th:unless="${onlineBookingEnabled}" style="color: #c62828;">暫停中</strong>
+              </div>
+              <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
+                暫停時，顧客在 LINE 點預約只會看到「請聯繫官方 LINE 客服，由專人協助預約」，慕馬也會這樣回答；
+                員工網頁版／手機版代客預約、現場開單、會員綁定認領、錢包與訂金都照常。
+              </p>
+            </div>
+            <form th:if="${onlineBookingEnabled}" th:action="@{/admin/online-booking}" method="post"
+                  onsubmit="return confirm('確定要暫停顧客線上預約嗎？');">
+              <input type="hidden" name="enabled" value="false" />
+              <button type="submit" class="btn btn-outline">暫停線上預約</button>
+            </form>
+            <form th:unless="${onlineBookingEnabled}" th:action="@{/admin/online-booking}" method="post"
+                  onsubmit="return confirm('確定要開放顧客線上預約嗎？開放後顧客可以自己在 LINE 預約。');">
+              <input type="hidden" name="enabled" value="true" />
+              <button type="submit" class="btn btn-primary">開放線上預約</button>
+            </form>
+          </div>
+        </section>
 
         <section id="staff" class="admin-section">
         <div

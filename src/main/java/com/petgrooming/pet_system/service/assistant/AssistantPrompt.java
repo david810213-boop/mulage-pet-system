@@ -66,9 +66,11 @@ public class AssistantPrompt {
         return cachedSystem;
     }
 
-    public String dynamicSystem(LocalDateTime now, String customerName, String page) {
+    public String dynamicSystem(LocalDateTime now, String customerName, String page, boolean onlineBookingEnabled) {
         return "現在時間：" + now.format(NOW) + "\n顧客：" + (customerName == null || customerName.isBlank() ? "會員" : customerName)
-                + "\n顧客目前所在頁面：" + pageLabel(page);
+                + "\n顧客目前所在頁面：" + pageLabel(page)
+                + (onlineBookingEnabled ? "" : "\n線上預約：目前暫停開放。顧客想預約、改約或問空位時，請他聯繫官方 LINE 客服由專人協助，"
+                        + "附 [[按鈕:contact]]；不要給 [[按鈕:booking]]，也不要說可以在線上預約");
     }
 
     private static String pageLabel(String page) {
