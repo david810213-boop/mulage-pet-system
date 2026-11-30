@@ -27,6 +27,12 @@ public final class StoreRules {
     /** 線上預約只開放「今天＋此天數」以後的日期；更近的時段請顧客聯繫官方 LINE，由店員代客預約。 */
     public static final int ONLINE_BOOKING_MIN_DAYS_AHEAD = 3;
 
+    /**
+     * 同一位會員同一天線上預約多隻狗、其中有中大型犬以上（17kg 起）的中長毛或長毛時，
+     * 這隻大狗跟其他毛孩的開始時間至少要相隔這麼多分鐘；更近的時段請聯繫官方 LINE 由店員安排。
+     */
+    public static final int LARGE_COATED_DOG_MIN_GAP_MINUTES = 120;
+
     // ── 預約訂金（店家公告《預約須知｜訂金及取消規範》，見 docs/adr/0009-booking-deposit.md）──
 
     /** 同一天預約兩位以上時，每位（首次大型犬除外）的訂金。 */
