@@ -7,6 +7,8 @@ import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.CancelAppointmentRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.enums.CoatType;
+import com.petgrooming.pet_system.enums.DogWeightTier;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.exception.ErrorCode;
@@ -24,12 +26,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 預約：建立（時段名額、契約簽名、首次評估）、取消、確認、店家備註。
@@ -80,6 +85,9 @@ public class AppointmentService {
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         Pet pet = findOwnedPet(req.getPetId(), user);
         validateTimeSlot(req);
+        if (!staffAssisted) {
+            requireGapForLargeCoatedDog(user, pet, req.getDate(), req.getStartTime());
+        }
         String signature = requireContractSignature(req.getContractSignatureData());
 
         reserveSlotFor(pet, req.getDate(), req.getStartTime());
@@ -122,6 +130,43 @@ public class AppointmentService {
     }
 
     /** 寵物必須存在且屬於預約人；不屬於時回同樣的訊息，不透露寵物是否存在。 */
+    /**
+     * 同一位會員同一天的預約裡，只要有一方是中大型犬以上的中長毛／長毛，兩筆的開始時間就要相隔
+     * {@link StoreRules#LARGE_COATED_DOG_MIN_GAP_MINUTES} 分鐘以上（店家人力安排）。只限顧客線上預約，
+     * 店員代客預約可以彈性安排。
+     */
+    private void requireGapForLargeCoatedDog(User user, Pet pet, LocalDate date, LocalTime start) {
+        List<Appointment> sameDay = appointmentRepository.findByUserIdAndDateAndStatusNotOrderByIdAsc(
+                user.getId(), date, AppointmentStatus.CANCELLED);
+        if (sameDay.isEmpty()) {
+            return;
+        }
+        boolean newIsLarge = isLargeCoatedDog(pet);
+        // 預約只記毛孩名字（快照），用飼主名下同名的毛孩判斷體型
+        Set<String> largeNames = petRepository.findByOwnerId(user.getId()).stream()
+                .filter(AppointmentService::isLargeCoatedDog).map(Pet::getName).collect(Collectors.toSet());
+        for (Appointment other : sameDay) {
+            boolean otherIsLarge = largeNames.contains(other.getPetName());
+            if (!newIsLarge && !otherIsLarge) {
+                continue;
+            }
+            long gap = Math.abs(Duration.between(other.getStartTime(), start).toMinutes());
+            if (gap < StoreRules.LARGE_COATED_DOG_MIN_GAP_MINUTES) {
+                throw new AppointmentException("同一天預約 17 公斤以上中長毛或長毛的狗狗，跟其他毛孩的時段需間隔 "
+                        + StoreRules.LARGE_COATED_DOG_MIN_GAP_MINUTES / 60 + " 小時以上（您已預約 "
+                        + other.getPetName() + " " + other.getStartTime() + "）。"
+                        + "請改選其他時段，或聯繫官方 LINE 客服協助預約");
+            }
+        }
+    }
+
+    static boolean isLargeCoatedDog(Pet pet) {
+        return pet.getPetType() == PetType.DOG
+                && pet.getWeight() != null
+                && DogWeightTier.forWeight(pet.getWeight()).compareTo(DogWeightTier.MEDIUM_LARGE) >= 0
+                && (pet.getCoatType() == CoatType.MEDIUM || pet.getCoatType() == CoatType.LONG);
+    }
+
     private Pet findOwnedPet(Long petId, User user) {
         Pet pet = petRepository.findById(petId)
                 .orElseThrow(() -> new AppointmentException("找不到寵物，請先至「我的寵物」新增後再預約"));
@@ -447,7 +492,7 @@ public class AppointmentService {
         }
 
         LocalTime newEnd = newStart.plusMinutes(
-                java.time.Duration.between(oldStart, appointment.getEndTime()).toMinutes());
+                Duration.between(oldStart, appointment.getEndTime()).toMinutes());
         AppointmentRequest probe = new AppointmentRequest();
         probe.setDate(newDate);
         probe.setStartTime(newStart);
