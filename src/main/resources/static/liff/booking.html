@@ -413,6 +413,13 @@
           }
           window.currentUserName = (data && data.user && data.user.name) || "";
 
+          // 店家可在後台暫停顧客線上預約（先由員工代客預約），暫停時只顯示公告
+          const closedMessage = await fetchClosedMessage();
+          if (closedMessage) {
+            renderClosed(closedMessage);
+            return;
+          }
+
           // 平行載入毛孩清單 + 美容項目清單
           const [pets, items] = await Promise.all([
             fetchMyPets(),
@@ -491,6 +498,34 @@
         });
         if (!res.ok) throw new Error("取得服務項目失敗");
         return res.json();
+      }
+
+      // 回傳暫停公告文字；開放中或查詢失敗回傳 null（送出時後端仍會檢查）
+      async function fetchClosedMessage() {
+        try {
+          const res = await fetch("/api/appointments/booking-window", { headers: authHeaders() });
+          const raw = await res.text();
+          let info = null;
+          try { info = JSON.parse(raw); } catch (e) { info = null; }
+          if (res.ok && info && info.onlineBookingEnabled === false) {
+            return info.closedMessage || "目前線上預約暫停開放，請聯繫官方 LINE 客服，由專人協助預約";
+          }
+        } catch (e) {
+          // 查不到狀態就照常顯示預約表單
+        }
+        return null;
+      }
+
+      function renderClosed(msg) {
+        const app = document.getElementById("app");
+        app.innerHTML =
+          '<div class="loading-page" style="line-height:1.8; padding:48px 24px; text-align:center;">' +
+          '<div style="font-size:32px;">🐾</div>' +
+          '<div id="closedText" style="margin:12px 0 20px;"></div>' +
+          '<a href="https://line.me/R/ti/p/@108dbaxm" class="btn btn-primary" style="display:inline-block; padding:10px 20px; border-radius:999px; background:#8b5e3c; color:#fff; text-decoration:none;">聯繫官方 LINE 客服</a>' +
+          '<div style="margin-top:14px;"><a href="/liff/my-appointments.html" style="color:#8b5e3c;">查看我的預約</a></div>' +
+          "</div>";
+        document.getElementById("closedText").textContent = msg;
       }
 
       function renderError(msg) {

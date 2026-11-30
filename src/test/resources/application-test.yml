@@ -13,3 +13,8 @@ logging:
   level:
     "[org.hibernate]": WARN
     "[org.testcontainers]": INFO
+
+# 正式環境預設暫停線上預約（後台切換）；既有測試以顧客身分預約，測試環境預設開放
+app:
+  online-booking:
+    default-enabled: true
