@@ -38,8 +38,8 @@ public class AppointmentNotificationService {
     private final GoogleCalendarService googleCalendarService; // Google 日曆串接
 
     /**
-     * 新預約通知所有已綁定 LINE 的店家與員工。當天預約已直接確認，立即通知顧客並同步 Google 日曆
-     * （待確認的預約要等店家確認時間後，由 confirm() 通知與同步，避免日曆被還會變動的時段佔用）。
+     * 新預約通知所有已綁定 LINE 的店家與員工。當天預約與店員代客預約已直接確認，立即通知顧客並同步 Google 日曆
+     * （顧客線上預約的待確認預約要等店家確認時間後，由 confirm() 通知與同步，避免日曆被還會變動的時段佔用）。
      */
     void notifyBooked(Appointment saved, User user, Pet pet, AppointmentRequest req, int depositDue) {
         notifyStaffNewBooking(saved, depositDue);
@@ -61,7 +61,8 @@ public class AppointmentNotificationService {
     // pushText() 內部已經處理過這個容錯，這裡不用再包 try-catch。
     private void notifyStaffNewBooking(Appointment appointment, int depositDue) {
         String statusText = appointment.isAwaitingDeposit() ? "（待付訂金 $" + depositDue + "）"
-                : appointment.getStatus() == AppointmentStatus.CONFIRMED ? "（當天預約，已自動確認）" : "（待確認）";
+                : appointment.getStatus() != AppointmentStatus.CONFIRMED ? "（待確認）"
+                : appointment.getDate().isEqual(LocalDate.now()) ? "（當天預約，已自動確認）" : "（代客預約，已確認）";
         String text = String.format(
                 "\uD83D\uDCC5【新預約通知】%s%s\n毛孩：%s（%s）\n時間：%s %s~%s\n顧客：%s\n金額：%s",
                 appointment.getPetName(), statusText,

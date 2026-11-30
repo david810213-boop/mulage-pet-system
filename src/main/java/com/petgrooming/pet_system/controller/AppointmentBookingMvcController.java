@@ -6,6 +6,7 @@ import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.PetResponse;
+import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -142,8 +143,11 @@ public class AppointmentBookingMvcController {
             operationLogService.log(user, "APPOINTMENT", "BOOK",
                     "預約 " + res.getAppointmentCode(),
                     targetMemberName != null ? "代客建立（" + targetMemberName + "）：" + res.getPetName() : res.getPetName());
+            String status = res.getStatus() == AppointmentStatus.AWAITING_DEPOSIT
+                    ? "待顧客付訂金，訂金確認後才會通知顧客並同步 Google 日曆"
+                    : "已確認，已通知顧客（有綁定 LINE 時）並同步 Google 日曆";
             redirectAttributes.addFlashAttribute("successMsg",
-                    targetMemberName != null ? "已為 " + targetMemberName + " 建立預約成功！" : "預約成功！");
+                    (targetMemberName != null ? "已為 " + targetMemberName + " 建立預約，" : "預約成功，") + status);
             return "redirect:/appointments";
 
         } catch (IllegalArgumentException e) {
