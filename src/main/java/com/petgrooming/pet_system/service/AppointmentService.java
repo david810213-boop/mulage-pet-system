@@ -62,6 +62,7 @@ public class AppointmentService {
     private final BookingDepositService bookingDepositService; // 預約訂金
     private final WalletService walletService; // 儲值金會員臨時取消扣款
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
+    private final OnlineBookingService onlineBookingService; // 顧客線上預約開關
 
     // 營業時間／時段格線（共用 BusinessHours）
     private static final LocalTime OPENING = BusinessHours.OPENING;
@@ -80,6 +81,9 @@ public class AppointmentService {
      */
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username, boolean staffAssisted) {
+        if (!staffAssisted && !onlineBookingService.isEnabled()) {
+            throw new AppointmentException(OnlineBookingService.CLOSED_MESSAGE);
+        }
         validateBookingDate(req.getDate(), staffAssisted);
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));

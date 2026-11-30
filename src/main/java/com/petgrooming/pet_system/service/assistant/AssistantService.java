@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.AssistantMessage;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AssistantMessageRepository;
+import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.assistant.LlmClient.LlmResult;
 import com.petgrooming.pet_system.service.assistant.LlmClient.Usage;
 import java.time.LocalDate;
@@ -48,6 +49,7 @@ public class AssistantService {
     private final AssistantTools tools;
     private final AssistantPrompt prompt;
     private final AssistantMessageRepository repository;
+    private final OnlineBookingService onlineBookingService;
 
     public AssistantQuotaResponse quota(User user) {
         if (user == null || !settings.availableTo(user.getId())) {
@@ -162,6 +164,10 @@ public class AssistantService {
         AssistantActions.Parsed parsed = AssistantActions.parse(answer);
         String text = parsed.text();
         List<AssistantReplyResponse.Action> actions = parsed.actions();
+        if (!onlineBookingService.isEnabled()) {
+            // 線上預約暫停時，模型就算給了「去預約」按鈕也不顯示，預約頁只會看到暫停公告
+            actions = actions.stream().filter(act -> !"booking".equals(act.type())).toList();
+        }
         if (text.isEmpty()) {
             text = EMPTY_ANSWER;
             actions = List.of(AssistantActions.contact());
@@ -221,7 +227,7 @@ public class AssistantService {
 
     private LlmResult call(User user, List<Map<String, Object>> messages, String page, boolean allowTools) {
         return llmClient.send(prompt.cachedSystem(),
-                prompt.dynamicSystem(LocalDateTime.now(), user.getName(), page),
+                prompt.dynamicSystem(LocalDateTime.now(), user.getName(), page, onlineBookingService.isEnabled()),
                 tools.definitions(), messages, allowTools);
     }
 
