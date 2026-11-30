@@ -39,6 +39,19 @@ class AppointmentBookingTest extends IntegrationTestBase {
     private TestData testData;
 
     @Test
+    void staffAssistedFutureBookingIsConfirmedRightAway() {
+        User customer = testData.customer();
+        PetResponse dog = testData.dog(customer);
+        LocalDate date = testData.openFutureDate();
+
+        AppointmentResponse booked = appointmentService.book(bookingRequest(dog.getId(), date, NOON),
+                customer.getUsername(), true);
+
+        assertThat(booked.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        assertThat(booked.getConfirmedTime()).isNotNull();
+    }
+
+    @Test
     void firstVisitBookingIsPendingAssessmentAndTakesOneSeat() {
         User customer = testData.customer();
         PetResponse dog = testData.dog(customer);
