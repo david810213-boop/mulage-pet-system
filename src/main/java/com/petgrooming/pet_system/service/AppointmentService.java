@@ -105,7 +105,7 @@ public class AppointmentService {
                 resolveBookableItems(req.getSelectedItems(), returningPet, petComboLockService.activeComboItems(pet)));
 
         Appointment saved = appointmentRepository.save(
-                newAppointment(req, user, pet, items, signature, assessment));
+                newAppointment(req, user, pet, items, signature, assessment, staffAssisted));
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
         log.info("[預約建立] #{} 寫入完成：金額 {}，項目 {} 項，待付訂金 {}",
                 saved.getId(), saved.getTotalAmount(), items.size(), depositDue);
@@ -282,12 +282,13 @@ public class AppointmentService {
     }
 
     /**
-     * 當天預約直接視為已確認（待確認的緩衝是留給提早預約安排行程用的）；其他預約等店家確認時間。
+     * 當天預約、店員代客預約（時間已經跟客人講好）直接視為已確認，顧客馬上收到確認通知、同步 Google 日曆；
+     * 顧客線上預約的其他日期等店家確認時間。需要訂金的預約之後由訂金流程改成待付訂金。
      * 品項是快照：之後服務項目改名或改價，不影響這筆預約。
      */
     private Appointment newAppointment(AppointmentRequest req, User user, Pet pet, List<GroomingItem> items,
-                                       String signature, boolean assessment) {
-        boolean sameDay = req.getDate().isEqual(LocalDate.now());
+                                       String signature, boolean assessment, boolean staffAssisted) {
+        boolean confirmed = staffAssisted || req.getDate().isEqual(LocalDate.now());
         Map<Long, Integer> locked = petComboLockService.lockedPrices(pet);
         int total = items.stream().mapToInt(i -> PetComboLockService.priceFor(locked, i)).sum();
         Appointment appointment = Appointment.builder()
@@ -300,8 +301,8 @@ public class AppointmentService {
                 .selectedItems(items)
                 .totalAmount(total)
                 .paid(false)
-                .status(sameDay ? AppointmentStatus.CONFIRMED : AppointmentStatus.PENDING_CONFIRM)
-                .confirmedTime(sameDay ? LocalDateTime.now() : null)
+                .status(confirmed ? AppointmentStatus.CONFIRMED : AppointmentStatus.PENDING_CONFIRM)
+                .confirmedTime(confirmed ? LocalDateTime.now() : null)
                 .contractSignatureImage(signature)
                 .contractAgreedAt(LocalDateTime.now())
                 .contractVersion(ContractInfo.VERSION)
