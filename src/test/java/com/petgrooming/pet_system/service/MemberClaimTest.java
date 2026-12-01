@@ -96,7 +96,7 @@ class MemberClaimTest extends IntegrationTestBase {
         userRepository.save(lineUser);
         walletRepository.save(Wallet.builder().user(lineUser).balance(0).build());
 
-        memberClaimService.manualMerge(imported.getUsername(), lineUser.getUsername());
+        memberClaimService.manualMerge(imported.getUsername(), lineUser.getUsername(), null);
 
         assertThat(userRepository.findById(imported.getId())).isEmpty();
         Wallet wallet = walletRepository.findByUserId(lineUser.getId()).orElseThrow();
@@ -191,6 +191,53 @@ class MemberClaimTest extends IntegrationTestBase {
         assertThatThrownBy(() -> memberClaimService.claimByPhone(newLineUser(), phone, "王小明"))
                 .isInstanceOf(MemberException.class)
                 .hasMessageContaining("查無");
+    }
+
+    @Test
+    void manualMergeCanSwitchToImportedPhone() {
+        String phone = randomPhone();
+        User imported = importedWithUsername("謝小姐", phone);
+        User lineUser = lineUserWithPhone(randomPhone());
+
+        memberClaimService.manualMerge(imported.getUsername(), lineUser.getUsername(), true);
+
+        User merged = userRepository.findById(lineUser.getId()).orElseThrow();
+        assertThat(merged.getPhone()).isEqualTo(phone);
+        assertThat(merged.getName()).isEqualTo(lineUser.getName());
+    }
+
+    @Test
+    void manualMergeKeepsTargetPhoneWhenChosen() {
+        User imported = importedWithUsername("謝小姐", randomPhone());
+        String linePhone = randomPhone();
+        User lineUser = lineUserWithPhone(linePhone);
+
+        memberClaimService.manualMerge(imported.getUsername(), lineUser.getUsername(), false);
+
+        assertThat(userRepository.findById(lineUser.getId()).orElseThrow().getPhone()).isEqualTo(linePhone);
+    }
+
+    @Test
+    void manualMergeWithoutChoiceKeepsExistingTargetPhone() {
+        User imported = importedWithUsername("謝小姐", randomPhone());
+        String linePhone = randomPhone();
+        User lineUser = lineUserWithPhone(linePhone);
+
+        memberClaimService.manualMerge(imported.getUsername(), lineUser.getUsername(), null);
+
+        assertThat(userRepository.findById(lineUser.getId()).orElseThrow().getPhone()).isEqualTo(linePhone);
+    }
+
+    private User importedWithUsername(String name, String phone) {
+        User imported = importedMember(name, phone, true);
+        imported.setUsername("imported_" + phone);
+        return userRepository.save(imported);
+    }
+
+    private User lineUserWithPhone(String phone) {
+        User lineUser = newLineUser();
+        lineUser.setPhone(phone);
+        return userRepository.save(lineUser);
     }
 
     private User importedMember(String name, String phone, boolean withPet) {

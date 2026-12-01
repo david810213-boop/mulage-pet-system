@@ -164,7 +164,7 @@ public class MemberClaimService {
     // ② 實際的資料過戶（寵物/消費/預約/儲值/刪除來源帳號）跟 claimByPhone() 共用同一支
     //    transferAllDataAndDeleteSource()，避免同一套邏輯維護兩份。
     @Transactional
-    public void manualMerge(String importedUsername, String targetUsername) {
+    public void manualMerge(String importedUsername, String targetUsername, Boolean useImportedPhone) {
         User imported = userRepository.findByUsername(importedUsername)
                 .orElseThrow(() -> new MemberException(ErrorCode.NOT_FOUND, "找不到這個匯入帳號：" + importedUsername));
         if (!imported.getUsername().startsWith("imported_")) {
@@ -179,10 +179,15 @@ public class MemberClaimService {
             throw new MemberException("目標帳號也是匯入用的暫時帳號，請選一個真正在使用的會員帳號");
         }
 
-        // 目標帳號沒填電話才帶入匯入資料的電話，已經自己填過電話的話不覆蓋——姓名不論如何都不覆蓋。
-        if (isBlank(target.getPhone()) && !isBlank(imported.getPhone())) {
+        // 姓名不論如何都不覆蓋。電話由店家選：顧客報到時打錯電話是常見原因，但也可能是換了新號碼，
+        // 所以兩邊不同時交給店家跟顧客確認；沒選時只在目標帳號沒填電話才帶入。
+        String oldPhone = target.getPhone();
+        boolean takeImportedPhone = !isBlank(imported.getPhone())
+                && (Boolean.TRUE.equals(useImportedPhone) || isBlank(oldPhone));
+        if (takeImportedPhone && !imported.getPhone().equals(oldPhone)) {
             target.setPhone(imported.getPhone());
             userRepository.save(target);
+            log.info("[手動綁定] 會員 {} 的電話由 {} 改為匯入資料的 {}", targetUsername, oldPhone, imported.getPhone());
         }
 
         TransferSummary summary = transferAllDataAndDeleteSource(imported, target);
