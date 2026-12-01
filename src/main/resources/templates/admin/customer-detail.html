@@ -280,8 +280,29 @@
                  帳號自己已經先填過資料、導致無法自動認領這筆匯入資料的情況 -->
             <div
               th:if="${#strings.startsWith(customer.username, 'imported_')}"
-              th:attr="data-imported-username=${customer.username}"
+              th:attr="data-imported-username=${customer.username},data-imported-phone=${customer.phone}"
               id="mergeSourceBox"
+              style="
+                margin-bottom: 14px;
+                padding: 12px;
+                background: #fff3e0;
+                border: 1px solid #ffcc80;
+                border-radius: var(--radius-sm);
+              "
+            >
+              <h4 style="font-size: 13px; color: #e65100; margin: 0 0 6px">
+                🔗 這是匯入資料建立的暫時帳號
+              </h4>
+              <p
+                style="
+                  font-size: 12px;
+                  color: var(--brown-mid);
+                  margin: 0 0 8px;
+                "
+              >
+                顧客的 LINE 帳號已經自己先填過資料、或報到時打錯電話，沒辦法自動認領時，
+                可以在這裡搜尋顧客的 LINE 會員帳號，手動把寵物／消費／儲值資料合併過去。
+                姓名維持 LINE 帳號填的；兩邊電話不同時，可以選要保留哪一支。
               </p>
               <div style="position: relative">
                 <input
@@ -319,6 +340,22 @@
                 id="mergeTargetSelected"
                 style="font-size: 12px; color: #2e7d32; margin-top: 6px"
               ></div>
+              <div
+                id="mergePhoneChoice"
+                style="display: none; margin-top: 8px; font-size: 13px"
+              >
+                <div style="color: var(--brown-mid); margin-bottom: 4px">
+                  兩邊的電話不同，要保留哪一支？
+                </div>
+                <label style="display: block; cursor: pointer">
+                  <input type="radio" name="mergePhone" value="target" />
+                  LINE 帳號的電話　<b id="mergePhoneTarget"></b>
+                </label>
+                <label style="display: block; cursor: pointer">
+                  <input type="radio" name="mergePhone" value="imported" checked />
+                  匯入資料的電話　<b id="mergePhoneImported"></b>
+                </label>
+              </div>
               <button
                 type="button"
                 id="mergeConfirmBtn"
@@ -1452,11 +1489,45 @@
         // 造成「打字完全沒反應」，跟現場開單會員搜尋失效是同一種模式的坑。
         const mergeSourceEl = document.getElementById("mergeSourceBox");
         const importedUsername = mergeSourceEl?.dataset?.importedUsername || "";
+        const importedPhone = mergeSourceEl?.dataset?.importedPhone || "";
+        const phoneChoiceBox = document.getElementById("mergePhoneChoice");
         let selectedTarget = null;
         let debounceTimer = null;
 
+        function normalizePhone(p) {
+          return String(p || "").replace(/\D/g, "");
+        }
+
+        // 兩邊都有電話而且不同時，才讓員工選要保留哪一支（預設匯入資料的，最常見是報到時打錯）
+        function needsPhoneChoice(target) {
+          return (
+            !!target &&
+            normalizePhone(target.phone) !== "" &&
+            normalizePhone(importedPhone) !== "" &&
+            normalizePhone(target.phone) !== normalizePhone(importedPhone)
+          );
+        }
+
+        function renderPhoneChoice(target) {
+          if (!needsPhoneChoice(target)) {
+            phoneChoiceBox.style.display = "none";
+            return;
+          }
+          document.getElementById("mergePhoneTarget").textContent = target.phone;
+          document.getElementById("mergePhoneImported").textContent = importedPhone;
+          phoneChoiceBox.querySelector('input[value="imported"]').checked = true;
+          phoneChoiceBox.style.display = "block";
+        }
+
+        function useImportedPhoneChoice() {
+          if (!needsPhoneChoice(selectedTarget)) return null;
+          const picked = phoneChoiceBox.querySelector('input[name="mergePhone"]:checked');
+          return !!picked && picked.value === "imported";
+        }
+
         function setSelected(target) {
           selectedTarget = target;
+          renderPhoneChoice(target);
           if (target) {
             selectedBox.textContent =
               "✓ 已選定合併目標：" +
@@ -1509,10 +1580,13 @@
                       u.username +
                       '" data-name="' +
                       u.name +
+                      '" data-phone="' +
+                      (u.phone || "") +
                       '" style="padding:8px 10px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--cream-200);">' +
                       u.name +
                       '　<span style="color:var(--brown-light);">' +
                       u.username +
+                      (u.phone ? "　" + u.phone : "") +
                       "</span>" +
                       (u.matchedPetNames
                         ? '<div style="font-size:12px;color:var(--brown-light);">毛孩：' +
@@ -1541,6 +1615,7 @@
           setSelected({
             username: row.dataset.username,
             name: row.dataset.name,
+            phone: row.dataset.phone || "",
           });
         });
 
@@ -1555,6 +1630,13 @@
 
         confirmBtn.addEventListener("click", function () {
           if (!selectedTarget) return;
+          const useImportedPhone = useImportedPhoneChoice();
+          const phoneLine =
+            useImportedPhone === null
+              ? ""
+              : "電話改用：" +
+                (useImportedPhone ? importedPhone : selectedTarget.phone) +
+                "\n\n";
           const ok = confirm(
             "確定要把「" +
               importedUsername +
@@ -1563,6 +1645,7 @@
               "（" +
               selectedTarget.username +
               "）」嗎？\n\n" +
+              phoneLine +
               "此動作無法復原，合併後這個匯入暫時帳號會被刪除。",
           );
           if (!ok) return;
@@ -1579,6 +1662,7 @@
             body: JSON.stringify({
               importedUsername: importedUsername,
               targetUsername: selectedTarget.username,
+              useImportedPhone: useImportedPhone,
             }),
           })
             .then(function (res) {
