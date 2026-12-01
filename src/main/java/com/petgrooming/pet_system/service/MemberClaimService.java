@@ -18,6 +18,10 @@ import com.petgrooming.pet_system.repository.TopUpRequestRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.model.TopUpRequest;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.Transaction;
+import com.petgrooming.pet_system.model.WalletTransaction;
+import com.petgrooming.pet_system.repository.TransactionRepository;
+import com.petgrooming.pet_system.repository.WalletTransactionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,6 +46,8 @@ public class MemberClaimService {
     private final TopUpRequestRepository topUpRequestRepository;
     private final DepositPaymentRepository depositPaymentRepository;
     private final AppointmentRepository appointmentRepository;
+    private final TransactionRepository transactionRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
 
     // 用途：顧客第一次用 LINE 登入時系統會自動建一筆空白新帳號（既有機制，不動它），
     // 這裡是額外的動作——把電話號碼比對到的「匯入但還沒被認領」的舊資料，整批
@@ -188,8 +194,9 @@ public class MemberClaimService {
 
     // ── claimByPhone() 跟 manualMerge() 共用的過戶邏輯 ──
     //
-    // 過戶內容：寵物、消費紀錄（現場開單）、預約、待處理儲值申請、儲值餘額
-    // （加總，不是覆蓋），最後刪除來源帳號。
+    // 過戶內容：寵物、消費紀錄（現場開單）、預約、待處理儲值申請、訂金匯款、
+    // 結帳交易紀錄、儲值餘額（加總，不是覆蓋）與儲值金異動紀錄，最後刪除來源帳號。
+    // 新增外鍵指向 users 或 wallets 的資料表時，這裡也要一起過戶，不然刪除來源帳號會失敗。
     //
     // ⚠️ 兩個容易踩的坑（都實際發生過）：
     // ① User.pets 是 cascade = CascadeType.ALL 的雙向一對多關聯，只透過
@@ -199,8 +206,9 @@ public class MemberClaimService {
     //    修法：saveAll 後強制 flush，再明確清空 imported.getPets()，兩步都要做。
     // ② 沒有處理 imported 的錢包，刪除來源帳號時會撞上 wallets 表的外鍵限制，
     //    整個交易在 commit 階段失敗回滾（不會真的遺失資料，但操作會整個失敗，
-    //    且拋出的例外訊息跟前端顯示的訊息對不上，很難排查）。修法：跟寵物一樣，
-    //    有餘額就加總到目標帳號，再把來源帳號的錢包刪掉。
+    //    且拋出的例外訊息跟前端顯示的訊息對不上，很難排查）。修法：目標帳號沒有
+    //    錢包時直接把整個錢包改掛過去；有錢包時餘額加總、儲值金異動紀錄改掛到
+    //    目標錢包，再把來源帳號的錢包刪掉。
     private TransferSummary transferAllDataAndDeleteSource(User imported, User target) {
         // 過戶寵物（改 owner，不是複製一份新的）
         List<Pet> pets = petRepository.findByOwnerId(imported.getId());
@@ -239,28 +247,48 @@ public class MemberClaimService {
         }
         depositPaymentRepository.saveAll(depositPayments);
 
+        // 過戶結帳交易紀錄（同上，外鍵指向來源帳號）
+        List<Transaction> transactions = transactionRepository.findByUserId(imported.getId());
+        for (Transaction t : transactions) {
+            t.setUser(target);
+        }
+        transactionRepository.saveAll(transactions);
+
         // 儲值餘額加總到目標會員的錢包，不是覆蓋；沒有餘額也要把來源帳號的
         // 空錢包刪掉，不然會卡外鍵讓下面刪除來源帳號失敗。
         // 會員卡等級／開卡日／到期日也要一起帶過去，
         // 不然匯入時帶入的等級在顧客認領後就消失了。兩邊都有卡時保留「比較好的那張」。
         walletRepository.findByUserId(imported.getId()).ifPresent(importedWallet -> {
+            Optional<Wallet> existingTarget = walletRepository.findByUserId(target.getId());
+            if (existingTarget.isEmpty()) {
+                // 目標帳號還沒有錢包：整個錢包連同異動紀錄直接改掛到目標帳號，歷程的餘額快照不受影響。
+                importedWallet.setUser(target);
+                walletRepository.save(importedWallet);
+                return;
+            }
+            Wallet targetWallet = existingTarget.get();
             boolean hasBalance = importedWallet.getBalance() != null && importedWallet.getBalance() > 0;
             boolean hasCard = importedWallet.getCardTier() != null
                     && importedWallet.getCardTier() != MemberCardTier.NONE;
-            if (hasBalance || hasCard) {
-                Wallet targetWallet = walletRepository.findByUserId(target.getId())
-                        .orElseGet(() -> walletRepository.save(Wallet.builder().user(target).balance(0).build()));
-                if (hasBalance) {
-                    int targetBalance = targetWallet.getBalance() != null ? targetWallet.getBalance() : 0;
-                    targetWallet.setBalance(targetBalance + importedWallet.getBalance());
-                }
-                if (hasCard && isBetterCard(importedWallet, targetWallet)) {
-                    targetWallet.setCardTier(importedWallet.getCardTier());
-                    targetWallet.setCardActivatedAt(importedWallet.getCardActivatedAt());
-                    targetWallet.setCardExpiresAt(importedWallet.getCardExpiresAt());
-                }
-                walletRepository.save(targetWallet);
+            if (hasBalance) {
+                int targetBalance = targetWallet.getBalance() != null ? targetWallet.getBalance() : 0;
+                targetWallet.setBalance(targetBalance + importedWallet.getBalance());
             }
+            if (hasCard && isBetterCard(importedWallet, targetWallet)) {
+                targetWallet.setCardTier(importedWallet.getCardTier());
+                targetWallet.setCardActivatedAt(importedWallet.getCardActivatedAt());
+                targetWallet.setCardExpiresAt(importedWallet.getCardExpiresAt());
+            }
+            walletRepository.save(targetWallet);
+
+            // 儲值金異動紀錄的外鍵指向來源錢包，要先過戶才能刪掉來源錢包
+            List<WalletTransaction> walletTxs =
+                    walletTransactionRepository.findByWalletIdOrderByCreatedAtDesc(importedWallet.getId());
+            for (WalletTransaction wt : walletTxs) {
+                wt.setWallet(targetWallet);
+            }
+            walletTransactionRepository.saveAll(walletTxs);
+            walletTransactionRepository.flush();
             walletRepository.delete(importedWallet);
         });
 
