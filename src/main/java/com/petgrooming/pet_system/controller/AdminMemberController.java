@@ -133,7 +133,7 @@ public class AdminMemberController {
     public ResponseEntity<?> merge(@Valid @RequestBody MemberMergeRequest req) {
         String importedUsername = req.importedUsername();
         String targetUsername = req.targetUsername();
-        memberClaimService.manualMerge(importedUsername, targetUsername);
+        memberClaimService.manualMerge(importedUsername, targetUsername, req.useImportedPhone());
         return ResponseEntity.ok(Map.of(
                 "message", "已將 " + importedUsername + " 的資料合併到 " + targetUsername));
     }
