@@ -1,13 +1,22 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.MemberCardTier;
+import com.petgrooming.pet_system.enums.PaymentMethod;
+import com.petgrooming.pet_system.enums.WalletTransactionType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.exception.MemberException;
+import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.Transaction;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.Wallet;
+import com.petgrooming.pet_system.model.WalletTransaction;
+import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
+import com.petgrooming.pet_system.repository.TransactionRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalletRepository;
+import com.petgrooming.pet_system.repository.WalletTransactionRepository;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import org.junit.jupiter.api.Test;
@@ -15,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -40,6 +50,60 @@ class MemberClaimTest extends IntegrationTestBase {
 
     @Autowired
     private TestData testData;
+
+    @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private TransactionRepository transactionRepository;
+    @Autowired private WalletTransactionRepository walletTransactionRepository;
+
+    @Test
+    void manualMergeMovesCheckoutTransactionsAndWalletHistory() {
+        User imported = importedMember("謝小姐", randomPhone(), true);
+        Wallet importedWallet = walletRepository.findByUserId(imported.getId()).orElseThrow();
+        walletTransactionRepository.save(WalletTransaction.builder()
+                .wallet(importedWallet)
+                .type(WalletTransactionType.DEPOSIT)
+                .amount(3000)
+                .balanceAfter(3000)
+                .note("匯入儲值餘額")
+                .build());
+        Appointment appointment = appointmentRepository.save(Appointment.builder()
+                .user(imported)
+                .petName("弟古")
+                .petType("DOG")
+                .date(LocalDate.now().minusDays(7))
+                .startTime(LocalTime.NOON)
+                .endTime(LocalTime.of(14, 0))
+                .totalAmount(800)
+                .paid(true)
+                .status(AppointmentStatus.COMPLETED)
+                .finalCheckDone(true)
+                .build());
+        transactionRepository.save(Transaction.builder()
+                .appointment(appointment)
+                .user(imported)
+                .paymentMethod(PaymentMethod.CASH)
+                .baseAmount(800)
+                .finalAmount(800)
+                .paid(true)
+                .paymentTime(LocalDateTime.now().minusDays(7))
+                .build());
+
+        User lineUser = newLineUser();
+        lineUser.setPhone(randomPhone());
+        userRepository.save(lineUser);
+        walletRepository.save(Wallet.builder().user(lineUser).balance(0).build());
+
+        memberClaimService.manualMerge(imported.getUsername(), lineUser.getUsername());
+
+        assertThat(userRepository.findById(imported.getId())).isEmpty();
+        Wallet wallet = walletRepository.findByUserId(lineUser.getId()).orElseThrow();
+        assertThat(wallet.getBalance()).isEqualTo(3000);
+        assertThat(wallet.getCardTier()).isEqualTo(MemberCardTier.GOLD);
+        assertThat(walletTransactionRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId())).hasSize(1);
+        assertThat(transactionRepository.findByUserId(lineUser.getId())).hasSize(1);
+        assertThat(appointmentRepository.findByUserId(lineUser.getId())).hasSize(1);
+        assertThat(petRepository.findByOwnerId(lineUser.getId())).hasSize(1);
+    }
 
     @Test
     void lookupShowsOnlyMaskedNameAndHowToVerify() {

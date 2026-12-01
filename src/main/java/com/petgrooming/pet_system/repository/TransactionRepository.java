@@ -15,6 +15,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     // 查某使用者的所有交易
     List<Transaction> findByUserUsername(String username);
 
+    List<Transaction> findByUserId(Long userId);
+
     // 查某筆預約是否已有交易紀錄（避免重複結帳）
     Optional<Transaction> findByAppointmentId(Long appointmentId);
 
