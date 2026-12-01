@@ -72,7 +72,9 @@ public class MobileWalkInViews {
         m.put("amount", o.getChargedAmount() != null ? o.getChargedAmount() : o.getTotalAmount());
         m.put("stage", stage);
         m.put("stageLabel", stageLabel(stage));
-        m.put("pendingOperator", o.getItems().stream().anyMatch(i -> !i.isRetailItem() && !i.isOperatorFilled()));
+        // 沒有積分的項目（超重加價、造型差額）補了經手人也不計分，不算待補
+        m.put("pendingOperator", o.getItems().stream()
+                .anyMatch(i -> !i.isRetailItem() && !i.isOperatorFilled() && i.getPoints() > 0));
         return m;
     }
 

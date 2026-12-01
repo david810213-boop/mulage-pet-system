@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -48,6 +49,7 @@ public class AppointmentCheckInService {
     private final PetConsumptionHistoryService petConsumptionHistoryService; // 僅限既有客戶項目判斷
     private final GroomingItemComponentRepository groomingItemComponentRepository; // 套餐組成
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
+    private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
 
     // ── 店員開始服務：CONFIRMED → IN_PROGRESS（寵物已到店開始施作）──────────
     @Transactional
@@ -179,15 +181,21 @@ public class AppointmentCheckInService {
             throw new AppointmentException("請至少選擇一項服務項目");
         }
 
-        Map<Long, Integer> locked = petComboLockService.lockedPrices(
-                petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null));
+        Pet pet = petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null);
+        Map<Long, Integer> locked = petComboLockService.lockedPrices(pet);
+        List<GroomingItem> chosen = new ArrayList<>();
+        for (String code : itemCodes) {
+            chosen.add(groomingItemRepository.findByItemCode(code)
+                    .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到項目代碼：" + code)));
+        }
+        // 貓咪超重加價依毛孩檔案體重自動帶入（店員之後可以移除或改價），不計積分、不用選經手人
+        catOverweightFeeService.feeToAdd(pet, chosen).ifPresent(chosen::add);
+
         int total = 0;
-        for (int idx = 0; idx < itemCodes.size(); idx++) {
-            String code = itemCodes.get(idx);
+        for (int idx = 0; idx < chosen.size(); idx++) {
             Long operatorId = operatorStaffIds != null && idx < operatorStaffIds.size() ? operatorStaffIds.get(idx) : null;
             Long operatorId2 = operatorStaffIds2 != null && idx < operatorStaffIds2.size() ? operatorStaffIds2.get(idx) : null;
-            GroomingItem gi = groomingItemRepository.findByItemCode(code)
-                    .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到項目代碼：" + code));
+            GroomingItem gi = chosen.get(idx);
 
             // 僅限既有客戶的項目，這隻寵物完全沒有消費紀錄的話不能選這個項目。
             if (gi.isRequiresExistingCustomer()

@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -53,6 +54,7 @@ public class WalkInOrderService {
     private final PetRepository petRepository; // 查現場單寵物物種
     private final RetailProductService retailProductService; // 零售商品加購
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
+    private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
 
     // ── 建立現場單 ───────────────────────────────────────────────────────
     /**
@@ -71,17 +73,19 @@ public class WalkInOrderService {
         if (hasServiceItems) {
             Pet pet = petComboLockService.findPet(order.getMember(), req.getPetName()).orElse(null);
             Map<Long, Integer> locked = petComboLockService.lockedPrices(pet);
-            req.getItems().forEach(line -> addServiceItem(order, line, req.getPetName(), locked));
+            List<GroomingItem> added = new ArrayList<>();
+            req.getItems().forEach(line -> added.add(addServiceItem(order, line, req.getPetName(), locked)));
             // 固定組合一律帶入（店員核對時可以再移除），照鎖定時的固定價
             Set<Long> present = order.getItems().stream().map(WalkInOrderItem::getGroomingItemId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
             for (GroomingItem comboItem : petComboLockService.activeComboItems(pet)) {
                 if (!present.contains(comboItem.getId())) {
-                    WalkInOrderCreateRequest.Item line = new WalkInOrderCreateRequest.Item();
-                    line.setItemCode(comboItem.getItemCode());
-                    addServiceItem(order, line, req.getPetName(), locked);
+                    added.add(addServiceItem(order, serviceLine(comboItem), req.getPetName(), locked));
                 }
             }
+            // 貓咪超重加價依毛孩檔案體重自動帶入（店員核對時可以移除或改價）
+            catOverweightFeeService.feeToAdd(pet, added)
+                    .ifPresent(fee -> addServiceItem(order, serviceLine(fee), req.getPetName(), locked));
         }
         if (hasRetailItems) {
             req.getRetailItems().forEach(line -> addRetailItems(order, line));
@@ -122,7 +126,13 @@ public class WalkInOrderService {
      * 加入一個服務項目（名稱、價格、積分存快照）。套餐的副組成展開成價格 0 的明細列，
      * 只供經手人分別計分；主項目名稱此時加上積分分類標籤，避免店家誤以為主分類的積分不見了。
      */
-    private void addServiceItem(WalkInOrder order, WalkInOrderCreateRequest.Item line, String petName,
+    private static WalkInOrderCreateRequest.Item serviceLine(GroomingItem gi) {
+        WalkInOrderCreateRequest.Item line = new WalkInOrderCreateRequest.Item();
+        line.setItemCode(gi.getItemCode());
+        return line;
+    }
+
+    private GroomingItem addServiceItem(WalkInOrder order, WalkInOrderCreateRequest.Item line, String petName,
                                 Map<Long, Integer> lockedPrices) {
         GroomingItem gi = groomingItemRepository.findByItemCode(line.getItemCode())
                 .orElseThrow(() -> new PaymentException("找不到項目代碼：" + line.getItemCode()));
@@ -151,6 +161,7 @@ public class WalkInOrderService {
                     .discountEligible(false)
                     .build());
         }
+        return gi;
     }
 
     /** 僅限既有客戶的項目：沒綁會員就無法查消費紀錄，保守擋下。 */
