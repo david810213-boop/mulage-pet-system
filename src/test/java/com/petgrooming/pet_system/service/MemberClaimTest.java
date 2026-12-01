@@ -57,7 +57,10 @@ class MemberClaimTest extends IntegrationTestBase {
 
     @Test
     void manualMergeMovesCheckoutTransactionsAndWalletHistory() {
-        User imported = importedMember("謝小姐", randomPhone(), true);
+        String phone = randomPhone();
+        User imported = importedMember("謝小姐", phone, true);
+        imported.setUsername("imported_" + phone);
+        userRepository.save(imported);
         Wallet importedWallet = walletRepository.findByUserId(imported.getId()).orElseThrow();
         walletTransactionRepository.save(WalletTransaction.builder()
                 .wallet(importedWallet)
