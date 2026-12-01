@@ -211,6 +211,44 @@ public class BookingDepositService {
                 payment.getRemitNote(), payment.getCreatedAt(), outstanding(group));
     }
 
+    /**
+     * 店家手動登記匯款並直接入帳：顧客沒在 LINE 回報（例如私訊、電話告知後五碼），店員對過帳後
+     * 在後台填後五碼。金額一律是當天還沒付清的訂金，入帳流程跟核對顧客回報的匯款相同。
+     */
+    @Transactional
+    public DepositPaymentView recordAndConfirm(Long userId, LocalDate date, String lastFiveDigits,
+                                               String note, String staffName) {
+        String digits = lastFiveDigits == null ? "" : lastFiveDigits.trim();
+        if (!digits.matches("\\d{5}")) {
+            throw new AppointmentException("匯款帳號後五碼請填 5 位數字");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到會員"));
+        userRepository.lockById(userId);
+        int outstanding = outstanding(lockedGroup(userId, date));
+        if (outstanding <= 0) {
+            throw new AppointmentException("這一天沒有需要支付的訂金");
+        }
+        boolean customerReported = depositPaymentRepository
+                .findByUserIdAndAppointmentDateOrderByCreatedAtDesc(userId, date).stream()
+                .anyMatch(p -> p.getStatus() == DepositPaymentStatus.PENDING);
+        if (customerReported) {
+            throw new AppointmentException("顧客已經在 LINE 回報這一天的匯款，請在「待核帳」直接確認那一筆");
+        }
+        String trimmedNote = blankToNull(note);
+        DepositPayment payment = depositPaymentRepository.saveAndFlush(DepositPayment.builder()
+                .user(user)
+                .appointmentDate(date)
+                .amount(outstanding)
+                .lastFiveDigits(digits)
+                .remitNote("店家手動登記（" + staffName + "）" + (trimmedNote == null ? "" : "：" + trimmedNote))
+                .createdAt(LocalDateTime.now())
+                .build());
+        log.info("[訂金] 店員 {} 手動登記會員 #{} {} 的訂金匯款 ${}（#{}）",
+                staffName, userId, date, outstanding, payment.getId());
+        return confirmPayment(payment.getId(), staffName);
+    }
+
     @Transactional
     public void rejectPayment(Long paymentId, String staffName, String reason) {
         DepositPayment payment = lockPendingPayment(paymentId);
