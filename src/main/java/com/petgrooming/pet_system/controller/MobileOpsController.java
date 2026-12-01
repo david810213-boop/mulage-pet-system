@@ -252,6 +252,29 @@ public class MobileOpsController {
         return "redirect:/m/deposits";
     }
 
+    // 顧客沒在 LINE 回報匯款（私訊、電話告知後五碼），店員對過帳後手動登記並直接入帳
+    @PostMapping("/deposits/record")
+    public String recordDeposit(@RequestParam Long userId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam String lastFiveDigits, @RequestParam(required = false) String note,
+            RedirectAttributes ra, @CurrentUser User user) {
+        if (user == null) {
+            return "redirect:/auth/login";
+        }
+        try {
+            var result = bookingDepositService.recordAndConfirm(userId, date, lastFiveDigits, note, user.getName());
+            operationLogService.log(user, "APPOINTMENT", "DEPOSIT_MANUAL_CONFIRM", "訂金匯款 #" + result.id(),
+                    result.customerName() + " " + date + " 後五碼 " + result.lastFiveDigits()
+                            + " +$" + result.amount() + "（手機版）");
+            ra.addFlashAttribute("toast", result.outstandingNow() == 0
+                    ? "已入帳，" + result.customerName() + " 當天的預約已確認"
+                    : "已入帳，但當天還差 NT$ " + result.outstandingNow());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("toastError", "入帳失敗：" + e.getMessage());
+        }
+        return "redirect:/m/deposits";
+    }
+
     // 免收訂金：同一會員同一天的預約都不收，必須填原因（記入操作紀錄）
     @PostMapping("/deposits/waive")
     public String waiveDeposit(@RequestParam Long userId,

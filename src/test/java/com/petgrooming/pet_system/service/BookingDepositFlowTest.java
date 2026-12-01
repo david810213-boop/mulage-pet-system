@@ -226,6 +226,46 @@ class BookingDepositFlowTest extends IntegrationTestBase {
     }
 
     @Test
+    void staffCanRecordLastFiveDigitsAndConfirmTheDay() {
+        User customer = testData.customer();
+        User staff = testData.staff();
+        LocalDate date = testData.openFutureDate();
+        AppointmentResponse first = book(customer, testData.dog(customer), date, NOON);
+        AppointmentResponse second = book(customer, testData.cat(customer), date, TWO_PM);
+
+        assertThatThrownBy(() -> bookingDepositService.recordAndConfirm(
+                customer.getId(), date, "12a45", null, staff.getName()))
+                .isInstanceOf(AppointmentException.class);
+
+        DepositPaymentView recorded = bookingDepositService.recordAndConfirm(
+                customer.getId(), date, "54321", "私訊告知", staff.getName());
+
+        assertThat(recorded.amount()).isEqualTo(1000);
+        assertThat(recorded.lastFiveDigits()).isEqualTo("54321");
+        assertThat(recorded.remitNote()).contains("店家手動登記").contains("私訊告知");
+        assertThat(recorded.outstandingNow()).isZero();
+        assertThat(reload(first).getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        assertThat(reload(second).getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        assertThatThrownBy(() -> bookingDepositService.recordAndConfirm(
+                customer.getId(), date, "54321", null, staff.getName()))
+                .isInstanceOf(AppointmentException.class)
+                .hasMessageContaining("沒有需要支付的訂金");
+    }
+
+    @Test
+    void manualRecordIsBlockedWhenCustomerAlreadyReported() {
+        User customer = testData.customer();
+        LocalDate date = testData.openFutureDate();
+        book(customer, testData.largeDog(customer), date, NOON);
+        bookingDepositService.submitPayment(customer.getUsername(), new DepositPaymentRequest(date, "11111", null));
+
+        assertThatThrownBy(() -> bookingDepositService.recordAndConfirm(
+                customer.getId(), date, "22222", null, testData.staff().getName()))
+                .isInstanceOf(AppointmentException.class)
+                .hasMessageContaining("待核帳");
+    }
+
+    @Test
     void waivingConfirmsTheDay() {
         User customer = testData.customer();
         LocalDate date = testData.openFutureDate();

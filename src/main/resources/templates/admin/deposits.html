@@ -1,0 +1,255 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head
+    th:replace="~{fragments/header :: common-head('訂金核帳 | 慕沐村 Mulage pet')}"
+  ></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+
+      <div class="content">
+        <div class="page-header" style="margin-bottom: 1.5rem">
+          <h2 style="margin: 0">訂金核帳</h2>
+          <p
+            style="font-size: 13px; color: var(--brown-light); margin: 6px 0 0"
+            th:text="${payments.size()} + ' 筆待核帳・' + ${awaiting.size()} + ' 筆待付訂金・' + ${refunds.size()} + ' 筆待退款'"
+          ></p>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
+
+        <!-- ── 待核帳：顧客在 LINE 回報的匯款 ── -->
+        <div class="section-title">待核帳（顧客已在 LINE 回報匯款）</div>
+        <p style="font-size: 12.5px; color: var(--brown-light); margin-bottom: 0.75rem">
+          核對銀行入帳後點「確認入帳」，當天需要訂金的預約會轉為已確認並以 LINE 通知顧客；查無這筆匯款請點「駁回」，駁回原因顧客看得到。
+        </p>
+        <table style="margin-bottom: 2rem">
+          <thead>
+            <tr>
+              <th>回報時間</th>
+              <th>會員</th>
+              <th>預約日期</th>
+              <th>金額</th>
+              <th>匯款後五碼</th>
+              <th>備註</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:if="${payments.isEmpty()}">
+              <td colspan="7" class="empty">目前沒有待核帳的訂金匯款</td>
+            </tr>
+            <tr th:each="p : ${payments}">
+              <td th:text="${p.createdAt.format(dateTimeFmt)}"></td>
+              <td th:text="${p.customerName}"></td>
+              <td th:text="${p.date.format(dateFmt)}"></td>
+              <td>
+                <span
+                  style="font-weight: 600; color: var(--brown-dark)"
+                  th:text="'$' + ${#numbers.formatInteger(p.amount, 0, 'COMMA')}"
+                ></span>
+                <div
+                  th:if="${p.outstandingNow != p.amount}"
+                  style="font-size: 12px; color: #8b3a3a"
+                  th:text="'回報後當天預約有變動，目前未付 $' + ${p.outstandingNow}"
+                ></div>
+              </td>
+              <td th:text="${p.lastFiveDigits}" style="font-weight: 600"></td>
+              <td th:text="${p.remitNote} ?: '—'" style="font-size: 12px; color: var(--brown-light)"></td>
+              <td style="white-space: nowrap">
+                <form
+                  th:action="@{/admin/deposits/{id}/confirm(id=${p.id})}"
+                  method="post"
+                  class="js-once"
+                  style="display: inline-block; margin-right: 6px"
+                  th:attr="data-confirm='確認已收到 ' + ${p.customerName} + ' 的訂金 $' + ${p.amount} + ' 嗎？確認後當天的預約會轉為已確認並通知顧客。'"
+                >
+                  <button type="submit" class="btn" style="padding: 5px 12px; font-size: 13px">確認入帳</button>
+                </form>
+                <form
+                  th:action="@{/admin/deposits/{id}/reject(id=${p.id})}"
+                  method="post"
+                  class="js-reason"
+                  style="display: inline-block"
+                  data-prompt="駁回原因（顧客看得到，例如：查無這筆轉帳，請確認後五碼）"
+                >
+                  <input type="hidden" name="reason" />
+                  <button
+                    type="submit"
+                    class="btn btn-outline"
+                    style="padding: 5px 12px; font-size: 13px; color: #8b3a3a; border-color: #c9a3a3"
+                  >
+                    駁回
+                  </button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- ── 待付訂金：可以手動填後五碼直接入帳 ── -->
+        <div class="section-title">待付訂金</div>
+        <p style="font-size: 12.5px; color: var(--brown-light); margin-bottom: 0.75rem">
+          顧客沒有在 LINE 回報、改用私訊或電話告知時，對過銀行入帳後在這裡填<strong>匯款帳號後五碼</strong>，按「入帳」就會直接確認，金額是當天還沒付清的訂金。同一位顧客同一天有好幾筆預約時，填其中一筆即可。逾期未付的預約會自動取消。
+        </p>
+        <table style="margin-bottom: 2rem">
+          <thead>
+            <tr>
+              <th>預約</th>
+              <th>會員</th>
+              <th>預約時間</th>
+              <th>付款期限</th>
+              <th>應付訂金</th>
+              <th>手動入帳</th>
+              <th>其他</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:if="${awaiting.isEmpty()}">
+              <td colspan="7" class="empty">沒有待付訂金的預約</td>
+            </tr>
+            <tr th:each="w : ${awaiting}">
+              <td>
+                <span th:text="${w.petName}"></span>
+              </td>
+              <td th:text="${w.customerName}"></td>
+              <td th:text="${w.date.format(dateFmt)} + ' ' + ${w.startTime}"></td>
+              <td th:text="${w.dueAt != null} ? ${w.dueAt.format(dateTimeFmt)} : '—'"></td>
+              <td>
+                <span
+                  style="font-weight: 600; color: var(--brown-dark)"
+                  th:text="'$' + ${#numbers.formatInteger(w.share - w.paid, 0, 'COMMA')}"
+                ></span>
+                <div
+                  th:if="${w.paid > 0}"
+                  style="font-size: 12px; color: var(--brown-light)"
+                  th:text="'已付 $' + ${w.paid}"
+                ></div>
+              </td>
+              <td style="white-space: nowrap">
+                <form
+                  th:action="@{/admin/deposits/record}"
+                  method="post"
+                  class="js-once"
+                  style="display: flex; gap: 6px; align-items: center"
+                  th:attr="data-confirm='確認已收到 ' + ${w.customerName} + ' ' + ${w.date.format(dateFmt)} + ' 的訂金嗎？確認後當天的預約會轉為已確認並通知顧客。'"
+                >
+                  <input type="hidden" name="userId" th:value="${w.userId}" />
+                  <input type="hidden" name="date" th:value="${w.date}" />
+                  <input
+                    type="text"
+                    name="lastFiveDigits"
+                    required
+                    inputmode="numeric"
+                    pattern="\d{5}"
+                    maxlength="5"
+                    placeholder="後五碼"
+                    title="請填 5 位數字"
+                    style="width: 80px; padding: 5px 8px; font-size: 13px"
+                  />
+                  <input
+                    type="text"
+                    name="note"
+                    maxlength="100"
+                    placeholder="備註（選填）"
+                    style="width: 130px; padding: 5px 8px; font-size: 13px"
+                  />
+                  <button type="submit" class="btn" style="padding: 5px 12px; font-size: 13px">入帳</button>
+                </form>
+              </td>
+              <td style="white-space: nowrap">
+                <form
+                  th:action="@{/admin/deposits/waive}"
+                  method="post"
+                  class="js-reason"
+                  data-required="true"
+                  th:attr="data-prompt=${w.customerName} + ' ' + ${w.date.format(dateFmt)} + ' 當天的預約都不收訂金，待付訂金的預約會直接確認。請填原因（記入操作紀錄）：'"
+                >
+                  <input type="hidden" name="userId" th:value="${w.userId}" />
+                  <input type="hidden" name="date" th:value="${w.date}" />
+                  <input type="hidden" name="reason" />
+                  <button type="submit" class="btn btn-outline" style="padding: 5px 12px; font-size: 13px">
+                    免收訂金
+                  </button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- ── 待退款 ── -->
+        <div class="section-title">待退款</div>
+        <p style="font-size: 12.5px; color: var(--brown-light); margin-bottom: 0.75rem">
+          訂金匯還顧客後，點「已匯款退還」標記完成。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>預約</th>
+              <th>會員</th>
+              <th>預約時間</th>
+              <th>原因</th>
+              <th>退款金額</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:if="${refunds.isEmpty()}">
+              <td colspan="6" class="empty">沒有待退款的訂金</td>
+            </tr>
+            <tr th:each="r : ${refunds}">
+              <td>
+                <span th:text="${r.petName}"></span>
+              </td>
+              <td th:text="${r.customerName}"></td>
+              <td th:text="${r.date.format(dateFmt)} + ' ' + ${r.startTime}"></td>
+              <td th:text="${r.cancelledBy} ?: '結帳後多出的訂金'"></td>
+              <td
+                style="font-weight: 600; color: var(--brown-dark)"
+                th:text="'$' + ${#numbers.formatInteger(r.refundAmount, 0, 'COMMA')}"
+              ></td>
+              <td>
+                <form
+                  th:action="@{/admin/deposits/refunds/{id}/done(id=${r.appointmentId})}"
+                  method="post"
+                  class="js-once"
+                  th:attr="data-confirm='確認已將 $' + ${r.refundAmount} + ' 匯還給 ' + ${r.customerName} + ' 嗎？'"
+                >
+                  <button type="submit" class="btn" style="padding: 5px 12px; font-size: 13px">已匯款退還</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        document.querySelectorAll("form.js-once").forEach(function (f) {
+          f.addEventListener("submit", function (e) {
+            if (f.dataset.confirm && !window.confirm(f.dataset.confirm)) {
+              e.preventDefault();
+              return;
+            }
+            var b = f.querySelector("button[type=submit]");
+            if (b) b.disabled = true;
+          });
+        });
+        document.querySelectorAll("form.js-reason").forEach(function (f) {
+          f.addEventListener("submit", function (e) {
+            var reason = window.prompt(f.dataset.prompt, "");
+            if (reason === null || (f.dataset.required === "true" && !reason.trim())) {
+              e.preventDefault();
+              return;
+            }
+            f.querySelector("input[name=reason]").value = reason.trim();
+            var b = f.querySelector("button[type=submit]");
+            if (b) b.disabled = true;
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>
