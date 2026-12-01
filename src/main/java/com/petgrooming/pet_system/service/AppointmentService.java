@@ -427,6 +427,11 @@ public class AppointmentService {
             appointment.setMemberNote(memberNote);
 
         Appointment saved = appointmentRepository.save(appointment);
+        // 內部備註會顯示在日曆標題上，已經同步過的事件要跟著更新
+        if (internalNote != null && saved.getStatus() == AppointmentStatus.CONFIRMED
+                && saved.getGoogleCalendarEventId() != null) {
+            googleCalendarService.syncEvent(saved);
+        }
         return AppointmentAdminResponse.from(saved);
     }
 
