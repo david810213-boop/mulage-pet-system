@@ -171,8 +171,7 @@
               <div class="label">待審核儲值</div>
               <div class="value" th:text="${pendingTopupCount}">0</div>
             </div>
-            <!-- 訂金核帳頁目前只有手機版（平板直接開也適用） -->
-            <a href="/m/deposits" class="stat-card accent" style="display: block; color: inherit; text-decoration: none">
+            <a href="/admin/deposits" class="stat-card accent" style="display: block; color: inherit; text-decoration: none">
               <div class="label">待核帳訂金</div>
               <div class="value" th:text="${pendingDepositCount}">0</div>
             </a>

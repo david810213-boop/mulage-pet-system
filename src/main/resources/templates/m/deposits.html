@@ -56,6 +56,8 @@
     <div class="btn-row">
       <button type="button" class="btn sec" data-open-sheet="sheetWaive"
               th:attr="data-user=${w.userId},data-date=${w.date},data-name=${w.customerName}">免收訂金</button>
+      <button type="button" class="btn pri grow" data-open-sheet="sheetRecord"
+              th:attr="data-user=${w.userId},data-date=${w.date},data-name=${w.customerName}">填後五碼入帳</button>
     </div>
   </section>
 
@@ -97,6 +99,30 @@
   </form>
 </section>
 
+<section class="sheet" id="sheetRecord" role="dialog" aria-modal="true" aria-labelledby="hRecord">
+  <div class="grab"></div>
+  <h3 id="hRecord">手動登記訂金匯款</h3>
+  <p style="margin:0 0 12px;font-size:14px;color:var(--mute)" id="recordWho"></p>
+  <form method="post" action="/m/deposits/record" class="js-once"
+        data-confirm="確認已收到這筆訂金嗎？確認後當天的預約會轉為已確認並通知顧客。">
+    <input type="hidden" name="userId" id="recordUser" />
+    <input type="hidden" name="date" id="recordDate" />
+    <div class="field">
+      <label for="recordDigits">匯款帳號後五碼</label>
+      <input type="text" name="lastFiveDigits" id="recordDigits" required inputmode="numeric"
+             pattern="\d{5}" maxlength="5" title="請填 5 位數字" />
+    </div>
+    <div class="field">
+      <label for="recordNote">備註（選填）</label>
+      <input type="text" name="note" id="recordNote" maxlength="100" placeholder="例如：顧客私訊告知 11/30 轉帳" />
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn sec" data-close-sheet>取消</button>
+      <button type="submit" class="btn pri">入帳並確認預約</button>
+    </div>
+  </form>
+</section>
+
 <section class="sheet" id="sheetWaive" role="dialog" aria-modal="true" aria-labelledby="hWaive">
   <div class="grab"></div>
   <h3 id="hWaive">免收訂金</h3>
@@ -132,6 +158,16 @@
         document.getElementById("rejectWho").textContent =
           btn.dataset.name + "，NT$ " + Number(btn.dataset.amount || 0).toLocaleString();
         document.getElementById("rReason").value = "";
+      });
+    });
+    document.querySelectorAll("[data-open-sheet=sheetRecord]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.getElementById("recordUser").value = btn.dataset.user;
+        document.getElementById("recordDate").value = btn.dataset.date;
+        document.getElementById("recordWho").textContent =
+          btn.dataset.name + " " + btn.dataset.date + "：對過銀行入帳後填後五碼，金額是當天還沒付清的訂金。";
+        document.getElementById("recordDigits").value = "";
+        document.getElementById("recordNote").value = "";
       });
     });
     document.querySelectorAll("[data-open-sheet=sheetWaive]").forEach(function (btn) {

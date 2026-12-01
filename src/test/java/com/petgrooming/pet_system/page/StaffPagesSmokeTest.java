@@ -45,6 +45,7 @@ class StaffPagesSmokeTest extends IntegrationTestBase {
     @Autowired private TestData testData;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private WalkInOrderService walkInOrderService;
+    @Autowired private com.petgrooming.pet_system.service.AppointmentService appointmentService;
 
     private MockMvc mvc;
 
@@ -98,6 +99,28 @@ class StaffPagesSmokeTest extends IntegrationTestBase {
         mvc.perform(as(staff, post("/appointments/slots-manage/closed-date/remove").param("date", date.toString())))
                 .andExpect(redirectedUrl("/appointments/slots-manage?date=" + date))
                 .andExpect(flash().attribute("successMsg", date + " 已取消公休設定"));
+    }
+
+    @Test
+    void desktopDepositPageRecordsLastFiveDigits() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        LocalDate date = testData.openFutureDate();
+        var booked = appointmentService.book(
+                TestData.bookingRequest(testData.largeDog(customer).getId(), date, LocalTime.NOON),
+                customer.getUsername());
+        assertThat(booked.getStatus()).isEqualTo(AppointmentStatus.AWAITING_DEPOSIT);
+
+        Map<String, Object> model = page(staff, get("/admin/deposits"), "admin/deposits");
+        assertThat((List<?>) model.get("awaiting")).isNotEmpty();
+
+        mvc.perform(as(staff, post("/admin/deposits/record")
+                        .param("userId", customer.getId().toString()).param("date", date.toString())
+                        .param("lastFiveDigits", "13579").param("note", "電話告知")))
+                .andExpect(redirectedUrl("/admin/deposits"))
+                .andExpect(flash().attributeExists("successMsg"));
+        assertThat(appointmentRepository.findById(booked.getId()).orElseThrow().getStatus())
+                .isEqualTo(AppointmentStatus.CONFIRMED);
     }
 
     @Test
