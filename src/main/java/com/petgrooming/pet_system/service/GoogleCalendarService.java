@@ -9,11 +9,15 @@ import com.google.auth.http.HttpCredentialsAdapter;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.GroomingItem;
+import com.petgrooming.pet_system.model.Pet;
+import com.petgrooming.pet_system.repository.PetRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.Collections;
@@ -31,7 +35,12 @@ import java.util.stream.Collectors;
  */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class GoogleCalendarService {
+
+    private static final int NOTE_MAX_LENGTH = 20;
+
+    private final PetRepository petRepository;
 
     @Value("${google.calendar.service-account-json-base64:}")
     private String serviceAccountJsonBase64;
@@ -138,10 +147,54 @@ public class GoogleCalendarService {
         }
     }
 
+    // 標題格式照店家原本手寫日曆的習慣：時間/品種/毛孩名（顧客）/內部備註，例如「11am/貴賓/miso（王小明）/大美容bc」
     private String buildTitle(Appointment appointment) {
-        String petTypeIcon = "DOG".equalsIgnoreCase(appointment.getPetType()) ? "\uD83D\uDC36"
-                : "CAT".equalsIgnoreCase(appointment.getPetType()) ? "\uD83D\uDC31" : "\uD83D\uDC3E";
-        return petTypeIcon + " " + appointment.getPetName() + "（" + appointment.getUser().getName() + "）";
+        return formatTitle(appointment.getStartTime(), findBreed(appointment), appointment.getPetType(),
+                appointment.getPetName(), appointment.getUser().getName(), appointment.getInternalNote());
+    }
+
+    // 預約只存毛孩名字的快照，品種要回毛孩檔案查；同名毛孩取第一隻未刪除的
+    private String findBreed(Appointment appointment) {
+        if (appointment.getUser() == null || appointment.getUser().getId() == null) return null;
+        String petName = appointment.getPetName() == null ? "" : appointment.getPetName().trim();
+        return petRepository.findByOwnerId(appointment.getUser().getId()).stream()
+                .filter(p -> !p.isDeleted() && p.getName() != null && p.getName().trim().equals(petName))
+                .map(Pet::getBreed)
+                .filter(b -> b != null && !b.isBlank())
+                .findFirst()
+                .orElse(null);
+    }
+
+    static String formatTitle(LocalTime start, String breed, String petType, String petName,
+                              String ownerName, String internalNote) {
+        StringBuilder sb = new StringBuilder(formatTime(start));
+        String kind = breed != null && !breed.isBlank() ? breed.trim()
+                : "DOG".equalsIgnoreCase(petType) ? "狗"
+                : "CAT".equalsIgnoreCase(petType) ? "貓" : null;
+        if (kind != null) sb.append('/').append(kind);
+        sb.append('/').append(petName == null ? "" : petName.trim());
+        if (ownerName != null && !ownerName.isBlank()) sb.append('（').append(ownerName.trim()).append('）');
+        String note = firstLine(internalNote);
+        if (note != null) sb.append('/').append(note);
+        return sb.toString();
+    }
+
+    static String formatTime(LocalTime t) {
+        int hour12 = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
+        String suffix = t.getHour() < 12 ? "am" : "pm";
+        return t.getMinute() == 0 ? hour12 + suffix : hour12 + ":" + String.format("%02d", t.getMinute()) + suffix;
+    }
+
+    // 日曆格子很窄，只放內部備註的第一行；完整備註仍在事件說明裡
+    private static String firstLine(String note) {
+        if (note == null) return null;
+        for (String line : note.split("\\R")) {
+            String s = line.trim();
+            if (!s.isEmpty()) {
+                return s.length() > NOTE_MAX_LENGTH ? s.substring(0, NOTE_MAX_LENGTH) + "…" : s;
+            }
+        }
+        return null;
     }
 
     private String buildDescription(Appointment appointment) {

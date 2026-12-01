@@ -660,6 +660,7 @@
         <h3>𖥸 選擇服務項目</h3>
         <!-- 初次預約只選時段，由店家到店後依毛孩狀況開立項目 -->
         <div id="firstVisitNote" style="display:none; background:#eef6ec; border:1px solid #a9d1a0; border-radius:8px; padding:12px 14px; font-size:13.5px; line-height:1.7; color:#3d6b34;"></div>
+        <div id="catWeightNotice" style="display:none; background:#FDF3E3; border:1px solid #E4CFA0; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:12px;"></div>
         <div id="dogLockedBanner" style="display:none; background:#FDF3E3; border:1px solid #E4CFA0; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:12px;"></div>
         <div id="itemsContainer">
           ${
@@ -748,6 +749,12 @@
       // 狗狗定價流程簡化——JS 端鏡射後端
       // DogWeightTier 的體重級距邊界，用來篩選菜單。跟後端同一套規則：
       // 落在整數空隙的體重就近進位到下一級距，超過 33kg 歸進最高級距。
+      function catOverweightFee(weight) {
+        const w = Number(weight);
+        if (!(w >= 5.9)) return 0;
+        return w >= 8 ? 400 : 200;
+      }
+
       function computeDogWeightTier(weight) {
         const tiers = [
           { code: "SMALL", max: 5 },
@@ -974,6 +981,15 @@
         const catTipEl = document.getElementById("catBookingTip");
         if (catTipEl) {
           catTipEl.style.display = petType === "CAT" ? "block" : "none";
+        }
+        // 貓咪超重加價到店依實際體重開單，線上金額不含；毛孩檔案體重達門檻時先提醒
+        const catWeightNoticeEl = document.getElementById("catWeightNotice");
+        if (catWeightNoticeEl) {
+          const fee = petType === "CAT" ? catOverweightFee(pet && pet.weight) : 0;
+          catWeightNoticeEl.style.display = fee ? "block" : "none";
+          catWeightNoticeEl.textContent = fee
+            ? `貓咪體重 ${pet.weight} 公斤，到店會依實際體重加收超重費 $${fee}（5.9～7.9 公斤 $200、8 公斤以上 $400），下方金額未包含。`
+            : "";
         }
         // 貓咪依品種自動判斷的毛髮分類（單層毛/雙層毛/長毛），
         // 只顯示對應分類的套餐項目。這隻貓的分類是 null 的話（特殊貓種、品種不在
