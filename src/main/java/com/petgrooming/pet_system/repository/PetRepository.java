@@ -15,6 +15,8 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     List<Pet> findByOwnerUsername(String username);
 
+    List<Pet> findByOwnerIdIn(java.util.Collection<Long> ownerIds);
+
     List<Pet> findAllByOwnerUsernameAndNameOrderByIdAsc(String username, String petName);
 
     /**

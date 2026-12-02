@@ -34,12 +34,17 @@ class WalletServiceTest extends IntegrationTestBase {
     private TransactionTemplate transactionTemplate;
 
     @Test
-    void depositBelowMinimumIsRejected() {
+    void staffDepositAcceptsAnyPositiveAmountButSmallAmountKeepsTier() {
         User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(15000));
 
-        assertThatThrownBy(() -> walletService.deposit(customer.getUsername(), deposit(4999)))
+        walletService.deposit(customer.getUsername(), deposit(310));
+
+        Wallet wallet = walletOf(customer);
+        assertThat(wallet.getBalance()).isEqualTo(15310);
+        assertThat(wallet.getCardTier()).isEqualTo(MemberCardTier.GOLD);
+        assertThatThrownBy(() -> walletService.deposit(customer.getUsername(), deposit(0)))
                 .isInstanceOf(WalletException.class);
-        assertThat(balanceOf(customer)).isZero();
     }
 
     @Test
