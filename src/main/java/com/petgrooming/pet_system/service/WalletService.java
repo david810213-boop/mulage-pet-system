@@ -47,13 +47,14 @@ public class WalletService {
     }
 
     // ── 儲值（店家操作）────────────────────────────────────────────────────
-    // 由店家後台幫顧客儲值，顧客自己不能直接操作（避免繞過實體金流）
+    // 由店家後台幫顧客儲值，顧客自己不能直接操作（避免繞過實體金流）。
+    // 店家人工儲值不限金額（2026-12-02 店家決定，例如補匯入差額）；未滿 5,000 時 fromAmount 是 NONE，
+    // 不會改會員等級、也不送村民贈點。顧客 LINE 儲值申請仍在 TopUpService 檢查最低 5,000。
     @Transactional
     public WalletResponse deposit(String username, DepositRequest req) {
         int amount = req.getAmount() != null ? req.getAmount() : 0;
-        // 不開放單筆 5,000 以下的儲值
-        if (amount < StoreRules.MIN_DEPOSIT) {
-            throw new WalletException("單筆儲值最低 $5,000");
+        if (amount <= 0) {
+            throw new WalletException("儲值金額要大於 0");
         }
         idempotencyService.claim("DEPOSIT", req.getIdempotencyKey());
         Wallet wallet = lockWallet(username);
