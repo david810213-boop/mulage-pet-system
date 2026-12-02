@@ -218,6 +218,40 @@
           </div>
         </div>
 
+        <!-- 日期快速篩選：不用每次打開進階篩選選日期 -->
+        <div
+          th:if="${today != null}"
+          style="display: flex; gap: 6px; margin-bottom: 0.5rem; flex-wrap: wrap; align-items: center"
+        >
+          <span style="font-size: 12px; color: var(--brown-light); margin-right: 2px">日期</span>
+          <a
+            th:href="@{/appointments(status=${status})}"
+            class="status-pill"
+            th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''"
+            >全部日期</a
+          >
+          <a
+            th:href="@{/appointments(dateFrom=${today},dateTo=${today},status=${status})}"
+            class="status-pill"
+            th:classappend="${dateFrom == today and dateTo == today} ? 'active' : ''"
+            th:text="'今天（' + ${#temporals.format(today, 'M/d')} + '）'"
+            >今天</a
+          >
+          <a
+            th:href="@{/appointments(dateFrom=${today.plusDays(1)},dateTo=${today.plusDays(1)},status=${status})}"
+            class="status-pill"
+            th:classappend="${dateFrom == today.plusDays(1) and dateTo == today.plusDays(1)} ? 'active' : ''"
+            th:text="'明天（' + ${#temporals.format(today.plusDays(1), 'M/d')} + '）'"
+            >明天</a
+          >
+          <a
+            th:href="@{/appointments(dateFrom=${today},dateTo=${today.plusDays(6)},status=${status})}"
+            class="status-pill"
+            th:classappend="${dateFrom == today and dateTo == today.plusDays(6)} ? 'active' : ''"
+            >未來 7 天</a
+          >
+        </div>
+
         <!-- 狀態快速篩選 -->
         <div
           style="
@@ -228,37 +262,37 @@
           "
         >
           <a
-            href="/appointments"
+            th:href="@{/appointments(dateFrom=${dateFrom},dateTo=${dateTo})}"
             class="status-pill"
             th:classappend="${status == null or status == ''} ? 'active' : ''"
             >全部</a
           >
           <a
-            href="/appointments?status=PENDING_CONFIRM"
+            th:href="@{/appointments(status='PENDING_CONFIRM',dateFrom=${dateFrom},dateTo=${dateTo})}"
             class="status-pill"
             th:classappend="${status == 'PENDING_CONFIRM'} ? 'active' : ''"
             >待確認</a
           >
           <a
-            href="/appointments?status=CONFIRMED"
+            th:href="@{/appointments(status='CONFIRMED',dateFrom=${dateFrom},dateTo=${dateTo})}"
             class="status-pill"
             th:classappend="${status == 'CONFIRMED'} ? 'active' : ''"
             >已確認</a
           >
           <a
-            href="/appointments?status=IN_PROGRESS"
+            th:href="@{/appointments(status='IN_PROGRESS',dateFrom=${dateFrom},dateTo=${dateTo})}"
             class="status-pill"
             th:classappend="${status == 'IN_PROGRESS'} ? 'active' : ''"
             >進行中</a
           >
           <a
-            href="/appointments?status=COMPLETED"
+            th:href="@{/appointments(status='COMPLETED',dateFrom=${dateFrom},dateTo=${dateTo})}"
             class="status-pill"
             th:classappend="${status == 'COMPLETED'} ? 'active' : ''"
             >已完成</a
           >
           <a
-            href="/appointments?status=CANCELLED"
+            th:href="@{/appointments(status='CANCELLED',dateFrom=${dateFrom},dateTo=${dateTo})}"
             class="status-pill"
             th:classappend="${status == 'CANCELLED'} ? 'active' : ''"
             >已取消</a
