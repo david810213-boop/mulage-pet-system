@@ -163,10 +163,10 @@ class StaffPagesSmokeTest extends IntegrationTestBase {
         assertThat(walletService.getWallet(customer.getUsername()).getBalance()).isEqualTo(300);
         String html = mvc.perform(as(admin, get("/admin/customers/" + customer.getUsername())))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("金卡（已到期）").contains("管理員修改");
+        assertThat(html).contains("金卡（已到期）").contains("/balance-adjust");
         String staffHtml = mvc.perform(as(staff, get("/admin/customers/" + customer.getUsername())))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(staffHtml).contains("金卡（已到期）").doesNotContain("管理員修改");
+        assertThat(staffHtml).contains("金卡（已到期）").doesNotContain("/balance-adjust");
     }
 
     @Test
