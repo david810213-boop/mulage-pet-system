@@ -5,10 +5,8 @@ import com.petgrooming.pet_system.dto.SplitHistoryResponse;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PerformanceException;
-import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.PerformanceRecord;
 import com.petgrooming.pet_system.model.User;
-import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.PerformanceRecordRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
@@ -34,6 +32,7 @@ public class PerformanceSplitService {
     private final AppointmentRepository appointmentRepository;
     private final WalkInOrderRepository walkInOrderRepository;
     private final PerformanceService performanceService;
+    private final PetBreedLabeler petBreedLabeler;
 
     // ── 拆分積分：從既有紀錄「對半平分」給另一位員工 ──────────────────────
     // 用於兩位員工共同完成同一項目的情境（例如各洗一半）。
@@ -111,20 +110,22 @@ public class PerformanceSplitService {
     }
 
     // ── 解析一筆績效紀錄對應的寵物名稱（預約或現場單擇一查）───
+    // 毛孩名後面加品種（例如「妞妞（貴賓）」），同名毛孩才分得出來
     private String resolvePetName(PerformanceRecord r) {
         if (r.getAppointmentId() != null) {
             return appointmentRepository.findById(r.getAppointmentId())
-                    .map(Appointment::getPetName).orElse("—");
+                    .map(a -> petBreedLabeler.label(a.getUser(), a.getPetName())).orElse("—");
         }
         if (r.getWalkInOrderId() != null) {
             return walkInOrderRepository.findById(r.getWalkInOrderId())
-                    .map(WalkInOrder::getPetName).orElse("—");
+                    .map(o -> petBreedLabeler.label(o.getMember(), o.getPetName())).orElse("—");
         }
         return "—";
     }
 
     // ── 待拆分積分清單（強化版，含寵物名/服務項目，支援篩選）───
     // 篩選條件皆為選填：不給日期區間預設查當日；petNameKeyword 模糊比對；staffId 篩經手人。
+    @Transactional(readOnly = true)
     public List<SplitCandidateResponse> getSplitCandidates(
             LocalDate dateFrom, LocalDate dateTo, String petNameKeyword, Long staffId) {
 
@@ -168,6 +169,7 @@ public class PerformanceSplitService {
     }
 
     // ── 拆分歷史查詢（誰在什麼時候把哪隻寵物的哪個項目拆給了誰）─
+    @Transactional(readOnly = true)
     public List<SplitHistoryResponse> getSplitHistory(
             LocalDate dateFrom, LocalDate dateTo, String petNameKeyword, Long staffId) {
 

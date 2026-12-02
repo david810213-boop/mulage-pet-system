@@ -40,21 +40,31 @@ public class SecondOperatorService {
     private final PerformanceRecordRepository recordRepository;
     private final PerformanceSplitService performanceSplitService;
     private final UserRepository userRepository;
+    private final PetBreedLabeler petBreedLabeler;
 
     @Transactional(readOnly = true)
     public List<SecondOperatorCandidateView> candidates(LocalDate today) {
         LocalDate from = today.minusDays(CANDIDATE_DAYS);
         List<SecondOperatorCandidateView> result = new ArrayList<>();
-        for (AppointmentItem i : appointmentItemRepository.findSecondOperatorCandidates(from, PerformanceCategory.OTHER)) {
+        List<AppointmentItem> appointmentItems =
+                appointmentItemRepository.findSecondOperatorCandidates(from, PerformanceCategory.OTHER);
+        List<WalkInOrderItem> walkInItems = walkInOrderItemRepository.findSecondOperatorCandidates(
+                from.atStartOfDay(), PerformanceCategory.OTHER);
+        List<User> owners = new ArrayList<>();
+        appointmentItems.forEach(i -> owners.add(i.getAppointment().getUser()));
+        walkInItems.forEach(i -> owners.add(i.getOrder().getMember()));
+        var breeds = petBreedLabeler.lookup(owners);
+        for (AppointmentItem i : appointmentItems) {
             result.add(new SecondOperatorCandidateView("A", i.getId(), i.getAppointment().getId(),
-                    String.format("AP%03d", i.getAppointment().getId()), i.getAppointment().getPetName(),
+                    String.format("AP%03d", i.getAppointment().getId()),
+                    PetBreedLabeler.label(breeds, i.getAppointment().getUser(), i.getAppointment().getPetName()),
                     i.getAppointment().getDate(), i.getPerformanceCategory().getLabel(), i.getItemName(),
                     i.getPoints(), i.getOperatorStaff().getId(), i.getOperatorStaff().getName()));
         }
-        for (WalkInOrderItem i : walkInOrderItemRepository.findSecondOperatorCandidates(from.atStartOfDay(),
-                PerformanceCategory.OTHER)) {
+        for (WalkInOrderItem i : walkInItems) {
             result.add(new SecondOperatorCandidateView("W", i.getId(), i.getOrder().getId(),
-                    "現場單#" + i.getOrder().getId(), i.getOrder().getPetName(),
+                    "現場單#" + i.getOrder().getId(),
+                    PetBreedLabeler.label(breeds, i.getOrder().getMember(), i.getOrder().getPetName()),
                     i.getOrder().getCreatedAt().toLocalDate(), i.getPerformanceCategory().getLabel(), i.getItemName(),
                     i.getPoints(), i.getOperatorStaff().getId(), i.getOperatorStaff().getName()));
         }
