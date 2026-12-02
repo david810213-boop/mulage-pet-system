@@ -131,6 +131,62 @@ public class WalletService {
     }
 
     /**
+     * 管理員手動加扣儲值金（更正錯帳、補登漏記的儲值等）。正數加、負數扣，必須附原因，
+     * 記成一筆「店家調整」異動，不影響會員卡等級；扣款不能扣到負數。
+     */
+    @Transactional
+    public WalletResponse adjustBalance(String username, int amount, String reason) {
+        if (amount == 0) {
+            throw new WalletException("調整金額不能是 0");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new WalletException("請填寫調整原因");
+        }
+        Wallet wallet = lockWallet(username);
+        int after = wallet.getBalance() + amount;
+        if (after < 0) {
+            throw new WalletException("扣除後餘額會變成負數，目前餘額：$" + wallet.getBalance());
+        }
+        wallet.setBalance(after);
+        recordTransaction(wallet, WalletTransactionType.ADJUST, amount, "店家調整：" + reason.trim());
+        walletRepository.save(wallet);
+        log.info("[錢包] 會員 {} 店家調整 {}{}，調整後餘額 {}，原因：{}",
+                username, amount > 0 ? "+" : "", amount, after, reason.trim());
+        return WalletResponse.from(wallet);
+    }
+
+    /**
+     * 管理員直接修改會員卡等級與期限（更正匯入錯誤、店家特別處理）。不動餘額。
+     * 村民優惠方案沒有期限，到期日一律清空；改成「無」時起算日與到期日都清空。
+     */
+    @Transactional
+    public WalletResponse updateCard(String username, MemberCardTier tier, LocalDate activatedAt,
+                                     LocalDate expiresAt) {
+        if (tier == null) {
+            throw new WalletException("請選擇會員卡等級");
+        }
+        Wallet wallet = lockWallet(username);
+        if (tier == MemberCardTier.NONE) {
+            activatedAt = null;
+            expiresAt = null;
+        } else if (tier == MemberCardTier.VILLAGE) {
+            expiresAt = null;
+        } else {
+            if (expiresAt == null) {
+                throw new WalletException("請填寫到期日（村民優惠方案以外的會員卡都有期限）");
+            }
+            if (activatedAt != null && expiresAt.isBefore(activatedAt)) {
+                throw new WalletException("到期日不能早於起算日");
+            }
+        }
+        wallet.setCardTier(tier);
+        wallet.setCardActivatedAt(activatedAt);
+        wallet.setCardExpiresAt(expiresAt);
+        walletRepository.save(wallet);
+        return WalletResponse.from(wallet);
+    }
+
+    /**
      * 取得錢包並加悲觀寫鎖，鎖持有到本交易 commit，讓同一錢包的儲值／扣款／退款依序執行。
      * 錢包可能已在本交易被讀取過（例如結帳時先讀取會員等級計算折扣）。
      *

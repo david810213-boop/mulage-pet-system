@@ -140,6 +140,35 @@ class StaffPagesSmokeTest extends IntegrationTestBase {
         assertThat(html).contains("id=\"otherItemsToggle\"").contains("id=\"otherItemsSection\"");
     }
 
+    @Autowired private com.petgrooming.pet_system.service.WalletService walletService;
+
+    @Test
+    void adminCanEditMemberCardAndBalanceButStaffCannot() throws Exception {
+        User admin = testData.admin();
+        User staff = testData.staff();
+        User customer = testData.customer();
+        LocalDate expired = LocalDate.now().minusDays(1);
+
+        mvc.perform(as(admin, post("/admin/customers/" + customer.getUsername() + "/card")
+                        .param("tier", "GOLD").param("activatedAt", expired.minusYears(1).plusDays(1).toString())
+                        .param("expiresAt", expired.toString()).param("reason", "匯入時到期日填錯")))
+                .andExpect(redirectedUrl("/admin/customers/" + customer.getUsername()))
+                .andExpect(flash().attributeExists("successMsg"));
+        mvc.perform(as(admin, post("/admin/customers/" + customer.getUsername() + "/balance-adjust")
+                        .param("direction", "add").param("amount", "300").param("reason", "補登")))
+                .andExpect(flash().attributeExists("successMsg"));
+        mvc.perform(as(staff, post("/admin/customers/" + customer.getUsername() + "/balance-adjust")
+                .param("direction", "add").param("amount", "999").param("reason", "員工不能改")));
+
+        assertThat(walletService.getWallet(customer.getUsername()).getBalance()).isEqualTo(300);
+        String html = mvc.perform(as(admin, get("/admin/customers/" + customer.getUsername())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("金卡（已到期）").contains("/balance-adjust");
+        String staffHtml = mvc.perform(as(staff, get("/admin/customers/" + customer.getUsername())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(staffHtml).contains("金卡（已到期）").doesNotContain("/balance-adjust");
+    }
+
     @Test
     void mobileAppointmentDetail() throws Exception {
         User staff = testData.staff();

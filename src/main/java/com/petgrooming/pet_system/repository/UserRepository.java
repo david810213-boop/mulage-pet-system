@@ -32,6 +32,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 既有會員資料匯入 + 顧客用電話認領帳號
     Optional<User> findByPhone(String phone);
 
+    List<User> findAllByPhone(String phone);
+
     // 認領帳號要找「還沒綁定 LINE 的匯入帳號」，跟一般查詢分開，
     // 避免不小心把已經有人在用的帳號（lineUserId 不是 null）也搜出來
     Optional<User> findByPhoneAndLineUserIdIsNull(String phone);
