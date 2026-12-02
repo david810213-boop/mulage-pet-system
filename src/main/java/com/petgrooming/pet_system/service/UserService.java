@@ -292,6 +292,11 @@ public class UserService {
         return list.stream().filter(User::isActiveAccount).filter(u -> !u.isPartTime()).toList();
     }
 
+    /** 啟用中的員工（含代班），拆分積分等「選一位員工」的選單用；停用的員工只留在歷史紀錄與篩選。 */
+    public List<User> activeStaffEntities() {
+        return getAllStaffEntities().stream().filter(User::isActiveAccount).toList();
+    }
+
     public List<User> getAllStaffEntities() {
         return userRepository.findByRole(UserRole.STAFF);
     }
