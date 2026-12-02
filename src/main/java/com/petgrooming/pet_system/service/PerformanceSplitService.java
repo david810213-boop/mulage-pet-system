@@ -125,6 +125,7 @@ public class PerformanceSplitService {
 
     // ── 待拆分積分清單（強化版，含寵物名/服務項目，支援篩選）───
     // 篩選條件皆為選填：不給日期區間預設查當日；petNameKeyword 模糊比對；staffId 篩經手人。
+    @Transactional(readOnly = true)
     public List<SplitCandidateResponse> getSplitCandidates(
             LocalDate dateFrom, LocalDate dateTo, String petNameKeyword, Long staffId) {
 
@@ -168,6 +169,7 @@ public class PerformanceSplitService {
     }
 
     // ── 拆分歷史查詢（誰在什麼時候把哪隻寵物的哪個項目拆給了誰）─
+    @Transactional(readOnly = true)
     public List<SplitHistoryResponse> getSplitHistory(
             LocalDate dateFrom, LocalDate dateTo, String petNameKeyword, Long staffId) {
 
