@@ -15,7 +15,17 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     List<Pet> findByOwnerUsername(String username);
 
-    Optional<Pet> findByOwnerUsernameAndName(String username, String petName);
+    List<Pet> findAllByOwnerUsernameAndNameOrderByIdAsc(String username, String petName);
+
+    /**
+     * 預約、現場單只存毛孩名字，要回頭找毛孩檔案。同一位顧客可能有同名毛孩（重複新增、刪掉再建），
+     * 所以不能用唯一查詢：優先取未刪除、最早建立的那隻（歷史紀錄通常在牠身上），都刪除時取最早的。
+     */
+    default Optional<Pet> findByOwnerUsernameAndName(String username, String petName) {
+        List<Pet> pets = findAllByOwnerUsernameAndNameOrderByIdAsc(username, petName);
+        return pets.stream().filter(p -> !p.isDeleted()).findFirst()
+                .or(() -> pets.stream().findFirst());
+    }
 
     // 依寵物名稱模糊搜尋（現場開單/預約用，自動對應家長）
     List<Pet> findByNameContainingIgnoreCase(String namePart);
