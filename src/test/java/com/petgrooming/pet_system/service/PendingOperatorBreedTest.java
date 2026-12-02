@@ -24,6 +24,8 @@ class PendingOperatorBreedTest extends IntegrationTestBase {
     @Autowired private PendingOperatorMatrixService pendingOperatorMatrixService;
     @Autowired private GroomingItemRepository groomingItemRepository;
     @Autowired private TestData testData;
+    @Autowired private SecondOperatorService secondOperatorService;
+    @Autowired private PerformanceSplitService performanceSplitService;
 
     @Test
     void pendingOperatorRowsShowBreedAfterPetName() {
@@ -52,5 +54,35 @@ class PendingOperatorBreedTest extends IntegrationTestBase {
                 .filteredOn(g -> g.getCode().equals("現場單#" + orderId))
                 .singleElement()
                 .satisfies(g -> assertThat(g.getPetName()).isEqualTo(expected));
+    }
+
+    @Test
+    void secondOperatorAndSplitListsShowBreedAfterPetName() {
+        User member = testData.customer();
+        User staff = testData.staff();
+        PetResponse dog = testData.dog(member);
+        String code = "SB" + UUID.randomUUID().toString().substring(0, 8);
+        groomingItemRepository.save(GroomingItem.builder()
+                .itemCode(code).name("拆分測試洗澡" + code).price(800.0).points(10.0)
+                .performanceCategory(PerformanceCategory.BATH_SMALL)
+                .applicablePetType(PetType.DOG).discountEligible(true).build());
+        WalkInOrderCreateRequest.Item line = new WalkInOrderCreateRequest.Item();
+        line.setItemCode(code);
+        line.setOperatorStaffId(staff.getId());
+        WalkInOrderCreateRequest req = new WalkInOrderCreateRequest();
+        req.setMemberUsername(member.getUsername());
+        req.setPetName(dog.getName());
+        req.setItems(new ArrayList<>(List.of(line)));
+        req.setRetailItems(new ArrayList<>());
+        long orderId = walkInOrderService.create(req, staff.getUsername()).getId();
+        String expected = dog.getName() + "（" + dog.getBreed() + "）";
+
+        assertThat(secondOperatorService.candidates(java.time.LocalDate.now()))
+                .filteredOn(c -> c.orderId().equals(orderId) && "W".equals(c.kind()))
+                .isNotEmpty()
+                .allSatisfy(c -> assertThat(c.petName()).isEqualTo(expected));
+        assertThat(performanceSplitService.getSplitCandidates(null, null, dog.getName(), staff.getId()))
+                .isNotEmpty()
+                .allSatisfy(c -> assertThat(c.getPetName()).isEqualTo(expected));
     }
 }
