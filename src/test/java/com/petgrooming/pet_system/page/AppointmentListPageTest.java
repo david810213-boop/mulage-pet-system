@@ -77,6 +77,25 @@ class AppointmentListPageTest extends IntegrationTestBase {
     }
 
     @Test
+    void staffListShowsDateShortcutsThatKeepStatus() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String html = mvc.perform(get("/appointments")
+                        .param("dateFrom", today.toString()).param("dateTo", today.toString())
+                        .param("status", "CONFIRMED")
+                        .cookie(new Cookie("JWT_TOKEN", jwtUtils.generateToken(
+                                testData.staff().getUsername(), testData.staff().getRole().name()))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String todayLink = "/appointments?dateFrom=" + today + "&amp;dateTo=" + today + "&amp;status=CONFIRMED";
+        String tomorrowLink = "/appointments?dateFrom=" + today.plusDays(1) + "&amp;dateTo=" + today.plusDays(1)
+                + "&amp;status=CONFIRMED";
+        assertThat(html).contains(todayLink).contains(tomorrowLink)
+                .contains("/appointments?status=CONFIRMED&amp;dateFrom=" + today + "&amp;dateTo=" + today)
+                .contains("今天（");
+    }
+
+    @Test
     void staffSummaryCountsTodayAndPending() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();
