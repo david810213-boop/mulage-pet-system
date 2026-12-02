@@ -7,7 +7,8 @@ public enum WalletTransactionType {
     DEPOSIT("儲值"),          // 顧客儲值（加錢）
     DEPOSIT_BONUS("儲值贈點"), // 村民方案贈送的 200 元
     DEDUCT("消費扣款"),        // 結帳時扣款
-    REFUND("退款");            // 退款
+    REFUND("退款"),            // 退款
+    ADJUST("店家調整");        // 管理員手動加扣（更正錯帳），一定要附原因
 
     private final String label;
 

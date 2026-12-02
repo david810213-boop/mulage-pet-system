@@ -340,6 +340,35 @@ public class UserService {
         return UserResponse.from(userRepository.save(staff));
     }
 
+    /**
+     * 管理員修改會員電話（顧客報到打錯、換門號）。電話正規化後必須是 09 開頭 10 碼；
+     * 同一支電話已經屬於其他會員時擋下，那種情況應該用手動綁定把兩筆合併。
+     *
+     * @return 修改前的電話（寫操作紀錄用）
+     */
+    @Transactional
+    public String adminUpdatePhone(String username, String rawPhone) {
+        String phone = MemberImportService.normalizePhone(rawPhone);
+        if (!phone.matches("09\\d{8}")) {
+            throw new MemberException("手機號碼格式不正確，請輸入 09 開頭的 10 碼數字");
+        }
+        User user = getUserEntityByUsername(username);
+        String old = user.getPhone();
+        if (phone.equals(old)) {
+            throw new MemberException("電話沒有變更");
+        }
+        userRepository.findAllByPhone(phone).stream()
+                .filter(other -> !other.getId().equals(user.getId()))
+                .findFirst()
+                .ifPresent(other -> {
+                    throw new MemberException("這支電話已經是會員「" + other.getName() + "」（" + other.getUsername()
+                            + "）在使用；如果是同一位顧客，請到匯入資料那筆用「合併到這個帳號」手動綁定");
+                });
+        user.setPhone(phone);
+        userRepository.save(user);
+        return old;
+    }
+
     /** 新增代班：只有姓名（選填電話），帳號密碼用佔位值，不能登入。 */
     public UserResponse createPartTimeStaff(String name, String phone) {
         String trimmed = name == null ? "" : name.trim();
