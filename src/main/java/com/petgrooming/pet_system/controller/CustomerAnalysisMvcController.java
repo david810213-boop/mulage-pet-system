@@ -103,6 +103,7 @@ public class CustomerAnalysisMvcController {
         // 貓咪品種下拉選單資料來源 + 毛髮分類選項，供編輯基本資料表單使用
         model.addAttribute("catBreeds", petService.listCatBreedOptions());
         model.addAttribute("catCoatCategories", CatCoatCategory.values());
+        model.addAttribute("cardTiers", com.petgrooming.pet_system.enums.MemberCardTier.values());
         var groomingNotesByPetId = new HashMap<Long, List<PetGroomingNote>>();
         // 消費項目明細整合顯示在美容歷史卡片旁——依寵物名稱把上面已經整理好的
         // 消費紀錄（records）分組。沿用既有的「用寵物名稱文字比對」慣例
