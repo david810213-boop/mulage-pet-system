@@ -61,6 +61,9 @@ public class PerformanceSplitService {
         if (source.getStaff().getId().equals(toStaffId)) {
             throw new PerformanceException("拆分對象不可與原負責員工相同");
         }
+        if (!toStaff.isActiveAccount()) {
+            throw new PerformanceException("「" + toStaff.getName() + "」已停用，不能拆分給他");
+        }
 
         // 對半平分，統一四捨五入到小數點第一位，避免多次拆分後尾數越來越長
         double half = Math.round(source.getPoints() / 2.0 * 10) / 10.0;

@@ -52,6 +52,7 @@ public class PerformanceMvcController {
         // 拆分、雙人經手的兩半各列一筆
         model.addAttribute("records", performanceSplitService.getDailyRecordsForDisplay(date));
         model.addAttribute("staffList", userService.getAllStaffEntities());
+        model.addAttribute("splitTargets", userService.activeStaffEntities());
         model.addAttribute("categories", Arrays.stream(PerformanceCategory.values())
                 .filter(c -> c != PerformanceCategory.OTHER).toList());
         // 拆分區塊直接顯示完整清單（含寵物名/服務項目）＋當日拆分歷史，不用跳頁
@@ -272,6 +273,7 @@ public class PerformanceMvcController {
                               @CurrentUser User loginUser) {
         model.addAttribute("user", loginUser);
         model.addAttribute("staffList", userService.getAllStaffEntities());
+        model.addAttribute("splitTargets", userService.activeStaffEntities());
         model.addAttribute("dateFrom", dateFrom != null ? dateFrom : LocalDate.now());
         model.addAttribute("dateTo", dateTo != null ? dateTo : LocalDate.now());
         model.addAttribute("petName", petName);

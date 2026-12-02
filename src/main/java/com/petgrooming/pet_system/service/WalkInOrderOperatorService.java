@@ -102,6 +102,9 @@ public class WalkInOrderOperatorService {
         if (!staff.isStaffOrAdmin()) {
             throw new PaymentException("經手人必須是店內員工");
         }
+        if (!staff.isActiveAccount()) {
+            throw new PaymentException("「" + staff.getName() + "」已停用，不能選為經手人");
+        }
         return staff;
     }
 
