@@ -123,18 +123,8 @@ public class AppointmentCheckInService {
                 appointment.getDate(),
                 "結束服務：預約 #" + appointment.getId());
 
-        // 用官方 LINE 通知家長可以來店接寵物了
-        // 文案改版（店家指定新內容）。
-        // 附註：裝飾符號改用 Java Unicode 逃逸序列（backslash + u + 4碼十六進位）寫死（純 ASCII），避免存檔/複製貼上
-        // 過程中位元組被弄壞導致編譯失敗（踩過的坑，跟 WalkInOrderService 同一份模板）。
-        // 逃逸序列對照的符號說明，請見交付 README，不要把實際符號貼進這個檔案。
-        String notifyText = String.format(
-                "【慕沐村 Mulage pet】%n" +
-                        "\ud80c\udc83 \u2726 美容完成 \u2726 \ud80c\udc83%n" +
-                        "%s的美容服務完成囉 \u025e%n" +
-                        "再麻煩家長於 2 小時內%n" +
-                        "前來接寶貝回家 \u2661",
-                saved.getPetName());
+        // 用官方 LINE 通知家長可以來接寶貝了（文案見 PickupNotice，預約與現場單共用）
+        String notifyText = PickupNotice.text(saved.getPetName(), java.time.LocalTime.now());
         lineMessagingService.pushText(saved.getUser().getLineUserId(), notifyText);
 
         return AppointmentResponse.from(saved);
