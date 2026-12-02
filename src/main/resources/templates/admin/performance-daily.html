@@ -91,7 +91,7 @@
                     <input type="hidden" name="returnTo" th:value="@{/admin/performance(date=${date})}" />
                     <select name="toStaffId" required style="font-size: 12px; padding: 4px 6px;">
                       <option value="" disabled selected>選擇對象</option>
-                      <option th:each="s : ${staffList}" th:if="${s.id != c.staffId}"
+                      <option th:each="s : ${splitTargets}" th:if="${s.id != c.staffId}"
                               th:value="${s.id}" th:text="${s.name}"></option>
                     </select>
                     <button type="submit" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px;"
