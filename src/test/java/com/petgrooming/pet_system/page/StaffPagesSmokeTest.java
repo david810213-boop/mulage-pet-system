@@ -124,6 +124,23 @@ class StaffPagesSmokeTest extends IntegrationTestBase {
     }
 
     @Test
+    void catCheckinOrderCanOpenOtherAddons() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var cat = testData.cat(customer);
+        Appointment appointment = appointmentRepository.save(Appointment.builder()
+                .user(customer).petName(cat.getName()).petType("CAT")
+                .date(LocalDate.now()).startTime(LocalTime.of(11, 0)).endTime(LocalTime.of(13, 0))
+                .totalAmount(1000).status(AppointmentStatus.CONFIRMED).build());
+
+        String html = mvc.perform(as(staff, get("/appointments/" + appointment.getId() + "/checkin-order")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("id=\"otherItemsToggle\"").contains("id=\"otherItemsSection\"");
+    }
+
+    @Test
     void mobileAppointmentDetail() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();

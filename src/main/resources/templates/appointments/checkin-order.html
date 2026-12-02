@@ -121,7 +121,13 @@
                 </label>
               </div>
 
-              <!-- 勾選「特殊項目」後才展開，其餘不計分的加購/調理項目預設收起 -->
+              <!-- 其餘不計分的加購（牙齒清潔、指甲等）預設收起：按按鈕展開，勾了特殊項目也會自動展開。
+                   貓咪沒有特殊項目，只靠勾特殊項目展開的話貓咪永遠選不到這些加購 -->
+              <button type="button" id="otherItemsToggle" class="btn btn-outline"
+                      style="margin-top: 12px; padding: 5px 12px; font-size: 13px;"
+                      onclick="document.getElementById('otherItemsSection').style.display = 'block'; this.style.display = 'none';">
+                ＋ 其他加購項目（牙齒清潔、指甲修剪等，不計積分）
+              </button>
               <div id="otherItemsSection" style="display:none; margin-top: 14px;">
                 <p style="font-size: 12px; color: var(--brown-light); margin-bottom: 8px;">
                   ✨ 其他加購項目（不計入員工積分）
@@ -183,6 +189,7 @@
                 cb.addEventListener('change', function () {
                   if (this.checked) {
                     document.getElementById('otherItemsSection').style.display = 'block';
+                    document.getElementById('otherItemsToggle').style.display = 'none';
                   }
                 });
               });
