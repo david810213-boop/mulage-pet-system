@@ -14,6 +14,9 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.Wallet;
+import com.petgrooming.pet_system.repository.WalletTransactionRepository;
+import com.petgrooming.pet_system.enums.WalletTransactionType;
+import com.petgrooming.pet_system.model.WalletTransaction;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.model.WalkInOrderItem;
 import com.petgrooming.pet_system.repository.PetRepository;
@@ -55,6 +58,7 @@ public class MemberImportService {
     private final PetService petService; // 重用 resolveCatCoatCategory
     private final PasswordEncoder passwordEncoder;
     private final WalletRepository walletRepository; // 儲值餘額匯入
+    private final WalletTransactionRepository walletTransactionRepository; // 匯入餘額留一筆異動，日後查得到匯入金額
     private final WalkInOrderRepository walkInOrderRepository; // 消費紀錄匯入
 
     private static final Set<String> CAT_LABELS = Set.of("貓", "CAT", "cat");
@@ -211,6 +215,15 @@ public class MemberImportService {
                 wallet.setCardActivatedAt(expiresAt != null ? expiresAt.plusDays(1).minusYears(1) : LocalDate.now());
             }
             walletRepository.save(wallet);
+            if (balance != 0) {
+                walletTransactionRepository.save(WalletTransaction.builder()
+                        .wallet(wallet)
+                        .type(WalletTransactionType.IMPORT)
+                        .amount(balance)
+                        .balanceAfter(wallet.getBalance())
+                        .note("匯入儲值餘額 $" + balance)
+                        .build());
+            }
             succeeded++;
         }
 

@@ -35,6 +35,7 @@ class MemberCsvImportTest extends IntegrationTestBase {
     @Autowired private UserRepository userRepository;
     @Autowired private PetRepository petRepository;
     @Autowired private WalletRepository walletRepository;
+    @Autowired private com.petgrooming.pet_system.repository.WalletTransactionRepository walletTransactionRepository;
     @Autowired private WalkInOrderRepository walkInOrderRepository;
 
     @Test
@@ -110,6 +111,13 @@ class MemberCsvImportTest extends IntegrationTestBase {
         assertThat(wallet.getCardTier()).isEqualTo(MemberCardTier.GOLD);
         assertThat(wallet.getCardExpiresAt()).isEqualTo(LocalDate.of(2027, 3, 31));
         assertThat(wallet.getCardActivatedAt()).isEqualTo(LocalDate.of(2026, 4, 1));
+        assertThat(walletTransactionRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId()))
+                .singleElement()
+                .satisfies(tx -> {
+                    assertThat(tx.getType()).isEqualTo(com.petgrooming.pet_system.enums.WalletTransactionType.IMPORT);
+                    assertThat(tx.getAmount()).isEqualTo(15000);
+                    assertThat(tx.getBalanceAfter()).isEqualTo(15000);
+                });
     }
 
     @Test

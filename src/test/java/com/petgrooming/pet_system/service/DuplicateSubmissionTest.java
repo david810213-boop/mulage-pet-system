@@ -124,8 +124,8 @@ class DuplicateSubmissionTest extends IntegrationTestBase {
         User customer = customerWithBalance(5000);
         String key = UUID.randomUUID().toString();
 
-        assertThatThrownBy(() -> walletService.deposit(customer.getUsername(), deposit(100, key)))
-                .hasMessage("單筆儲值最低 $5,000");
+        assertThatThrownBy(() -> walletService.deposit(customer.getUsername(), deposit(0, key)))
+                .hasMessage("儲值金額要大於 0");
         walletService.deposit(customer.getUsername(), deposit(15000, key));
 
         assertThat(balanceOf(customer)).isEqualTo(5000 + 200 + 15000);
