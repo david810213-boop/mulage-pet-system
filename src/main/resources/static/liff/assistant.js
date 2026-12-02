@@ -3,6 +3,7 @@
  * 引用這支檔案的頁面會在登入完成後詢問後端是否開放給這位會員，開放才顯示可拖曳的慕馬按鈕；
  * 點開是對話面板，回答與按鈕由後端產生（按鈕網址只來自後端白名單）。
  * 頁面底部有自己的送出按鈕時，在 script 標籤加 data-bottom="像素" 把慕馬預設位置往上移。
+ * 網址帶 muma=1（例如官方帳號自動回應的連結）時，登入完成後直接打開對話面板。
  * 設計見 docs/adr/0010。
  */
 (function () {
@@ -22,9 +23,21 @@
     url: "https://line.me/R/ti/p/@108dbaxm",
     type: "contact",
   };
-  var CHIPS = ["營業時間與價目", "還有哪天有空位", "訂金怎麼算", "找真人客服"];
+  // 第一個快捷鍵不是問題，是把游標帶到輸入框，讓客人知道可以自己打字問
+  var TYPE_CHIP = "✏️ 自己打字問";
+  var CHIPS = [TYPE_CHIP, "營業時間與價目", "還有哪天有空位", "訂金怎麼算", "找真人客服"];
+  // 開場白與輸入框輪流顯示的問法範例：大家原本只點快捷鍵，舉具體例子讓客人知道任何問題都能問
+  var EXAMPLES = [
+    "我家柴犬 12 公斤洗澡多少錢？",
+    "這週六下午還有空位嗎？",
+    "我的儲值金還剩多少？",
+    "可以把預約改到下週嗎？",
+    "貓咪第一次來要注意什麼？",
+    "長毛狗要多久才能洗好？",
+  ];
+  var TYPE_HINT_KEY = "muma.typeHint";
 
-  var state = { remaining: 0, limit: 0, busy: false, open: false };
+  var state = { remaining: 0, limit: 0, busy: false, open: false, exampleIdx: 0, exampleTimer: null };
   var el = {};
 
   // ---------- 小工具 ----------
@@ -146,6 +159,12 @@
       ".mm-chips::-webkit-scrollbar{display:none}" +
       ".mm-chip{flex:none;border:1px solid #DBD3C4;background:#fff;border-radius:999px;padding:6px 11px;" +
       "font-size:12.5px;color:#6e5229;font-family:inherit}" +
+      ".mm-chip.type{background:#9C846E;border-color:#9C846E;color:#fff}" +
+      ".mm-ex{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:4px}" +
+      ".mm-ex-title{font-size:12.5px;color:#a29a8c}" +
+      ".mm-ex button{border:1px dashed #C9B79C;background:#fffaf2;border-radius:12px;padding:8px 12px;" +
+      "font-size:13.5px;color:#6e5229;font-family:inherit;text-align:left}" +
+      ".mm-hint{align-self:center;font-size:12px;color:#a29a8c;margin:2px 0 6px;text-align:center}" +
       ".mm-foot{border-top:1px solid #E8E2D5;background:#fff;padding:8px 14px calc(12px + env(safe-area-inset-bottom))}" +
       ".mm-input{display:flex;gap:8px;align-items:center}" +
       ".mm-input input{flex:1;min-width:0;border:1px solid #DBD3C4;border-radius:999px;padding:10px 14px;" +
@@ -281,15 +300,21 @@
     CHIPS.forEach(function (label) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "mm-chip";
+      b.className = "mm-chip" + (label === TYPE_CHIP ? " type" : "");
       b.textContent = label;
       b.addEventListener("click", function () {
-        if (label === "找真人客服") contactLocally(label);
+        if (label === TYPE_CHIP) focusInput("");
+        else if (label === "找真人客服") contactLocally(label);
         else ask(label);
       });
       chips.appendChild(b);
     });
     el.body.addEventListener("click", function (e) {
+      var ex = e.target.closest(".mm-ex button");
+      if (ex) {
+        focusInput(ex.textContent);
+        return;
+      }
       var btn = e.target.closest(".mm-act");
       if (btn) followAction(JSON.parse(btn.getAttribute("data-action")));
     });
@@ -304,7 +329,10 @@
     if (!items.length) {
       el.body.innerHTML =
         '<div class="mm-welcome"><img src="' + IMG + 'hello.webp" alt="">' +
-        "<div>" + greeting() + "～我是慕馬<br>預約、訂金、儲值的問題都可以問我喔！</div>" +
+        "<div>" + greeting() + "～我是慕馬<br>任何問題都可以直接打字問我喔！</div>" +
+        '<div class="mm-ex"><div class="mm-ex-title">例如這樣問（點一下可以改成你的問題）：</div>' +
+        EXAMPLES.slice(0, 3).map(function (q) { return '<button type="button">' + esc(q) + "</button>"; }).join("") +
+        "</div>" +
         '<div class="mm-note">提問內容會傳送給 AI 服務產生回答，不會用於訓練模型。<br>請勿輸入身分證字號、銀行帳號等敏感資料。</div></div>';
       return;
     }
@@ -359,8 +387,49 @@
     var out = state.remaining <= 0;
     el.input.disabled = out;
     el.send.disabled = out || state.busy;
-    el.input.placeholder = out ? "今天的提問次數用完了" : "輸入你的問題…";
+    el.input.placeholder = out ? "今天的提問次數用完了" : examplePlaceholder();
     el.left.textContent = out ? "明天就能再問囉，急事請聯絡店家" : "今天還可以問 " + state.remaining + " 題";
+  }
+
+  function examplePlaceholder() {
+    return "例如：" + EXAMPLES[state.exampleIdx % EXAMPLES.length];
+  }
+
+  // 面板打開、輸入框空著又沒在打字時，每幾秒換一個問法範例
+  function startExampleRotation() {
+    stopExampleRotation();
+    state.exampleTimer = setInterval(function () {
+      if (!state.open || state.remaining <= 0 || el.input.value || document.activeElement === el.input) return;
+      state.exampleIdx++;
+      el.input.placeholder = examplePlaceholder();
+    }, 3500);
+  }
+
+  function stopExampleRotation() {
+    if (state.exampleTimer) clearInterval(state.exampleTimer);
+    state.exampleTimer = null;
+  }
+
+  function focusInput(text) {
+    if (state.remaining <= 0) return;
+    el.input.value = text || "";
+    el.input.focus();
+    try {
+      el.input.setSelectionRange(el.input.value.length, el.input.value.length);
+    } catch (e) {
+      /* 部分瀏覽器不支援 */
+    }
+  }
+
+  // 第一次回答完提醒一次可以直接打字，同一個瀏覽器只提醒一次，避免每題都出現
+  function showTypeHintOnce() {
+    if (store(TYPE_HINT_KEY)) return;
+    store(TYPE_HINT_KEY, 1);
+    var hint = document.createElement("div");
+    hint.className = "mm-hint";
+    hint.textContent = "還有其他問題？直接在下面打字問我就好 ⌨️";
+    el.body.appendChild(hint);
+    scrollDown();
   }
 
   function contactLocally(label) {
@@ -413,6 +482,7 @@
         var img = reply.mood === "unsure" ? "unsure" : null;
         appendBot(reply.text, reply.actions, img);
         remember({ text: reply.text, actions: reply.actions, img: img });
+        if (reply.mood !== "error") showTypeHintOnce();
         state.busy = false;
         setRemaining(typeof reply.remaining === "number" ? reply.remaining : state.remaining);
       });
@@ -451,10 +521,12 @@
       scrollDown();
     });
     setRemaining(state.remaining);
+    startExampleRotation();
   }
 
   function closeSheet() {
     state.open = false;
+    stopExampleRotation();
     el.input.blur();
     el.mask.classList.remove("show");
     el.sheet.classList.remove("show");
@@ -469,6 +541,17 @@
     setTimeout(function () {
       img.src = IMG + "full.webp";
     }, 1600);
+  }
+
+  // LIFF 會把網址參數放在 liff.state 裡轉一次，兩種寫法都認
+  function wantsOpen() {
+    var q = location.search || "";
+    try {
+      q += " " + decodeURIComponent(q);
+    } catch (e) {
+      /* 參數格式不對就只看原字串 */
+    }
+    return /(^|[?&\s])muma=1(&|$|\s)/.test(q);
   }
 
   // ---------- 啟動 ----------
@@ -486,7 +569,11 @@
         buildSheet();
         setRemaining(r.data.remaining);
         new Image().src = IMG + "think.webp";
-        setTimeout(showHello, 800);
+        if (wantsOpen()) {
+          openSheet();
+        } else {
+          setTimeout(showHello, 800);
+        }
       })
       .catch(function () {
         /* 慕馬不影響頁面其他功能 */
