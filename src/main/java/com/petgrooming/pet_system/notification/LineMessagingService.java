@@ -4,13 +4,13 @@ import io.sentry.Sentry;
 import io.sentry.SentryLevel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * LINE 官方帳號推播訊息（Messaging API push message）。
@@ -74,30 +74,33 @@ public class LineMessagingService {
         }
     }
 
-    /**
-     * 每天中午檢查官方帳號本月推播用量，達八成時回報 Sentry，趁額度用完前升級方案或減少推播。
-     * 額度用完後 LINE 會直接拒絕推播，顧客收不到預約確認、前一天提醒與美容完成通知。
-     */
-    @Scheduled(cron = "0 0 12 * * *", zone = "Asia/Taipei")
-    public void checkMonthlyQuota() {
+    /** 本月推播用量與上限；方案沒有上限、沒設定 token 或查詢失敗時回傳 empty。 */
+    public Optional<QuotaUsage> monthlyUsage() {
         if (channelAccessToken == null || channelAccessToken.isBlank()) {
-            return;
+            return Optional.empty();
         }
         try {
             Map<?, ?> quota = getJson("https://api.line.me/v2/bot/message/quota");
             Map<?, ?> usage = getJson("https://api.line.me/v2/bot/message/quota/consumption");
             if (quota == null || usage == null || !"limited".equals(quota.get("type"))) {
-                return;
+                return Optional.empty();
             }
-            long limit = ((Number) quota.get("value")).longValue();
-            long used = ((Number) usage.get("totalUsage")).longValue();
-            log.info("[LINE推播] 本月推播用量 {} / {}", used, limit);
-            if (limit > 0 && used * 100 >= limit * 80) {
-                reportToSentry("LINE 官方帳號本月推播用量 " + used + " / " + limit + "，即將用完",
-                        "line-quota", "used=" + used + ", limit=" + limit);
-            }
+            return Optional.of(new QuotaUsage(((Number) usage.get("totalUsage")).longValue(),
+                    ((Number) quota.get("value")).longValue()));
         } catch (Exception e) {
             log.warn("[LINE推播] 查詢本月用量失敗：{}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** 回報一則警告到 Sentry；同一個 fingerprint 歸成同一個 issue。 */
+    public void reportWarning(String message, String fingerprint, String detail) {
+        reportToSentry(message, fingerprint, detail);
+    }
+
+    public record QuotaUsage(long used, long limit) {
+        public int percent() {
+            return limit <= 0 ? 0 : (int) (used * 100 / limit);
         }
     }
 

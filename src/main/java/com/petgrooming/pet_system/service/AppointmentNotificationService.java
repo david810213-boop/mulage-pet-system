@@ -73,12 +73,9 @@ public class AppointmentNotificationService {
         pushToStaff(text);
     }
 
-    /**
-     * 店內通知只發給已綁定 LINE 的管理員（店長與管理員）。
-     * 推播每則都算官方帳號的訊息額度，發給全體員工時一筆預約就要好幾則，免費額度兩三天就用完。
-     */
+    /** 發給已綁定 LINE 的正職員工與管理員；額度用量由 LinePushQuotaAlertService 每天檢查。 */
     private void pushToStaff(String text) {
-        for (User u : userService.activeAdmins()) {
+        for (User u : userService.activeStaffAndAdmins()) {
             if (u.getLineUserId() != null && !u.getLineUserId().isBlank()) {
                 lineMessagingService.pushText(u.getLineUserId(), text);
             }
