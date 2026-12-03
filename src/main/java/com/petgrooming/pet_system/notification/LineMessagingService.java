@@ -1,9 +1,13 @@
 package com.petgrooming.pet_system.notification;
 
+import io.sentry.Sentry;
+import io.sentry.SentryLevel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.List;
 import java.util.Map;
@@ -56,10 +60,62 @@ public class LineMessagingService {
                     .retrieve()
                     .toBodilessEntity();
             log.info("[LINE推播] 已發送給 {}", lineUserId);
+        } catch (RestClientResponseException e) {
+            // 推播失敗（額度用完、token 失效、對方封鎖官方帳號等）不應該讓核心業務動作（例如確認預約）失敗，
+            // 交易照常完成；但要回報 Sentry，否則店家畫面一切正常、顧客卻收不到通知，沒人會發現。
+            int status = e.getStatusCode().value();
+            String body = e.getResponseBodyAsString();
+            log.warn("[LINE推播] 發送失敗，不影響主要操作。HTTP {}：{}", status, body);
+            reportToSentry("LINE 推播失敗 HTTP " + status + (status == 429 ? "（可能是本月訊息額度用完）" : ""),
+                    "line-push-" + status, body);
         } catch (Exception e) {
-            // 推播失敗（token 失效、對方封鎖官方帳號等）不應該讓核心業務動作（例如確認預約）失敗，
-            // 只記警告，讓呼叫端的交易照常完成。
             log.warn("[LINE推播] 發送失敗，不影響主要操作。原因：{}", e.getMessage());
+            reportToSentry("LINE 推播失敗：" + e.getClass().getSimpleName(), "line-push-error", e.getMessage());
         }
+    }
+
+    /**
+     * 每天中午檢查官方帳號本月推播用量，達八成時回報 Sentry，趁額度用完前升級方案或減少推播。
+     * 額度用完後 LINE 會直接拒絕推播，顧客收不到預約確認、前一天提醒與美容完成通知。
+     */
+    @Scheduled(cron = "0 0 12 * * *", zone = "Asia/Taipei")
+    public void checkMonthlyQuota() {
+        if (channelAccessToken == null || channelAccessToken.isBlank()) {
+            return;
+        }
+        try {
+            Map<?, ?> quota = getJson("https://api.line.me/v2/bot/message/quota");
+            Map<?, ?> usage = getJson("https://api.line.me/v2/bot/message/quota/consumption");
+            if (quota == null || usage == null || !"limited".equals(quota.get("type"))) {
+                return;
+            }
+            long limit = ((Number) quota.get("value")).longValue();
+            long used = ((Number) usage.get("totalUsage")).longValue();
+            log.info("[LINE推播] 本月推播用量 {} / {}", used, limit);
+            if (limit > 0 && used * 100 >= limit * 80) {
+                reportToSentry("LINE 官方帳號本月推播用量 " + used + " / " + limit + "，即將用完",
+                        "line-quota", "used=" + used + ", limit=" + limit);
+            }
+        } catch (Exception e) {
+            log.warn("[LINE推播] 查詢本月用量失敗：{}", e.getMessage());
+        }
+    }
+
+    private Map<?, ?> getJson(String url) {
+        return restClient.get()
+                .uri(url)
+                .header("Authorization", "Bearer " + channelAccessToken)
+                .retrieve()
+                .body(Map.class);
+    }
+
+    // 同一種失敗歸成同一個 Sentry issue（依 fingerprint），不會一則推播一個 issue 洗版
+    private void reportToSentry(String message, String fingerprint, String detail) {
+        Sentry.withScope(scope -> {
+            scope.setFingerprint(List.of(fingerprint));
+            scope.setTag("feature", "line-push");
+            scope.setExtra("detail", detail == null ? "" : detail);
+            Sentry.captureMessage(message, SentryLevel.WARNING);
+        });
     }
 }

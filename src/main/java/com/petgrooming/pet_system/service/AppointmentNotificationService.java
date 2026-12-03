@@ -2,7 +2,6 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
-import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.DepositPayment;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
@@ -12,7 +11,6 @@ import com.petgrooming.pet_system.notification.NotificationService;
 import com.petgrooming.pet_system.notification.LineMessagingService;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository; // ⚡ 注入 Repository 來查資料庫
-import com.petgrooming.pet_system.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -20,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -32,9 +29,9 @@ import java.util.List;
 public class AppointmentNotificationService {
 
     private final AppointmentRepository appointmentRepository;
-    private final UserRepository userRepository;
     private final NotificationService notificationService;
     private final LineMessagingService lineMessagingService;
+    private final UserService userService;
     private final GoogleCalendarService googleCalendarService; // Google 日曆串接
 
     /**
@@ -76,14 +73,12 @@ public class AppointmentNotificationService {
         pushToStaff(text);
     }
 
-    /** 發給所有已綁定 LINE 的員工與店家帳號。 */
+    /**
+     * 店內通知只發給已綁定 LINE 的管理員（店長與管理員）。
+     * 推播每則都算官方帳號的訊息額度，發給全體員工時一筆預約就要好幾則，免費額度兩三天就用完。
+     */
     private void pushToStaff(String text) {
-        List<User> staffAndAdmin = new ArrayList<>(userRepository.findByRole(UserRole.STAFF));
-        staffAndAdmin.addAll(userRepository.findByRole(UserRole.ADMIN));
-        for (User u : staffAndAdmin) {
-            if (!u.isActiveAccount() || u.isPartTime()) {
-                continue;
-            }
+        for (User u : userService.activeAdmins()) {
             if (u.getLineUserId() != null && !u.getLineUserId().isBlank()) {
                 lineMessagingService.pushText(u.getLineUserId(), text);
             }
