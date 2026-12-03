@@ -285,11 +285,9 @@ public class UserService {
                 .toList();
     }
 
-    /** 啟用中、綁定 LINE 的員工與管理員，供推播通知。 */
-    public List<User> activeStaffAndAdmins() {
-        List<User> list = new ArrayList<>(getAllStaffEntities());
-        list.addAll(getAllAdminEntities());
-        return list.stream().filter(User::isActiveAccount).filter(u -> !u.isPartTime()).toList();
+    /** 啟用中的管理員（店長與管理員）。店內 LINE 通知只發給他們，避免每筆預約推播給全體員工耗掉官方帳號訊息額度。 */
+    public List<User> activeAdmins() {
+        return getAllAdminEntities().stream().filter(User::isActiveAccount).toList();
     }
 
     /** 啟用中的員工（含代班），拆分積分等「選一位員工」的選單用；停用的員工只留在歷史紀錄與篩選。 */
