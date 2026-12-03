@@ -130,21 +130,21 @@ public class StoreSupplyService {
         }
     }
 
-    // 低庫存通知：只發給有綁定 LINE 的管理員（店長與管理員），推播會耗官方帳號訊息額度
-    // ⚠️ 前提：管理員帳號要有綁定 LINE（lineUserId）——沒收到通知不代表功能沒動，可能是帳號還沒綁 LINE。
+    // 低庫存通知：發給有綁定 LINE 的正職員工與管理員
+    // ⚠️ 前提：帳號要有綁定 LINE（lineUserId）——沒收到通知不代表功能沒動，可能是帳號還沒綁 LINE。
     private void notifyLowStock(StoreSupply supply) {
         String text = String.format(
                 "\u26A0\uFE0F【庫存不足提醒】慕沐村店用洗劑「%s」剩餘 %d（安全庫存量 %d），請盡快叫貨補貨。",
                 supply.getName(), supply.getStockQuantity(), supply.getSafetyStockThreshold());
 
         int notified = 0;
-        for (User u : userService.activeAdmins()) {
+        for (User u : userService.activeStaffAndAdmins()) {
             if (u.getLineUserId() != null && !u.getLineUserId().isBlank()) {
                 lineMessagingService.pushText(u.getLineUserId(), text);
                 notified++;
             }
         }
-        log.info("店用洗劑「{}」低於安全庫存，已通知 {} 位有綁定 LINE 的管理員", supply.getName(), notified);
+        log.info("店用洗劑「{}」低於安全庫存，已通知 {} 位有綁定 LINE 的員工/店家", supply.getName(), notified);
     }
 
     // ── 盤點——輸入實際數量，回傳差額 ──
