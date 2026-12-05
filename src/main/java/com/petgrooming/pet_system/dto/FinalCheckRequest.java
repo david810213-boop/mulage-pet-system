@@ -1,6 +1,7 @@
 package com.petgrooming.pet_system.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.List;
@@ -14,6 +15,10 @@ public class FinalCheckRequest {
 
     @NotBlank(message = "請填寫本次毛孩美容狀況備註")
     private String note;
+
+    // 洗劑配方（選填，只給員工看）
+    @Size(max = 500, message = "洗劑配方最多 500 字")
+    private String shampooFormula;
 
     @NotBlank(message = "請請家長於簽名板完成簽名確認")
     private String signatureData;

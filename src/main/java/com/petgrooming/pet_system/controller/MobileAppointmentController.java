@@ -18,6 +18,7 @@ import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
@@ -70,6 +71,7 @@ public class MobileAppointmentController {
     private final RetailProductService retailProductService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
+    private final ShampooFormulaService shampooFormulaService;
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final PaymentService paymentService;
@@ -313,10 +315,12 @@ public class MobileAppointmentController {
         model.addAttribute("photoEnabled", true); // 核對照片
         model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
         // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
+        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         finalCheckDraftService.findForAppointment(id).ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
+                model.addAttribute("draftShampoo", d.shampooFormula());
                 model.addAttribute("draftPhotoUrls", d.photoUrls());
                 model.addAttribute("draftPhotoIds", d.photoPublicIds());
             }
@@ -328,6 +332,7 @@ public class MobileAppointmentController {
     @PostMapping("/appointments/{id}/final-check/draft")
     public String finalCheckDraft(@PathVariable Long id,
             @RequestParam(required = false) String note,
+            @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) List<String> photoUrls,
             @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
@@ -335,7 +340,8 @@ public class MobileAppointmentController {
             return "redirect:/auth/login";
         }
         try {
-            finalCheckDraftService.saveForAppointment(id, note, photoUrls, photoPublicIds, user.getUsername());
+            finalCheckDraftService.saveForAppointment(id, note, shampooFormula, photoUrls, photoPublicIds,
+                    user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
@@ -343,6 +349,7 @@ public class MobileAppointmentController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("toastError", e.getMessage());
             redirectAttributes.addFlashAttribute("draftNote", note);
+            redirectAttributes.addFlashAttribute("draftShampoo", shampooFormula);
             redirectAttributes.addFlashAttribute("draftPhotoUrls", joinPhotos(photoUrls));
             redirectAttributes.addFlashAttribute("draftPhotoIds", joinPhotos(photoPublicIds));
             return "redirect:/m/appointments/" + id + "/final-check";
@@ -352,6 +359,7 @@ public class MobileAppointmentController {
     @PostMapping("/appointments/{id}/final-check")
     public String finalCheckSubmit(@PathVariable Long id,
             @RequestParam(required = false) String note,
+            @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) String signatureData,
             @RequestParam(required = false) List<String> photoUrls,
             @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes redirectAttributes,
@@ -365,6 +373,7 @@ public class MobileAppointmentController {
             req.setSignatureData(signatureData);
             req.setPhotoUrls(photoUrls);
             req.setPhotoPublicIds(photoPublicIds);
+            shampooFormulaService.setForAppointment(id, shampooFormula);
             appointmentCheckInService.finalCheck(id, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
@@ -373,6 +382,7 @@ public class MobileAppointmentController {
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("toastError", e.getMessage());
             redirectAttributes.addFlashAttribute("draftNote", note);
+            redirectAttributes.addFlashAttribute("draftShampoo", shampooFormula);
             // 已經上傳的照片帶回核對頁，不用重拍
             redirectAttributes.addFlashAttribute("draftPhotoUrls", joinPhotos(photoUrls));
             redirectAttributes.addFlashAttribute("draftPhotoIds", joinPhotos(photoPublicIds));

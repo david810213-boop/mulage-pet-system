@@ -36,4 +36,9 @@ public interface WalkInOrderRepository extends JpaRepository<WalkInOrder, Long> 
     // 只讀回判斷用的欄位：鎖定讀取一定讀到最新已提交的值，不受快取中的舊實體與交易快照影響（見 docs/adr/0008）。
     @Query(value = "select paid from walk_in_orders where id = :id for update", nativeQuery = true)
     Optional<Boolean> lockPaidById(@Param("id") Long id);
+
+    /** 洗劑配方歷史：這位會員所有填過配方的現場單。 */
+    @Query("select o from WalkInOrder o where o.member.username = :username "
+            + "and o.shampooFormula is not null and o.shampooFormula <> '' order by o.createdAt desc, o.id desc")
+    List<WalkInOrder> findWithShampooFormulaByUsername(@Param("username") String username);
 }
