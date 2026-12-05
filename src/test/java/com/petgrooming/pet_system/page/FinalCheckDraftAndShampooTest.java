@@ -70,7 +70,7 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         Appointment current = appointment(customer, dog.getName());
 
         String page = html(staff, "/appointments/" + current.getId() + "/final-check");
-        assertThat(page).contains("洗劑配方").contains("燕麥洗劑 1:5").contains("沿用上次").contains("先保存");
+        assertThat(page).contains("洗劑配方").contains("燕麥洗劑 1:5").contains("沿用上次").contains("保存核對單");
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/appointments/" + current.getId() + "/final-check/draft"))
                         .param("note", "耳朵乾淨")
