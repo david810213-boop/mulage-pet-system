@@ -17,6 +17,7 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
@@ -68,6 +69,7 @@ public class MobileAppointmentController {
     private final UserService userService;
     private final RetailProductService retailProductService;
     private final OperationLogService operationLogService;
+    private final FinalCheckDraftService finalCheckDraftService;
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final PaymentService paymentService;
@@ -132,6 +134,7 @@ public class MobileAppointmentController {
                     ? appointmentQueryService.suggestedLateCancelCharge(id) : 0);
         }
         model.addAttribute("activeTab", "appointments");
+        model.addAttribute("checkDraftSaved", finalCheckDraftService.findForAppointment(id).isPresent());
         return "m/appointment-detail";
     }
 
@@ -308,7 +311,42 @@ public class MobileAppointmentController {
         model.addAttribute("staffOptions", view.staffOptions()); // 核對加項目可選經手人
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("photoEnabled", true); // 核對照片
+        model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
+        // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
+        finalCheckDraftService.findForAppointment(id).ifPresent(d -> {
+            model.addAttribute("draftSavedLabel", d.savedLabel());
+            if (!model.containsAttribute("draftNote")) {
+                model.addAttribute("draftNote", d.note());
+                model.addAttribute("draftPhotoUrls", d.photoUrls());
+                model.addAttribute("draftPhotoIds", d.photoPublicIds());
+            }
+        });
         return "m/final-check";
+    }
+
+    // 先保存核對單：結束服務後先填好備注與照片，家長來接時只剩簽名、結帳
+    @PostMapping("/appointments/{id}/final-check/draft")
+    public String finalCheckDraft(@PathVariable Long id,
+            @RequestParam(required = false) String note,
+            @RequestParam(required = false) List<String> photoUrls,
+            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes redirectAttributes,
+            @CurrentUser User user) {
+        if (user == null) {
+            return "redirect:/auth/login";
+        }
+        try {
+            finalCheckDraftService.saveForAppointment(id, note, photoUrls, photoPublicIds, user.getUsername());
+            operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id,
+                    (note == null ? "" : note) + "（手機版）");
+            redirectAttributes.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
+            return "redirect:/m/appointments/" + id;
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("toastError", e.getMessage());
+            redirectAttributes.addFlashAttribute("draftNote", note);
+            redirectAttributes.addFlashAttribute("draftPhotoUrls", joinPhotos(photoUrls));
+            redirectAttributes.addFlashAttribute("draftPhotoIds", joinPhotos(photoPublicIds));
+            return "redirect:/m/appointments/" + id + "/final-check";
+        }
     }
 
     @PostMapping("/appointments/{id}/final-check")

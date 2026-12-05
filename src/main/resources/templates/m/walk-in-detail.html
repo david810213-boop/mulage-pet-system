@@ -78,7 +78,8 @@
     <button type="submit" class="btn pri"><svg class="i"><use href="#i-flag"/></svg>結束服務</button>
   </form>
   <div th:if="${stage == 'check'}" class="btn-row">
-    <a th:href="@{/m/walk-in/{id}/final-check(id=${o.id})}" class="btn pri">跟家長核對、簽名</a>
+    <a th:href="@{/m/walk-in/{id}/final-check(id=${o.id})}" class="btn pri"
+       th:text="${checkDraftSaved} ? '核對單已保存，請家長簽名' : '跟家長核對、簽名'">跟家長核對、簽名</a>
   </div>
   <div th:if="${stage == 'pay'}" class="btn-row">
     <a th:href="@{/m/walk-in/{id}/checkout(id=${o.id})}" class="btn wood">前往結帳</a>

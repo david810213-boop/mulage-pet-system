@@ -4,11 +4,13 @@ import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
+import com.petgrooming.pet_system.dto.WalkInOrderResponse;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.CheckoutPreviewService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.OperationLogService;
@@ -48,6 +50,7 @@ public class WalkInOrderMvcController {
     private final GroomingService groomingService;
     private final UserService userService;
     private final OperationLogService operationLogService;
+    private final FinalCheckDraftService finalCheckDraftService;
     private final CheckoutPreviewService checkoutPreviewService; // 儲值金折扣預覽
     private final StoreSettingsService storeSettingsService;
     private final RetailProductService retailProductService;
@@ -74,7 +77,11 @@ public class WalkInOrderMvcController {
         // 經手人改綁員工帳號，前端下拉選單資料來源（STAFF + ADMIN，店主可能也會親自美容）
         // ⚠️ 絕不能把 User entity 整包丟進頁面（含密碼雜湊），只給 id + 姓名
         model.addAttribute("staffList", userService.operatorOptions());
-        model.addAttribute("orders", walkInOrderService.listAll());
+        var orders = walkInOrderService.listAll();
+        model.addAttribute("orders", orders);
+        model.addAttribute("checkDraftIds", finalCheckDraftService.walkInIdsWithDraft(orders.stream()
+                .filter(o -> o.isServiceEndedDone() && !o.isFinalCheckDone())
+                .map(WalkInOrderResponse::getId).toList()));
         // 待補經手人：矩陣式表單（一隻寵物一列）
         model.addAttribute("walkInMatrixRows", pendingOperatorMatrixService.buildWalkInMatrix());
         model.addAttribute("appointmentMatrixRows", pendingOperatorMatrixService.buildAppointmentMatrix());
@@ -388,7 +395,32 @@ public class WalkInOrderMvcController {
             model.addAttribute("errorMsg", e.getMessage());
         }
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
+        finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
+            model.addAttribute("draftNote", d.note());
+            model.addAttribute("draftPhotoUrls", d.photoUrls());
+            model.addAttribute("draftPhotoIds", d.photoPublicIds());
+            model.addAttribute("draftSavedLabel", d.savedLabel());
+        });
         return "admin/walk-in-order-final-check";
+    }
+
+    // ── POST /admin/walk-in-orders/{id}/final-check/draft：先保存核對單 ──
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/{id}/final-check/draft")
+    public String finalCheckDraft(@PathVariable Long id,
+                                  @RequestParam(required = false) String note,
+                                  @RequestParam(required = false) List<String> photoUrls,
+                                  @RequestParam(required = false) List<String> photoPublicIds,
+                                  RedirectAttributes ra, @CurrentUser User user) {
+        try {
+            finalCheckDraftService.saveForWalkIn(id, note, photoUrls, photoPublicIds, user.getUsername());
+            operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id, note);
+            ra.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
+            return "redirect:/admin/walk-in-orders";
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("errorMsg", "保存失敗：" + e.getMessage());
+            return "redirect:/admin/walk-in-orders/" + id + "/final-check";
+        }
     }
 
     // ── POST /admin/walk-in-orders/{id}/end-service ─────────────────────

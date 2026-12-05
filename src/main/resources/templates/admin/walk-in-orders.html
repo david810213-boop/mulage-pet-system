@@ -321,6 +321,7 @@
 
                     <a th:if="${o.requiresServiceFlow and o.serviceEndedDone and !o.finalCheckDone}"
                        th:href="@{/admin/walk-in-orders/{id}/final-check(id=${o.id})}"
+                       th:text="${checkDraftIds != null and checkDraftIds.contains(o.id)} ? '✍️ 簽名結帳（已保存）' : '📝 核對'"
                        class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">📝 核對</a>
 
                     <!-- 結帳畫面統一——改連到跟預約結帳同樣風格的專屬結帳頁，不再是表格列裡的小下拉選單 -->
