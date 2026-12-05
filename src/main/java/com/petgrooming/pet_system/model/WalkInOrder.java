@@ -116,6 +116,10 @@ public class WalkInOrder {
     @Column(name = "final_check_at")
     private LocalDateTime finalCheckAt;
 
+    // 洗劑配方：核對時填，只給員工看，絕不回傳給顧客端 API，見 ShampooFormulaService
+    @Column(name = "shampoo_formula", columnDefinition = "TEXT")
+    private String shampooFormula;
+
     // 開單人（店家/員工帳號，用於開單當下記 CHECKIN 積分；createdBy 只有姓名快照，這裡另存帳號方便查）
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_staff_id")
