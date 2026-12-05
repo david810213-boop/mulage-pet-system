@@ -1,0 +1,58 @@
+package com.petgrooming.pet_system.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+/**
+ * 先保存的核對單：結束服務後店員先填好美容狀況備註與照片，家長來接時只要簽名就能完成核對、結帳。
+ * 核對完成後刪除。預約單與現場單共用，以 orderType + orderId 識別。
+ */
+@Entity
+@Table(name = "final_check_drafts",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"order_type", "order_id"}))
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class FinalCheckDraft {
+
+    public static final String APPOINTMENT = "APPOINTMENT";
+    public static final String WALK_IN = "WALK_IN";
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "order_type", nullable = false, length = 20)
+    private String orderType;
+
+    @Column(name = "order_id", nullable = false)
+    private Long orderId;
+
+    @Column(columnDefinition = "TEXT")
+    private String note;
+
+    // 照片已上傳到 Cloudinary，這裡存網址與 public_id，以「|」分隔，順序一一對應
+    @Column(name = "photo_urls", columnDefinition = "TEXT")
+    private String photoUrls;
+
+    @Column(name = "photo_public_ids", columnDefinition = "TEXT")
+    private String photoPublicIds;
+
+    @Column(name = "saved_by", length = 100)
+    private String savedBy;
+
+    @Column(name = "saved_at")
+    private LocalDateTime savedAt;
+}

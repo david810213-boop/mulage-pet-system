@@ -55,6 +55,10 @@
   <div class="form-err" data-scan-msg style="margin:-6px 0 10px"></div>
 
   <form method="post" id="checkForm" th:action="${base} + '/final-check'">
+    <div class="field" th:if="${draftSavedLabel != null}"
+         style="background:#f3f8ee;border:1px solid #c0dd97;border-radius:12px;padding:10px 12px;color:#3b6d11;font-size:13px">
+      核對單已在 <span th:text="${draftSavedLabel}"></span>，確認內容後請家長簽名即可結帳
+    </div>
     <div class="section-h"><h2>美容狀況備注</h2></div>
     <div class="field">
       <textarea name="note" id="noteInput" maxlength="1000" required
@@ -90,8 +94,10 @@
 </main>
 
 <div class="actionbar">
-  <div class="hint" id="checkHint">填寫備注並請家長簽名後即可送出</div>
+  <div class="hint" id="checkHint">填寫備注並請家長簽名後即可送出；家長還沒到可以先保存</div>
   <div class="btn-row">
+    <button type="submit" form="checkForm" class="btn sec" id="draftSubmit" data-draft="1" formnovalidate
+            th:if="${draftAction != null}" th:formaction="${draftAction}">先保存</button>
     <button type="submit" form="checkForm" class="btn pri" id="checkSubmit" disabled>完成核對，前往結帳</button>
   </div>
 </div>
@@ -295,6 +301,13 @@
     setup();
 
     document.getElementById("checkForm").addEventListener("submit", function (e) {
+      // 「先保存」不需要簽名，送出後兩顆按鈕都停用避免重複送出
+      if (e.submitter && e.submitter.dataset.draft) {
+        var draftBtn = e.submitter;
+        submit.disabled = true;
+        setTimeout(function () { draftBtn.disabled = true; draftBtn.textContent = "保存中…"; }, 0);
+        return;
+      }
       if (submit.disabled) { e.preventDefault(); return; }
       submit.disabled = true;
       submit.textContent = "送出中…";

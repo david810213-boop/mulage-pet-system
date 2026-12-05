@@ -132,7 +132,8 @@
   </form>
 
   <div th:if="${card.stage == 'check'}" class="btn-row">
-    <a th:href="@{/m/appointments/{id}/final-check(id=${a.id})}" class="btn pri">跟家長核對、簽名</a>
+    <a th:href="@{/m/appointments/{id}/final-check(id=${a.id})}" class="btn pri"
+       th:text="${checkDraftSaved} ? '核對單已保存，請家長簽名' : '跟家長核對、簽名'">跟家長核對、簽名</a>
   </div>
 
   <form th:if="${card.stage == 'wire'}" method="post" th:action="@{/m/appointments/{id}/confirm-wire(id=${a.id})}" class="btn-row js-once"
