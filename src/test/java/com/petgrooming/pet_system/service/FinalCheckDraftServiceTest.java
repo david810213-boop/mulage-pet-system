@@ -60,12 +60,13 @@ class FinalCheckDraftServiceTest {
         when(drafts.findByOrderTypeAndOrderId(FinalCheckDraft.APPOINTMENT, 7L))
                 .thenReturn(Optional.empty(), Optional.of(existing));
 
-        service.saveForAppointment(7L, "  耳朵有點紅  ", null, null, "staff1");
-        service.saveForAppointment(7L, "指甲已修短", null, null, "staff2");
+        service.saveForAppointment(7L, "  耳朵有點紅  ", " 燕麥 1:5 ", null, null, "staff1");
+        service.saveForAppointment(7L, "指甲已修短", null, null, null, "staff2");
 
         ArgumentCaptor<FinalCheckDraft> saved = ArgumentCaptor.forClass(FinalCheckDraft.class);
         verify(drafts, org.mockito.Mockito.times(2)).save(saved.capture());
         assertThat(saved.getAllValues().get(0).getNote()).isEqualTo("耳朵有點紅");
+        assertThat(saved.getAllValues().get(0).getShampooFormula()).isEqualTo("燕麥 1:5");
         assertThat(saved.getAllValues().get(1).getId()).isEqualTo(1L);
         assertThat(saved.getAllValues().get(1).getNote()).isEqualTo("指甲已修短");
         assertThat(saved.getAllValues().get(1).getSavedBy()).isEqualTo("staff2");
@@ -74,11 +75,11 @@ class FinalCheckDraftServiceTest {
     @Test
     void 還沒結束服務或已核對不能保存() {
         when(appointments.findById(7L)).thenReturn(Optional.of(appointment(AppointmentStatus.IN_PROGRESS, false, false)));
-        assertThatThrownBy(() -> service.saveForAppointment(7L, "備註", null, null, "staff1"))
+        assertThatThrownBy(() -> service.saveForAppointment(7L, "備註", null, null, null, "staff1"))
                 .hasMessageContaining("結束服務");
 
         when(appointments.findById(7L)).thenReturn(Optional.of(appointment(AppointmentStatus.IN_PROGRESS, true, true)));
-        assertThatThrownBy(() -> service.saveForAppointment(7L, "備註", null, null, "staff1"))
+        assertThatThrownBy(() -> service.saveForAppointment(7L, "備註", null, null, null, "staff1"))
                 .hasMessageContaining("已完成核對");
         verify(drafts, never()).save(any());
     }
@@ -86,8 +87,8 @@ class FinalCheckDraftServiceTest {
     @Test
     void 備註和照片都沒有不保存() {
         when(appointments.findById(7L)).thenReturn(Optional.of(appointment(AppointmentStatus.IN_PROGRESS, true, false)));
-        assertThatThrownBy(() -> service.saveForAppointment(7L, "   ", null, null, "staff1"))
-                .hasMessageContaining("備註或加上照片");
+        assertThatThrownBy(() -> service.saveForAppointment(7L, "   ", " ", null, null, "staff1"))
+                .hasMessageContaining("加上照片再保存");
     }
 
     @Test
@@ -96,7 +97,7 @@ class FinalCheckDraftServiceTest {
         o.setId(9L);
         o.setServiceEndedDone(true);
         when(walkIns.findById(9L)).thenReturn(Optional.of(o));
-        assertThatThrownBy(() -> service.saveForWalkIn(9L, "備註", List.of("https://x/a.jpg"), List.of("a"), "staff1"))
+        assertThatThrownBy(() -> service.saveForWalkIn(9L, "備註", null, List.of("https://x/a.jpg"), List.of("a"), "staff1"))
                 .hasMessageContaining("非會員單");
         verify(photos, never()).normalize(anyList(), anyList());
     }

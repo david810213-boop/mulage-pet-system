@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileViewHelper;
 import com.petgrooming.pet_system.service.MobileWalkInViews;
@@ -59,6 +60,7 @@ public class MobileWalkInOrderController {
     private final WalletService walletService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
+    private final ShampooFormulaService shampooFormulaService;
     private final MobileViewHelper view;
     private final MobileWalkInViews walkInViews; // 列表列、流程階段、搜尋客人、建議套餐
 
@@ -188,10 +190,12 @@ public class MobileWalkInOrderController {
         // 非會員單沒有毛孩檔案，不開放核對照片
         model.addAttribute("photoEnabled", o.getMemberUsername() != null && !o.getMemberUsername().isBlank());
         model.addAttribute("draftAction", "/m/walk-in/" + id + "/final-check/draft");
+        shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
+                model.addAttribute("draftShampoo", d.shampooFormula());
                 model.addAttribute("draftPhotoUrls", d.photoUrls());
                 model.addAttribute("draftPhotoIds", d.photoPublicIds());
             }
@@ -203,6 +207,7 @@ public class MobileWalkInOrderController {
     @PostMapping("/{id}/final-check/draft")
     public String finalCheckDraft(@PathVariable Long id,
             @RequestParam(required = false) String note,
+            @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) List<String> photoUrls,
             @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
             @CurrentUser User user) {
@@ -210,7 +215,8 @@ public class MobileWalkInOrderController {
             return "redirect:/auth/login";
         }
         try {
-            finalCheckDraftService.saveForWalkIn(id, note, photoUrls, photoPublicIds, user.getUsername());
+            finalCheckDraftService.saveForWalkIn(id, note, shampooFormula, photoUrls, photoPublicIds,
+                    user.getUsername());
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             ra.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
@@ -218,6 +224,7 @@ public class MobileWalkInOrderController {
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("toastError", e.getMessage());
             ra.addFlashAttribute("draftNote", note);
+            ra.addFlashAttribute("draftShampoo", shampooFormula);
             ra.addFlashAttribute("draftPhotoUrls", photoUrls == null ? "" : String.join("|", photoUrls));
             ra.addFlashAttribute("draftPhotoIds", photoPublicIds == null ? "" : String.join("|", photoPublicIds));
             return "redirect:/m/walk-in/" + id + "/final-check";
@@ -227,6 +234,7 @@ public class MobileWalkInOrderController {
     @PostMapping("/{id}/final-check")
     public String finalCheckSubmit(@PathVariable Long id,
             @RequestParam(required = false) String note,
+            @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) String signatureData,
             @RequestParam(required = false) List<String> photoUrls,
             @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
@@ -235,6 +243,7 @@ public class MobileWalkInOrderController {
             return "redirect:/auth/login";
         }
         try {
+            shampooFormulaService.setForWalkIn(id, shampooFormula);
             walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id,
                     (note == null ? "" : note) + "（手機版）");
@@ -243,6 +252,7 @@ public class MobileWalkInOrderController {
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("toastError", e.getMessage());
             ra.addFlashAttribute("draftNote", note);
+            ra.addFlashAttribute("draftShampoo", shampooFormula);
             ra.addFlashAttribute("draftPhotoUrls", photoUrls == null ? "" : String.join("|", photoUrls));
             ra.addFlashAttribute("draftPhotoIds", photoPublicIds == null ? "" : String.join("|", photoPublicIds));
             return "redirect:/m/walk-in/" + id + "/final-check";

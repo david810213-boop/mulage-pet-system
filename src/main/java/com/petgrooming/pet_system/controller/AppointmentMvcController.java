@@ -13,6 +13,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentListService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
@@ -52,6 +53,7 @@ public class AppointmentMvcController {
     private final UserService userService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
+    private final ShampooFormulaService shampooFormulaService;
     private final RetailProductService retailProductService; // 核對頁編輯訂單
     private final GroomingMenuFilter groomingMenuFilter; // 菜單篩選抽成共用元件，手機版也要用
 
@@ -306,6 +308,7 @@ public class AppointmentMvcController {
         model.addAttribute("performanceCategories", PerformanceCategory.values());
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
         finalCheckDraftService.findForAppointment(id).ifPresent(d -> addDraft(model, d));
+        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "appointments/final-check";
     }
 
@@ -314,11 +317,13 @@ public class AppointmentMvcController {
     @PostMapping("/{id}/final-check/draft")
     public String finalCheckDraft(@PathVariable Long id,
                                   @RequestParam(required = false) String note,
+                                  @RequestParam(required = false) String shampooFormula,
                                   @RequestParam(required = false) List<String> photoUrls,
                                   @RequestParam(required = false) List<String> photoPublicIds,
                                   RedirectAttributes redirectAttributes, @CurrentUser User user) {
         try {
-            finalCheckDraftService.saveForAppointment(id, note, photoUrls, photoPublicIds, user.getUsername());
+            finalCheckDraftService.saveForAppointment(id, note, shampooFormula, photoUrls, photoPublicIds,
+                    user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id, note);
             redirectAttributes.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
             return "redirect:/appointments?status=IN_PROGRESS";
@@ -330,6 +335,7 @@ public class AppointmentMvcController {
 
     private static void addDraft(Model model, FinalCheckDraftView d) {
         model.addAttribute("draftNote", d.note());
+        model.addAttribute("draftShampoo", d.shampooFormula());
         model.addAttribute("draftPhotoUrls", d.photoUrls());
         model.addAttribute("draftPhotoIds", d.photoPublicIds());
         model.addAttribute("draftSavedLabel", d.savedLabel());
@@ -355,10 +361,14 @@ public class AppointmentMvcController {
             model.addAttribute("performanceCategories", PerformanceCategory.values());
             model.addAttribute("errorMsg", "請完整填寫備注並完成簽名");
             model.addAttribute("staffList", userService.operatorOptions());
+            model.addAttribute("draftNote", req.getNote());
+            model.addAttribute("draftShampoo", req.getShampooFormula());
+            shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
             return "appointments/final-check";
         }
 
         try {
+            shampooFormulaService.setForAppointment(id, req.getShampooFormula());
             appointmentCheckInService.finalCheck(id, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id, req.getNote());
             redirectAttributes.addFlashAttribute("successMsg", "核對完成，已可進行結帳");

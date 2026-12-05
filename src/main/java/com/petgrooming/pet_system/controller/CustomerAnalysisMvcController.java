@@ -8,6 +8,7 @@ import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.CustomerAnalysisService;
 import com.petgrooming.pet_system.service.GroomingNotePhotoService;
@@ -42,6 +43,7 @@ public class CustomerAnalysisMvcController {
     private final AppointmentQueryService appointmentQueryService;
     private final GroomingNotePhotoService groomingNotePhotoService;
     private final MemberConsumptionService memberConsumptionService;
+    private final ShampooFormulaService shampooFormulaService;
 
     @RequireRole({ UserRole.ADMIN, UserRole.STAFF })
     @GetMapping
@@ -122,6 +124,7 @@ public class CustomerAnalysisMvcController {
         model.addAttribute("notePhotosByNoteId", groomingNotePhotoService.photoUrlsByNoteId(
                 groomingNotesByPetId.values().stream().flatMap(List::stream).toList()));
         model.addAttribute("consumptionByPetId", consumptionByPetId);
+        model.addAttribute("shampooHistoryByPetName", shampooFormulaService.historyByPetName(username));
 
         return "admin/customer-detail";
     }

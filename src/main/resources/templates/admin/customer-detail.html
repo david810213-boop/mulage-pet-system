@@ -1192,6 +1192,27 @@
                     尚無美容狀況紀錄
                   </p>
 
+                  <!-- 歷次洗劑配方：家長看不到，只在後台顯示 -->
+                  <details
+                    style="margin-top: 8px"
+                    th:if="${shampooHistoryByPetName != null and shampooHistoryByPetName.get(p.name) != null}"
+                    th:with="formulas=${shampooHistoryByPetName.get(p.name)}"
+                  >
+                    <summary style="cursor: pointer; font-size: 12.5px; color: var(--cream-600)">
+                      🔒 歷次洗劑配方（<span th:text="${formulas.size()}"></span> 筆）
+                    </summary>
+                    <div
+                      th:each="f : ${formulas}"
+                      style="font-size: 12px; color: var(--brown-mid); border-top: 0.5px solid var(--cream-200); padding: 6px 0"
+                    >
+                      <div style="color: var(--brown-light)">
+                        <span th:text="${f.serviceDate != null ? #temporals.format(f.serviceDate, 'yyyy/MM/dd') : '—'}"></span> ·
+                        <span th:text="${f.code}"></span>
+                      </div>
+                      <div th:text="${f.formula}" style="white-space: pre-wrap"></div>
+                    </div>
+                  </details>
+
                   <!-- 消費項目明細整合顯示在美容歷史卡片旁——直接展開列出服務項目，
                        美容師不用點進去看，一眼就能判斷寵物過往做過什麼、下次該安排什麼 -->
                   <details
@@ -1489,10 +1510,83 @@
           } else {
             renderAppointmentDetail(data);
           }
+          appendShampooSection(sourceType, recordId);
         } catch (e) {
           body.innerHTML =
             '<div class="cd-detail-error">網路錯誤，請重試</div>';
         }
+      }
+
+      // 洗劑配方：家長看不到，員工可以在這裡查看、修改
+      function shampooUrl(sourceType, recordId) {
+        return (sourceType === "WALKIN" ? "/api/admin/walk-in-orders/" : "/api/admin/appointments/") +
+          recordId + "/shampoo-formula";
+      }
+
+      async function readJson(res) {
+        const text = await res.text();
+        try {
+          return JSON.parse(text);
+        } catch (e) {
+          return { message: text };
+        }
+      }
+
+      async function appendShampooSection(sourceType, recordId) {
+        const body = document.getElementById("cdDetailBody");
+        const box = document.createElement("div");
+        box.className = "cd-shampoo";
+        box.style.cssText = "margin-top:14px;padding-top:12px;border-top:0.5px solid var(--cream-200)";
+        const title = document.createElement("div");
+        title.textContent = "🔒 洗劑配方（家長看不到）";
+        title.style.cssText = "font-size:13px;font-weight:600;color:var(--brown-dark);margin-bottom:6px";
+        const input = document.createElement("textarea");
+        input.rows = 2;
+        input.maxLength = 500;
+        input.placeholder = "還沒有記錄，可以在這裡補上";
+        input.style.cssText = "width:100%;font-size:13px";
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;gap:8px;margin-top:6px";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "btn btn-outline";
+        save.style.cssText = "padding:3px 12px;font-size:12px";
+        save.textContent = "儲存配方";
+        const msg = document.createElement("span");
+        msg.style.cssText = "font-size:12px;color:var(--brown-light)";
+        row.append(save, msg);
+        box.append(title, input, row);
+        body.appendChild(box);
+
+        try {
+          const res = await fetch(shampooUrl(sourceType, recordId));
+          const data = await readJson(res);
+          if (!res.ok) {
+            msg.textContent = "讀取配方失敗：" + (data.message || res.status);
+            return;
+          }
+          input.value = data.formula || "";
+        } catch (e) {
+          msg.textContent = "網路錯誤，配方讀取失敗";
+        }
+
+        save.addEventListener("click", async function () {
+          save.disabled = true;
+          msg.textContent = "儲存中…";
+          try {
+            const res = await fetch(shampooUrl(sourceType, recordId), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ formula: input.value }),
+            });
+            const data = await readJson(res);
+            msg.textContent = res.ok ? "已儲存，重新整理頁面後歷次配方會更新" : "儲存失敗：" + (data.message || res.status);
+          } catch (e) {
+            msg.textContent = "網路錯誤，請重試";
+          } finally {
+            save.disabled = false;
+          }
+        });
       }
 
       function renderAppointmentDetail(d) {
