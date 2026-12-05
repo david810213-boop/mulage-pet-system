@@ -159,6 +159,10 @@
           </div>
 
           <form id="finalCheckForm" method="post" th:action="@{/admin/walk-in-orders/{id}/final-check(id=${order.id})}">
+            <div class="card" th:if="${draftSavedLabel != null}"
+                 style="margin-bottom: 1rem; background: #f3f8ee; border-color: #c0dd97; color: #3b6d11; font-size: 13px">
+              這張核對單已在 <span th:text="${draftSavedLabel}"></span>，確認內容後請家長簽名即可送出結帳
+            </div>
             <div class="card" style="margin-bottom: 1rem">
               <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 12px">
                 本次毛孩美容狀況備注 *
@@ -168,6 +172,7 @@
                 rows="4"
                 placeholder="請輸入本次美容狀況..."
                 required
+                th:text="${draftNote}"
               ></textarea>
             </div>
 
@@ -177,7 +182,8 @@
               <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 4px">
                 美容狀況照片（選填）
               </h3>
-              <div id="groomingPhotos" data-form="finalCheckForm" data-max="5"></div>
+              <div id="groomingPhotos" data-form="finalCheckForm" data-max="5"
+                   th:attr="data-initial-urls=${draftPhotoUrls},data-initial-ids=${draftPhotoIds}"></div>
             </div>
             <div class="card" style="margin-bottom: 1rem; font-size: 12px; color: var(--brown-light)" th:unless="${photoEnabled}">
               非會員單沒有毛孩檔案，無法附上美容狀況照片
@@ -257,6 +263,15 @@
                 disabled
               >
                 送出核對，可進行結帳
+              </button>
+              <button
+                type="submit"
+                class="btn btn-outline"
+                data-draft="1"
+                formnovalidate
+                th:formaction="@{/admin/walk-in-orders/{id}/final-check/draft(id=${order.id})}"
+              >
+                保存核對單（家長來再簽名）
               </button>
               <a href="/admin/walk-in-orders" class="btn btn-outline">取消</a>
             </div>
@@ -364,6 +379,10 @@
       const formEl = document.getElementById("finalCheckForm");
       if (formEl) {
         formEl.addEventListener("submit", function (e) {
+          // 「保存核對單」不需要簽名
+          if (e.submitter && e.submitter.dataset.draft) {
+            return;
+          }
           if (!hasSigned) {
             e.preventDefault();
             return;

@@ -693,6 +693,7 @@
                         display: inline-block;
                         text-decoration: none;
                       "
+                      th:text="${checkDraftIds != null and checkDraftIds.contains(a.id)} ? '✍️ 簽名結帳（已保存）' : '📝 核對'"
                       >📝 核對</a
                     >
                     <span

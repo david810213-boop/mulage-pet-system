@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileViewHelper;
 import com.petgrooming.pet_system.service.MobileWalkInViews;
@@ -57,6 +58,7 @@ public class MobileWalkInOrderController {
     private final StoreSettingsService storeSettingsService;
     private final WalletService walletService;
     private final OperationLogService operationLogService;
+    private final FinalCheckDraftService finalCheckDraftService;
     private final MobileViewHelper view;
     private final MobileWalkInViews walkInViews; // 列表列、流程階段、搜尋客人、建議套餐
 
@@ -96,6 +98,7 @@ public class MobileWalkInOrderController {
         model.addAttribute("stage", stage);
         model.addAttribute("staffOptions", view.staffOptions());
         model.addAttribute("activeTab", "walkin");
+        model.addAttribute("checkDraftSaved", "check".equals(stage) && finalCheckDraftService.findForWalkIn(id).isPresent());
         return "m/walk-in-detail";
     }
 
@@ -184,7 +187,41 @@ public class MobileWalkInOrderController {
         model.addAttribute("activeTab", "walkin");
         // 非會員單沒有毛孩檔案，不開放核對照片
         model.addAttribute("photoEnabled", o.getMemberUsername() != null && !o.getMemberUsername().isBlank());
+        model.addAttribute("draftAction", "/m/walk-in/" + id + "/final-check/draft");
+        finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
+            model.addAttribute("draftSavedLabel", d.savedLabel());
+            if (!model.containsAttribute("draftNote")) {
+                model.addAttribute("draftNote", d.note());
+                model.addAttribute("draftPhotoUrls", d.photoUrls());
+                model.addAttribute("draftPhotoIds", d.photoPublicIds());
+            }
+        });
         return "m/final-check";
+    }
+
+    // 先保存核對單：結束服務後先填好備注與照片，家長來接時只剩簽名、結帳
+    @PostMapping("/{id}/final-check/draft")
+    public String finalCheckDraft(@PathVariable Long id,
+            @RequestParam(required = false) String note,
+            @RequestParam(required = false) List<String> photoUrls,
+            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
+            @CurrentUser User user) {
+        if (user == null) {
+            return "redirect:/auth/login";
+        }
+        try {
+            finalCheckDraftService.saveForWalkIn(id, note, photoUrls, photoPublicIds, user.getUsername());
+            operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id,
+                    (note == null ? "" : note) + "（手機版）");
+            ra.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
+            return "redirect:/m/walk-in/" + id;
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("toastError", e.getMessage());
+            ra.addFlashAttribute("draftNote", note);
+            ra.addFlashAttribute("draftPhotoUrls", photoUrls == null ? "" : String.join("|", photoUrls));
+            ra.addFlashAttribute("draftPhotoIds", photoPublicIds == null ? "" : String.join("|", photoPublicIds));
+            return "redirect:/m/walk-in/" + id + "/final-check";
+        }
     }
 
     @PostMapping("/{id}/final-check")

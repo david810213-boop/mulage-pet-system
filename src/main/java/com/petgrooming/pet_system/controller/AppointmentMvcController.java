@@ -2,13 +2,17 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
+import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.CancelAppointmentRequest;
+import com.petgrooming.pet_system.dto.FinalCheckDraftView;
 import com.petgrooming.pet_system.dto.FinalCheckRequest;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.PetResponse;
+import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.AppointmentListService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
@@ -47,6 +51,7 @@ public class AppointmentMvcController {
     private final GroomingService groomingItemService;
     private final UserService userService;
     private final OperationLogService operationLogService;
+    private final FinalCheckDraftService finalCheckDraftService;
     private final RetailProductService retailProductService; // 核對頁編輯訂單
     private final GroomingMenuFilter groomingMenuFilter; // 菜單篩選抽成共用元件，手機版也要用
 
@@ -74,6 +79,10 @@ public class AppointmentMvcController {
             model.addAttribute("pendingCount", list.summary().pendingCount());
             model.addAttribute("today", today);
             model.addAttribute("appointments", list.appointments());
+            model.addAttribute("checkDraftIds", finalCheckDraftService.appointmentIdsWithDraft(
+                    list.appointments().stream()
+                            .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS && a.isServiceEndedDone())
+                            .map(AppointmentAdminResponse::getId).toList()));
         } else {
             model.addAttribute("appointments", appointmentListService.forCustomer(user.getUsername(), filter));
         }
@@ -296,7 +305,34 @@ public class AppointmentMvcController {
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
+        finalCheckDraftService.findForAppointment(id).ifPresent(d -> addDraft(model, d));
         return "appointments/final-check";
+    }
+
+    // ── POST /appointments/{id}/final-check/draft：先保存核對單，家長來再簽名 ──
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/{id}/final-check/draft")
+    public String finalCheckDraft(@PathVariable Long id,
+                                  @RequestParam(required = false) String note,
+                                  @RequestParam(required = false) List<String> photoUrls,
+                                  @RequestParam(required = false) List<String> photoPublicIds,
+                                  RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        try {
+            finalCheckDraftService.saveForAppointment(id, note, photoUrls, photoPublicIds, user.getUsername());
+            operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id, note);
+            redirectAttributes.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
+            return "redirect:/appointments?status=IN_PROGRESS";
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("errorMsg", "保存失敗：" + e.getMessage());
+            return "redirect:/appointments/" + id + "/final-check";
+        }
+    }
+
+    private static void addDraft(Model model, FinalCheckDraftView d) {
+        model.addAttribute("draftNote", d.note());
+        model.addAttribute("draftPhotoUrls", d.photoUrls());
+        model.addAttribute("draftPhotoIds", d.photoPublicIds());
+        model.addAttribute("draftSavedLabel", d.savedLabel());
     }
 
     // ── POST /appointments/{id}/final-check ─────────────────────────────────

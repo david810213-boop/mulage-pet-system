@@ -35,6 +35,7 @@ public class WalkInOrderCheckService {
     private final PetRepository petRepository; // 查現場單寵物物種
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 現場單核對也寫入美容紀錄
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
+    private final FinalCheckDraftService finalCheckDraftService;
 
     // ── 結束服務：服務項目全部做完（比照預約單邏輯）─────────────────────
     // 狀態不影響 paid，只記錄「誰結束的」+ 完成積分，並強制之後的核對必須先做這一步。
@@ -130,6 +131,7 @@ public class WalkInOrderCheckService {
         order.setFinalCheckSignatureImage(sigTrim);
         order.setFinalCheckAt(LocalDateTime.now());
         WalkInOrder saved = orderRepository.save(order);
+        finalCheckDraftService.deleteForWalkIn(order.getId());
 
         // 會員單的核對備註＋照片也寫進毛孩美容紀錄
         if (pet != null) {
