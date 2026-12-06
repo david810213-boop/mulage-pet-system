@@ -69,7 +69,7 @@
           </div>
         </div>
 
-        <table>
+        <table data-tt data-tt-quick="2" data-tt-limit="0">
           <thead>
             <tr>
               <th style="width: 120px">時間</th>
@@ -95,6 +95,14 @@
             </tr>
           </tbody>
         </table>
+        <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:12px; font-size:13px;">
+          <a th:if="${page > 1}" class="btn btn-outline" style="padding:5px 14px; text-decoration:none;"
+             th:href="@{/admin/assistant-logs(page=${page - 1})}">← 上一頁</a>
+          <span style="color:var(--brown-light);"
+                th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 頁（近 14 天共 ' + ${totalCount} + ' 則）'"></span>
+          <a th:if="${page < totalPages}" class="btn btn-outline" style="padding:5px 14px; text-decoration:none;"
+             th:href="@{/admin/assistant-logs(page=${page + 1})}">下一頁 →</a>
+        </div>
       </div>
     </div>
   </body>

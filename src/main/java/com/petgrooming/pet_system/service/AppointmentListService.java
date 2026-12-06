@@ -27,6 +27,8 @@ public class AppointmentListService {
     private static final int MOBILE_LIST_LIMIT = 150;
     private static final int MOBILE_CANCELLED_LIMIT = 50;
     private static final int MOBILE_PAST_DAYS = 60;
+    private static final LocalDate EARLIEST = LocalDate.of(2000, 1, 1);
+    private static final LocalDate LATEST = LocalDate.of(2999, 12, 31);
     private final AppointmentQueryService appointmentQueryService;
     private final DashboardService dashboardService;
 
@@ -55,13 +57,20 @@ public class AppointmentListService {
 
     /** 店家後台看完整資訊（含內部備註、確認狀態）。 */
     public StaffList forStaff(Filter filter, LocalDate today) {
-        List<AppointmentAdminResponse> all = appointmentQueryService.getAllForAdmin();
+        // 有日期條件時只查該區間（不設下限／上限的那一邊用很早／很晚的日期），沒有才撈全部
+        List<AppointmentAdminResponse> all = (filter.dateFrom() == null && filter.dateTo() == null)
+                ? appointmentQueryService.getAllForAdmin()
+                : appointmentQueryService.getForAdminBetween(
+                        filter.dateFrom() == null ? EARLIEST : filter.dateFrom(),
+                        filter.dateTo() == null ? LATEST : filter.dateTo());
+        // 統計卡片一律以今天為準，不受篩選影響
+        List<AppointmentAdminResponse> todays = appointmentQueryService.getForAdminBetween(today, today);
         StaffSummary summary = new StaffSummary(
-                all.stream().filter(a -> !a.isCancelled() && a.getDate().isEqual(today)).count(),
-                all.stream().filter(a -> !a.isCancelled() && a.getDate().isEqual(today)
-                        && a.getStatus() == AppointmentStatus.COMPLETED).count(),
+                todays.stream().filter(a -> !a.isCancelled()).count(),
+                todays.stream().filter(a -> !a.isCancelled() && a.getStatus() == AppointmentStatus.COMPLETED).count(),
                 dashboardService.todayRevenue(today),
-                all.stream().filter(a -> !a.isCancelled() && a.getStatus() == AppointmentStatus.PENDING_CONFIRM).count());
+                appointmentQueryService.getPendingConfirmForAdminFrom(EARLIEST).stream()
+                        .filter(a -> !a.isCancelled()).count());
         List<AppointmentAdminResponse> filtered = all.stream()
                 .filter(a -> filter.matches(a.getDate(), a.getStatus(), a.isPaid(),
                         a.getAppointmentCode(), a.getId(), a.getOwnerName(), a.getPetName()))

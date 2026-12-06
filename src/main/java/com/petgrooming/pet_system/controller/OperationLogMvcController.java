@@ -18,18 +18,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequiredArgsConstructor
 public class OperationLogMvcController {
 
+    // 操作紀錄只保留 60 天但筆數多，分頁查，不一次載入全部
+    private static final int PAGE_SIZE = 50;
+
     private final OperationLogService operationLogService;
 
     @RequireRole(UserRole.ADMIN)
     @GetMapping
     public String list(Model model,
                        @RequestParam(required = false) String category,
+                       @RequestParam(defaultValue = "1") int page,
                        @CurrentUser User loginUser) {
         model.addAttribute("user", loginUser);
-        model.addAttribute("logs",
-                (category == null || category.isBlank())
-                        ? operationLogService.getAll()
-                        : operationLogService.getByCategory(category));
+        var logs = operationLogService.getPage(category, page - 1, PAGE_SIZE);
+        model.addAttribute("logs", logs.getContent());
+        model.addAttribute("page", logs.getNumber() + 1);
+        model.addAttribute("totalPages", Math.max(logs.getTotalPages(), 1));
+        model.addAttribute("totalCount", logs.getTotalElements());
         model.addAttribute("category", category);
         return "admin/operation-logs";
     }

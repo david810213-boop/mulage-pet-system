@@ -225,10 +225,17 @@
         >
           <span style="font-size: 12px; color: var(--brown-light); margin-right: 2px">日期</span>
           <a
-            th:href="@{/appointments(status=${status})}"
+            th:href="@{/appointments(status=${status},range='all')}"
             class="status-pill"
             th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''"
             >全部日期</a
+          >
+          <a
+            th:href="@{/appointments(status=${status})}"
+            class="status-pill"
+            th:classappend="${defaultRange} ? 'active' : ''"
+            title="過去 30 天到之後所有的預約"
+            >近 30 天起</a
           >
           <a
             th:href="@{/appointments(dateFrom=${today},dateTo=${today},status=${status})}"
@@ -262,37 +269,37 @@
           "
         >
           <a
-            th:href="@{/appointments(dateFrom=${dateFrom},dateTo=${dateTo})}"
+            th:href="@{/appointments(dateFrom=${dateFrom},dateTo=${dateTo},range=${rangeParam})}"
             class="status-pill"
             th:classappend="${status == null or status == ''} ? 'active' : ''"
             >全部</a
           >
           <a
-            th:href="@{/appointments(status='PENDING_CONFIRM',dateFrom=${dateFrom},dateTo=${dateTo})}"
+            th:href="@{/appointments(status='PENDING_CONFIRM',dateFrom=${dateFrom},dateTo=${dateTo},range=${rangeParam})}"
             class="status-pill"
             th:classappend="${status == 'PENDING_CONFIRM'} ? 'active' : ''"
             >待確認</a
           >
           <a
-            th:href="@{/appointments(status='CONFIRMED',dateFrom=${dateFrom},dateTo=${dateTo})}"
+            th:href="@{/appointments(status='CONFIRMED',dateFrom=${dateFrom},dateTo=${dateTo},range=${rangeParam})}"
             class="status-pill"
             th:classappend="${status == 'CONFIRMED'} ? 'active' : ''"
             >已確認</a
           >
           <a
-            th:href="@{/appointments(status='IN_PROGRESS',dateFrom=${dateFrom},dateTo=${dateTo})}"
+            th:href="@{/appointments(status='IN_PROGRESS',dateFrom=${dateFrom},dateTo=${dateTo},range=${rangeParam})}"
             class="status-pill"
             th:classappend="${status == 'IN_PROGRESS'} ? 'active' : ''"
             >進行中</a
           >
           <a
-            th:href="@{/appointments(status='COMPLETED',dateFrom=${dateFrom},dateTo=${dateTo})}"
+            th:href="@{/appointments(status='COMPLETED',dateFrom=${dateFrom},dateTo=${dateTo},range=${rangeParam})}"
             class="status-pill"
             th:classappend="${status == 'COMPLETED'} ? 'active' : ''"
             >已完成</a
           >
           <a
-            th:href="@{/appointments(status='CANCELLED',dateFrom=${dateFrom},dateTo=${dateTo})}"
+            th:href="@{/appointments(status='CANCELLED',dateFrom=${dateFrom},dateTo=${dateTo},range=${rangeParam})}"
             class="status-pill"
             th:classappend="${status == 'CANCELLED'} ? 'active' : ''"
             >已取消</a
@@ -325,6 +332,8 @@
               border-radius: var(--radius-md);
             "
           >
+            <!-- 日期欄位都空白送出時查全部，不套用預設的近 30 天 -->
+            <input type="hidden" name="range" value="all" />
             <div>
               <label
                 style="
@@ -494,7 +503,7 @@
         </details>
 
         <div class="table-scroll">
-          <table class="appt-table">
+          <table data-tt data-tt-quick="7" class="appt-table">
             <thead>
               <tr>
                 <th>預約編號</th>
@@ -542,7 +551,7 @@
                 </td>
 
                 <td th:text="${a.firstVisitAssessment and !a.checkinOrderConfirmed} ? '現場報價' : ${'$' + a.totalAmount}"></td>
-                <td>
+                <td th:attr="data-tt-value=${a.cancelled} ? '已取消' : (${a.paid} ? '已結帳' : '未結帳')">
                   <span
                     class="badge"
                     style="
