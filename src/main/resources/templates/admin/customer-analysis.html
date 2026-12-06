@@ -28,97 +28,134 @@
           依會員填寫的年齡、職業、居住區域與得知來源，統計新客／回流客總覽；下方會員清單可點擊查看會員完整資訊
         </p>
 
-        <!-- 新客／回流客總覽 -->
-        <div
-          class="stats"
-          style="
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 16px;
-            margin-bottom: 2rem;
-          "
-        >
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size:12px;color:var(--brown-light);font-weight:500;margin-bottom:6px;">
-              總會員數
-            </div>
-            <div style="font-size:28px;font-weight:700;color:var(--brown-dark);" th:text="${stats.totalCustomers}">0</div>
-          </div>
+        <style>
+          .ca-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 1.5rem; }
+          .ca-kpi { padding: 1rem 1.2rem; }
+          .ca-kpi small { display: block; font-size: 12px; color: var(--brown-light); margin-bottom: 4px; }
+          .ca-kpi b { font-size: 26px; color: var(--brown-dark); }
+          .ca-kpi em { display: block; font-style: normal; font-size: 11px; color: var(--brown-light); margin-top: 2px; }
+          .ca-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 18px; }
+          .ca-card { padding: 1.1rem 1.4rem; }
+          .ca-card h3 { font-size: 15px; color: var(--brown-dark); margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+          .ca-card h3 small { font-size: 12px; font-weight: 400; color: var(--brown-light); }
+          .ca-donut-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+          .ca-donut { width: 128px; height: 128px; border-radius: 50%; position: relative; flex: none; background: var(--cream-200); }
+          .ca-donut-hole { position: absolute; inset: 25px; border-radius: 50%; background: #fff; display: flex;
+            flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+          .ca-donut-hole b { font-size: 20px; color: var(--brown-dark); }
+          .ca-donut-hole small { font-size: 11px; color: var(--brown-light); }
+          .ca-legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 150px; font-size: 13px; }
+          .ca-legend li { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--brown-mid); }
+          .ca-legend li span { flex: 1; }
+          .ca-legend li small { color: var(--brown-light); margin-left: 4px; }
+          .ca-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+          .ca-hbars { list-style: none; margin: 0; padding: 0; }
+          .ca-hbars li { display: grid; grid-template-columns: 92px 1fr 40px; gap: 8px; align-items: center; font-size: 13px;
+            color: var(--brown-mid); padding: 3px 0; }
+          .ca-hbars li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          .ca-hbars li i { display: block; height: 10px; border-radius: 4px; background: #9c846e; }
+          .ca-hbars li b { text-align: right; color: var(--brown-dark); }
+          .ca-vbars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 8px; }
+          .ca-vbars li { list-style: none; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+            height: 100%; font-size: 12px; color: var(--brown-light); }
+          .ca-vbars li i { display: block; width: 100%; max-width: 46px; background: #c9a84c; border-radius: 5px 5px 0 0; min-height: 2px; }
+          .ca-vbars li b { font-size: 12.5px; color: var(--brown-dark); }
+          .ca-empty { color: var(--brown-light); font-size: 13px; }
+        </style>
 
-          <div class="card" style="padding: 1.2rem 1.5rem; background-color:#e8f5e9; border-color:#a5d6a7;">
-            <div style="font-size:12px;color:#2e7d32;font-weight:600;margin-bottom:6px;">
-              🔁 回流客（≥2 次預約）
-            </div>
-            <div style="font-size:28px;font-weight:800;color:#2e7d32;" th:text="${stats.returningCustomers}">0</div>
-          </div>
+        <!-- 核心數字 -->
+        <div class="ca-kpis">
+          <div class="card ca-kpi"><small>總會員</small><b th:text="${stats.totalCustomers}">0</b></div>
+          <div class="card ca-kpi"><small>本月新加入（LINE）</small><b th:text="${stats.newThisMonth}">0</b>
+            <em>不含匯入的舊會員</em></div>
+          <div class="card ca-kpi"><small>回流客（2 次以上預約）</small><b th:text="${stats.returningCustomers}">0</b></div>
+          <div class="card ca-kpi"><small>尚未預約</small><b th:text="${stats.neverBookedCustomers}">0</b></div>
+          <div class="card ca-kpi"><small>基本資料填寫率</small><b th:text="${stats.profileCompletionRate + '%'}">0%</b>
+            <em th:text="${stats.profileCompletedCount + ' / ' + stats.totalCustomers + ' 人'}"></em></div>
+        </div>
 
-          <div class="card" style="padding: 1.2rem 1.5rem; background-color:#fff3e0; border-color:#ffcc80;">
-            <div style="font-size:12px;color:#e65100;font-weight:600;margin-bottom:6px;">
-              ✨ 新客（僅 1 次預約）
+        <!-- 甜甜圈圖：類別少、加起來是整體的資料 -->
+        <div class="ca-grid">
+          <div class="card ca-card">
+            <h3>會員組成 <small>依系統內預約次數</small></h3>
+            <div class="ca-donut-wrap" data-center="會員">
+              <div class="ca-donut" role="img" aria-label="會員組成"><div class="ca-donut-hole"><b class="ca-donut-num"></b><small></small></div></div>
+              <ul class="ca-legend">
+                <li data-label="新客（1 次）" th:attr="data-count=${stats.newCustomers}"></li>
+                <li data-label="回流客（2 次以上）" th:attr="data-count=${stats.returningCustomers}"></li>
+                <li data-label="尚未預約" data-gray="1" th:attr="data-count=${stats.neverBookedCustomers}"></li>
+              </ul>
             </div>
-            <div style="font-size:28px;font-weight:800;color:#e65100;" th:text="${stats.newCustomers}">0</div>
           </div>
-
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size:12px;color:var(--brown-light);font-weight:500;margin-bottom:6px;">
-              尚未預約會員
+          <div class="card ca-card">
+            <h3>會員卡等級 <small>有儲值卡的會員</small></h3>
+            <div th:if="${stats.cardTierBreakdown == null or stats.cardTierBreakdown.isEmpty()}" class="ca-empty">尚無持卡會員</div>
+            <div th:unless="${stats.cardTierBreakdown == null or stats.cardTierBreakdown.isEmpty()}" class="ca-donut-wrap" data-center="持卡">
+              <div class="ca-donut" role="img" aria-label="會員卡等級"><div class="ca-donut-hole"><b class="ca-donut-num"></b><small></small></div></div>
+              <ul class="ca-legend">
+                <li th:each="e : ${stats.cardTierBreakdown}" th:attr="data-label=${e.key},data-count=${e.value},data-gray=${e.key == '已過期' ? '1' : null}"></li>
+              </ul>
             </div>
-            <div style="font-size:28px;font-weight:700;color:var(--brown-dark);" th:text="${stats.neverBookedCustomers}">0</div>
-          </div>
-
-          <div class="card" style="padding: 1.2rem 1.5rem; background-color:#cecccc; border-color: var(--brown-light);">
-            <div style="font-size:12px;color:var(--brown-mid);font-weight:600;margin-bottom:6px;">
-              📝 基本資料完整填寫率
-            </div>
-            <div style="font-size:28px;font-weight:800;color:var(--brown-dark);"
-                 th:text="${stats.profileCompletionRate + '%'}">0%</div>
-            <div style="font-size:11px;color:var(--brown-dark);margin-top:4px;"
-                 th:text="${stats.profileCompletedCount + ' / ' + stats.totalCustomers + ' 人已完整填寫'}"></div>
           </div>
         </div>
 
-        <!-- 四維度分布 -->
-        <div
-          style="
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 20px;
-          "
-        >
-          <div th:replace="~{::breakdownCard(title='📊 年齡分布', icon='🎂', map=${stats.ageBreakdown}, total=${stats.totalCustomers})}"></div>
-          <div th:replace="~{::breakdownCard(title='💼 職業分布', icon='💼', map=${stats.occupationBreakdown}, total=${stats.totalCustomers})}"></div>
-          <div th:replace="~{::breakdownCard(title='📍 居住區域分布', icon='📍', map=${stats.areaBreakdown}, total=${stats.totalCustomers})}"></div>
-          <div th:replace="~{::breakdownCard(title='🔎 得知來源分布', icon='🔎', map=${stats.sourceBreakdown}, total=${stats.totalCustomers})}"></div>
+        <!-- 水平長條：選項多、名稱長的資料，只畫有填寫的人 -->
+        <div class="ca-grid">
+          <div th:replace="~{::hbarCard(title='得知來源', map=${stats.sourceBreakdown})}"></div>
+          <div th:replace="~{::hbarCard(title='居住區域', map=${stats.areaBreakdown})}"></div>
+          <div th:replace="~{::hbarCard(title='職業', map=${stats.occupationBreakdown})}"></div>
+          <div class="card ca-card">
+            <h3>年齡 <small th:text="'填寫率 ' + ${stats.totalCustomers > 0 ? #numbers.formatDecimal(stats.filled(stats.ageBreakdown) * 100.0 / stats.totalCustomers, 1, 0) : 0} + '%（' + ${stats.filled(stats.ageBreakdown)} + ' 人）'"></small></h3>
+            <ul class="ca-vbars" data-bars>
+              <li th:each="e : ${stats.ageBreakdown}" th:if="${e.key != '未填寫'}"
+                  th:attr="data-label=${#strings.replace(e.key, '歲', '')},data-count=${e.value}"></li>
+            </ul>
+          </div>
         </div>
 
-        <!-- 可重複使用的分布卡片片段 -->
-        <div
-          th:fragment="breakdownCard(title, icon, map, total)"
-          class="card"
-          style="padding: 1.2rem 1.5rem"
-        >
-          <h3 style="font-size:15px;color:var(--brown-dark);margin-bottom:14px;" th:text="${title}">分布</h3>
-
-          <div th:if="${map == null or map.isEmpty()}" style="color:var(--brown-light);font-size:13px;">
-            📭 尚無資料
+        <!-- 關懷名單：比圖表更能直接拿來行動 -->
+        <div class="ca-grid">
+          <div class="card ca-card">
+            <h3>餘額高但久未回訪 <small>餘額 1,000 元以上、60 天沒來</small></h3>
+            <div th:if="${#lists.isEmpty(stats.dormantHighBalance)}" class="ca-empty">目前沒有符合的會員</div>
+            <table th:unless="${#lists.isEmpty(stats.dormantHighBalance)}" data-tt style="width:100%; font-size:13px;">
+              <thead><tr><th>會員</th><th>毛孩</th><th style="text-align:right">餘額</th><th>上次來店</th></tr></thead>
+              <tbody>
+                <tr th:each="m : ${stats.dormantHighBalance}">
+                  <td><a th:href="@{/admin/customers/{u}(u=${m.username})}" th:text="${m.name}">會員</a></td>
+                  <td th:text="${m.pets}">毛孩</td>
+                  <td style="text-align:right" th:text="${'$' + #numbers.formatInteger(m.balance, 1, 'COMMA')}">$0</td>
+                  <td th:text="${m.lastVisit != null ? #temporals.format(m.lastVisit, 'yyyy/MM/dd') : '從未在系統消費'}">—</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-
-          <div th:each="entry : ${map}" style="margin-bottom: 10px;">
-            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--brown-mid);margin-bottom:4px;">
-              <span th:text="${entry.key}">項目</span>
-              <span>
-                <b th:text="${entry.value}">0</b>
-                <span style="color:var(--brown-light);"
-                      th:text="${' (' + (total > 0 ? #numbers.formatDecimal(entry.value * 100.0 / total, 1, 1) : 0) + '%)'}"></span>
-              </span>
-            </div>
-            <div style="height:8px;background:var(--cream-200);border-radius:4px;overflow:hidden;">
-              <div
-                style="height:100%;background:linear-gradient(90deg,#c9a84c,#5c3d2e);border-radius:4px;"
-                th:style="${'width:' + (total > 0 ? (entry.value * 100.0 / total) : 0) + '%'}"
-              ></div>
-            </div>
+          <div class="card ca-card">
+            <h3>會員卡 30 天內到期</h3>
+            <div th:if="${#lists.isEmpty(stats.expiringCards)}" class="ca-empty">30 天內沒有到期的會員卡</div>
+            <table th:unless="${#lists.isEmpty(stats.expiringCards)}" data-tt style="width:100%; font-size:13px;">
+              <thead><tr><th>會員</th><th>卡別</th><th>到期日</th></tr></thead>
+              <tbody>
+                <tr th:each="c : ${stats.expiringCards}">
+                  <td><a th:href="@{/admin/customers/{u}(u=${c.username})}" th:text="${c.name}">會員</a></td>
+                  <td th:text="${c.tier}">卡別</td>
+                  <td th:text="${#temporals.format(c.expiresAt, 'yyyy/MM/dd')}">到期日</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
+        </div>
+
+        <!-- 可重複使用的水平長條卡片（定義本身不顯示，只給上面 th:replace 引用） -->
+        <div th:remove="all">
+        <div th:fragment="hbarCard(title, map)" class="card ca-card">
+          <h3><span th:text="${title}">分布</span>
+            <small th:text="'填寫率 ' + ${stats.totalCustomers > 0 ? #numbers.formatDecimal(stats.filled(map) * 100.0 / stats.totalCustomers, 1, 0) : 0} + '%（' + ${stats.filled(map)} + ' 人）'"></small></h3>
+          <div th:if="${stats.filled(map) == 0}" class="ca-empty">尚無資料</div>
+          <ul class="ca-hbars" data-bars th:unless="${stats.filled(map) == 0}">
+            <li th:each="e : ${map}" th:if="${e.key != '未填寫'}" th:attr="data-label=${e.key},data-count=${e.value}"></li>
+          </ul>
+        </div>
         </div>
 
         <!-- 會員清單：點擊姓名可查看該會員完整資訊（資料/寵物/預約/消費） -->
@@ -188,5 +225,97 @@
         </div>
       </div>
     </div>
+
+    <script>
+      // 會員分析甜甜圈圖與長條圖：讀 li 的 data-label / data-count 畫，不用額外的圖表套件
+      (function () {
+        var COLORS = ["#5c3d2e", "#c9a84c", "#7a9e7e", "#d98c5f", "#6f8fb0", "#9c846e"];
+        var GRAY = "#d9d2c5";
+        var TOP = 8;
+        function read(list) {
+          return Array.prototype.map.call(list.children, function (li) {
+            return { label: li.dataset.label, count: parseInt(li.dataset.count, 10) || 0, gray: !!li.dataset.gray };
+          });
+        }
+        function pct(n, total) { return total ? ((n / total) * 100).toFixed(1) : "0.0"; }
+
+        document.querySelectorAll(".ca-donut-wrap").forEach(function (wrap) {
+          var legend = wrap.querySelector(".ca-legend");
+          var slices = read(legend).filter(function (s) { return s.count > 0; });
+          var colorIdx = 0;
+          slices.forEach(function (s) { s.color = s.gray ? GRAY : COLORS[colorIdx++ % COLORS.length]; });
+          var total = slices.reduce(function (sum, s) { return sum + s.count; }, 0);
+          var at = 0;
+          var stops = slices.map(function (s) {
+            var from = at;
+            at += total ? (s.count / total) * 100 : 0;
+            return s.color + " " + from.toFixed(2) + "% " + at.toFixed(2) + "%";
+          });
+          if (stops.length) wrap.querySelector(".ca-donut").style.background = "conic-gradient(" + stops.join(",") + ")";
+          wrap.querySelector(".ca-donut-num").textContent = total;
+          wrap.querySelector(".ca-donut-hole small").textContent = wrap.dataset.center || "";
+          legend.innerHTML = "";
+          slices.forEach(function (s) {
+            var li = document.createElement("li");
+            var dot = document.createElement("i");
+            dot.style.background = s.color;
+            var name = document.createElement("span");
+            name.textContent = s.label;
+            var num = document.createElement("b");
+            num.textContent = s.count;
+            var p = document.createElement("small");
+            p.textContent = "（" + pct(s.count, total) + "%）";
+            num.appendChild(p);
+            li.append(dot, name, num);
+            legend.appendChild(li);
+          });
+        });
+
+        document.querySelectorAll(".ca-hbars[data-bars]").forEach(function (list) {
+          var items = read(list).sort(function (a, b) { return b.count - a.count; });
+          var shown = items.slice(0, TOP);
+          var rest = items.slice(TOP);
+          // 長度以前幾名為準，「其他」灰色、最長畫滿，不會把主要項目壓扁
+          var max = Math.max.apply(null, shown.map(function (i) { return i.count; }).concat([1]));
+          if (rest.length) {
+            shown.push({ label: "其他 " + rest.length + " 項", other: true,
+              count: rest.reduce(function (sum, i) { return sum + i.count; }, 0) });
+          }
+          list.innerHTML = "";
+          shown.forEach(function (i) {
+            var li = document.createElement("li");
+            var name = document.createElement("span");
+            name.textContent = i.label;
+            name.title = i.label;
+            var track = document.createElement("div");
+            var bar = document.createElement("i");
+            bar.style.width = Math.min(100, (i.count / max) * 100).toFixed(1) + "%";
+            if (i.other) bar.style.background = GRAY;
+            track.appendChild(bar);
+            var num = document.createElement("b");
+            num.textContent = i.count;
+            li.append(name, track, num);
+            list.appendChild(li);
+          });
+        });
+
+        document.querySelectorAll(".ca-vbars[data-bars]").forEach(function (list) {
+          var items = read(list);
+          var max = Math.max.apply(null, items.map(function (i) { return i.count; }).concat([1]));
+          list.innerHTML = "";
+          items.forEach(function (i) {
+            var li = document.createElement("li");
+            var num = document.createElement("b");
+            num.textContent = i.count;
+            var bar = document.createElement("i");
+            bar.style.height = ((i.count / max) * 80).toFixed(1) + "%";
+            var name = document.createElement("span");
+            name.textContent = i.label;
+            li.append(num, bar, name);
+            list.appendChild(li);
+          });
+        });
+      })();
+    </script>
   </body>
 </html>

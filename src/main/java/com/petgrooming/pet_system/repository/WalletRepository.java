@@ -18,4 +18,8 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from Wallet w where w.user.id = :userId")
     Optional<Wallet> lockByUserId(@Param("userId") Long userId);
+
+    /** 全店錢包餘額合計（店家尚未提供服務的預收款）。 */
+    @Query("select coalesce(sum(w.balance), 0) from Wallet w")
+    long sumBalance();
 }
