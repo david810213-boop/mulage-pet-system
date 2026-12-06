@@ -21,7 +21,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -59,7 +58,8 @@ class WalkInHistoryFilterTest extends IntegrationTestBase {
         old.setCreatedAt(old.getCreatedAt().minusDays(40));
         walkInOrderRepository.save(old);
 
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Taipei"));
+        // 用開單時間的日期，不用台北的「今天」：CI 主機是 UTC，跨日時兩者會差一天
+        LocalDate today = walkInOrderRepository.findById(todayId).orElseThrow().getCreatedAt().toLocalDate();
         List<WalkInOrderResponse> todays = (List<WalkInOrderResponse>) mvc.perform(get("/admin/walk-in-orders")
                         .param("dateFrom", today.toString()).param("dateTo", today.toString()).param("q", pet)
                         .cookie(WebLogin.cookie(jwtUtils, staff)))
