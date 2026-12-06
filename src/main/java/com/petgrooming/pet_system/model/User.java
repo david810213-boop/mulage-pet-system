@@ -53,6 +53,11 @@ public class User {
     @Column(name = "line_user_id", unique = true, length = 64)
     private String lineUserId;          // LINE 登入對應的 userId（顧客專用，選填）
 
+    // 員工收店內通知用的 LINE userId，跟顧客登入用的 lineUserId 分開：
+    // 同一個 LINE 可以同時是會員帳號（登入 LINE 會員頁）與員工帳號的通知對象（例如老闆自己也是顧客）
+    @Column(name = "notify_line_user_id", length = 64)
+    private String notifyLineUserId;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -139,6 +144,11 @@ public class User {
     public boolean isStaff()         { return role == UserRole.STAFF; }
     public boolean isCustomer()      { return role == UserRole.CUSTOMER; }
     public boolean isStaffOrAdmin()  { return isStaff() || isAdmin(); }
+
+    /** 店內通知要發到的 LINE userId；沒綁定時是 null。 */
+    public String staffNotifyLineId() {
+        return notifyLineUserId == null || notifyLineUserId.isBlank() ? null : notifyLineUserId;
+    }
     /** 舊資料的 is_active 可能是 null，視為啟用。 */
     public boolean isActiveAccount() { return !Boolean.FALSE.equals(isActive); }
 
