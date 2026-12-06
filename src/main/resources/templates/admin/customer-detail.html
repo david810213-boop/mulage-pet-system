@@ -708,6 +708,14 @@
 
               <!-- 寵物資料 -->
               <div id="tab-pets" class="cd-tab-panel">
+                <div style="display: flex; justify-content: flex-end; margin-bottom: 10px">
+                  <a
+                    th:href="@{/admin/customers/{u}/pets/new(u=${customer.username})}"
+                    class="btn"
+                    style="padding: 6px 14px; font-size: 13px; text-decoration: none"
+                    >＋ 新增毛孩</a
+                  >
+                </div>
                 <div
                   th:if="${#lists.isEmpty(pets)}"
                   class="empty"
