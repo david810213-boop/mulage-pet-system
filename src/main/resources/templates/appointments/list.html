@@ -494,7 +494,7 @@
         </details>
 
         <div class="table-scroll">
-          <table class="appt-table">
+          <table data-tt data-tt-quick="7" class="appt-table">
             <thead>
               <tr>
                 <th>預約編號</th>
@@ -542,7 +542,7 @@
                 </td>
 
                 <td th:text="${a.firstVisitAssessment and !a.checkinOrderConfirmed} ? '現場報價' : ${'$' + a.totalAmount}"></td>
-                <td>
+                <td th:attr="data-tt-value=${a.cancelled} ? '已取消' : (${a.paid} ? '已結帳' : '未結帳')">
                   <span
                     class="badge"
                     style="

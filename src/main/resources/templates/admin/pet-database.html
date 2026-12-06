@@ -28,7 +28,7 @@
         </div>
 
         <div class="card">
-          <table>
+          <table data-tt data-tt-quick="2,4,5">
             <thead>
               <tr>
                 <th>寵物</th>
@@ -344,7 +344,7 @@
         <tr data-pet-id="${pet.id}" data-search="${escapeHtml((pet.name + " " + pet.ownerName).toLowerCase())}">
           <td>${escapeHtml(pet.name)}</td>
           <td>${escapeHtml(pet.ownerName)}</td>
-          <td>${pet.petTypeLabel} / ${escapeHtml(pet.breed)}</td>
+          <td data-tt-value="${escapeHtml(pet.petTypeLabel || "")}">${pet.petTypeLabel} / ${escapeHtml(pet.breed)}</td>
           <td>${pet.weight} kg</td>
           <td>${coatLabelMap[pet.coatType] || "未定義"}</td>
           <td>${pet.isNeutered ? "已絕育" : "未絕育"}</td>

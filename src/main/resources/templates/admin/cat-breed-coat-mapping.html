@@ -46,7 +46,7 @@
         </div>
 
         <div class="card">
-          <table class="admin-table">
+          <table data-tt data-tt-quick="1" class="admin-table">
             <thead>
               <tr>
                 <th style="width: 40%">品種名稱</th>
@@ -66,7 +66,7 @@
                   <input type="text" th:form="'update-' + ${m.id}" name="breedName"
                          th:value="${m.breedName}" style="width:100%; padding:4px;" />
                 </td>
-                <td>
+                <td th:attr="data-tt-value=${m.coatCategory != null ? m.coatCategory.label : ''}">
                   <select th:form="'update-' + ${m.id}" name="coatCategory" style="width:100%; padding:4px;">
                     <option th:each="c : ${categories}" th:if="${c.name() != 'SPECIAL'}"
                             th:value="${c.name()}" th:text="${c.label}"

@@ -88,7 +88,7 @@
 
         <!-- 品項清單 -->
         <div class="card">
-          <table>
+          <table data-tt data-tt-quick="2">
             <thead>
               <tr>
                 <th>品名</th>
@@ -107,6 +107,7 @@
                 <td th:text="${s.name}"></td>
                 <td style="font-family: monospace; font-size: 12px;" th:text="${s.barcode} ?: '—'"></td>
                 <td th:text="${s.stockQuantity}"
+                    th:attr="data-tt-value=${s.stockQuantity le s.safetyStockThreshold} ? '低於安全庫存' : '庫存充足'"
                     th:style="${s.stockQuantity} le ${s.safetyStockThreshold} ? 'color:#c62828; font-weight:700;' : ''"></td>
                 <td th:text="${s.safetyStockThreshold}"></td>
                 <td th:text="'$' + ${s.unitCost}"></td>
