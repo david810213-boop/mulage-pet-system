@@ -7,7 +7,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content">
-        <h2>🐾 新增毛孩資料</h2>
+        <h2 th:text="${ownerName != null} ? '🐾 幫 ' + ${ownerName} + ' 新增毛孩' : '🐾 新增毛孩資料'">🐾 新增毛孩資料</h2>
 
         <div
           class="alert alert-danger"
@@ -35,7 +35,7 @@
           >，預約時自動帶入洗澡與吹毛項目，無需手動選擇。
         </div>
 
-        <form method="post" action="/pets/submit">
+        <form method="post" action="/pets/submit" th:action="${formAction != null} ? ${formAction} : '/pets/submit'">
           <!-- ── 毛孩基本資料 ── -->
           <div class="card" style="margin-bottom: 1rem">
             <h3 style="font-size: 15px; color: #5c3d2e; margin-bottom: 16px">
@@ -75,9 +75,12 @@
 
             <!-- 毛孩照片 -->
             <div class="field">
-              <label>毛孩照片 <span style="color: var(--brown-light); font-size: 12px;">（選填，新增後可在「我的毛孩」列表補傳）</span></label>
-              <p style="font-size: 12.5px; color: var(--brown-light); margin: 4px 0 8px;">
+              <label>毛孩照片 <span style="color: var(--brown-light); font-size: 12px;">（選填，新增後再補傳）</span></label>
+              <p style="font-size: 12.5px; color: var(--brown-light); margin: 4px 0 8px;" th:if="${ownerName == null}">
                 因為要先建立寵物資料才能上傳照片，請先完成下方表單並送出，接著會自動帶你到「我的毛孩」列表，在那裡就能幫剛新增的毛孩上傳照片。
+              </p>
+              <p style="font-size: 12.5px; color: var(--brown-light); margin: 4px 0 8px;" th:if="${ownerName != null}">
+                送出後會回到會員信息的「寵物資料」，在那裡就能幫剛新增的毛孩上傳照片。
               </p>
             </div>
 
@@ -307,7 +310,7 @@
           <!-- 送出 -->
           <div style="display: flex; gap: 10px">
             <button type="submit" class="btn">✅ 新增毛孩</button>
-            <a href="/pets" class="btn btn-outline">取消</a>
+            <a href="/pets" th:href="${cancelUrl != null} ? ${cancelUrl} : '/pets'" class="btn btn-outline">取消</a>
           </div>
         </form>
       </div>
