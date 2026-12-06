@@ -184,7 +184,35 @@
         <p style="font-size: 12px; color: var(--brown-light); margin-top: -6px; margin-bottom: 12px;">
           點擊任一列可查看該筆消費明細
         </p>
-        <table>
+        <div th:if="${today != null}" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;">
+          <style>
+            .tx-pill { font-size:12.5px; padding:6px 14px; border-radius:8px; text-decoration:none; color:var(--brown-mid);
+              background:var(--white-warm); border:0.5px solid var(--cream-300); white-space:nowrap; }
+            .tx-pill.active { background:var(--brown-dark); color:var(--cream-100); border-color:var(--brown-dark); }
+          </style>
+          <span style="font-size:12px; color:var(--brown-light); margin-right:2px">付款日期</span>
+          <a th:href="@{/payments(dateFrom=${today},dateTo=${today})}" class="tx-pill"
+             th:classappend="${dateFrom == today and dateTo == today} ? 'active' : ''"
+             th:text="'今天（' + ${#temporals.format(today, 'M/d')} + '）'">今天</a>
+          <a th:href="@{/payments(dateFrom=${today.minusDays(1)},dateTo=${today.minusDays(1)})}" class="tx-pill"
+             th:classappend="${dateFrom == today.minusDays(1) and dateTo == today.minusDays(1)} ? 'active' : ''">昨天</a>
+          <a th:href="@{/payments(dateFrom=${today.minusDays(6)},dateTo=${today})}" class="tx-pill"
+             th:classappend="${dateFrom == today.minusDays(6) and dateTo == today} ? 'active' : ''">近 7 天</a>
+          <a th:href="@{/payments}" class="tx-pill"
+             th:classappend="${dateFrom == today.minusDays(29) and dateTo == today} ? 'active' : ''">近 30 天</a>
+          <a th:href="@{/payments(dateFrom=${today.withDayOfMonth(1)},dateTo=${today})}" class="tx-pill"
+             th:classappend="${dateFrom == today.withDayOfMonth(1) and dateTo == today} ? 'active' : ''">本月</a>
+          <a th:href="@{/payments(range='all')}" class="tx-pill"
+             th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''">全部</a>
+          <form method="get" action="/payments" style="display:flex; gap:6px; align-items:center; margin-left:6px; font-size:13px;">
+            <input type="hidden" name="range" value="all" />
+            <input type="date" name="dateFrom" th:value="${dateFrom}" style="width:auto" aria-label="開始日期" />
+            <span style="color:#aaa">～</span>
+            <input type="date" name="dateTo" th:value="${dateTo}" style="width:auto" aria-label="結束日期" />
+            <button type="submit" class="btn" style="padding:6px 14px; font-size:13px;">查詢</button>
+          </form>
+        </div>
+        <table data-tt data-tt-quick="0,3">
           <thead>
             <tr>
               <th>來源</th>

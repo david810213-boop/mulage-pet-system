@@ -332,6 +332,12 @@ public class PaymentService {
                 .stream().map(TransactionResponse::from).toList();
     }
 
+    /** 付款時間在 from（含）～to（不含）之間的已付款交易，交易紀錄頁依日期篩選用。 */
+    public List<TransactionResponse> getPaidTransactionsBetween(LocalDateTime from, LocalDateTime to) {
+        return transactionRepository.findByPaidTrueAndPaymentTimeGreaterThanEqualAndPaymentTimeLessThan(from, to)
+                .stream().map(TransactionResponse::from).toList();
+    }
+
     // ── 員工手機版結帳頁的金額預覽 ─────────────────────
     // 直接呼叫 checkout() 實際扣款用的同兩支計算方法，確保畫面上的預覽金額
     // 跟實際結帳金額一定一致，不另外在 controller 重算一份。純讀取，不寫入資料。

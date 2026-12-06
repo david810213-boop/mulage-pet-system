@@ -6,6 +6,8 @@ import com.petgrooming.pet_system.repository.OperationLogRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -57,6 +59,14 @@ public class OperationLogService {
 
     public List<OperationLog> getByCategory(String category) {
         return operationLogRepository.findByCategoryOrderByCreatedAtDesc(category);
+    }
+
+    /** 後台操作紀錄頁：一頁 pageSize 筆，page 從 0 算起；category 空白表示全部。 */
+    public Page<OperationLog> getPage(String category, int page, int pageSize) {
+        PageRequest req = PageRequest.of(Math.max(page, 0), pageSize);
+        return (category == null || category.isBlank())
+                ? operationLogRepository.findAllByOrderByCreatedAtDescIdDesc(req)
+                : operationLogRepository.findByCategoryOrderByCreatedAtDescIdDesc(category, req);
     }
 
     // ── 每日凌晨 3 點自動清除超過 60 天的舊紀錄 ─────────────────────────

@@ -77,6 +77,10 @@ class WalkInHistoryFilterTest extends IntegrationTestBase {
                         .cookie(WebLogin.cookie(jwtUtils, staff)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("今天（").contains("近 7 天").contains("沒有符合篩選條件的現場單");
+        // 交易紀錄排在「新增現場單」正下方、待補經手人之前；列表套用共用的收合與快捷篩選
+        assertThat(html.indexOf("＋ 新增現場單")).isLessThan(html.indexOf("📜 現場單交易紀錄"));
+        assertThat(html.indexOf("📜 現場單交易紀錄")).isLessThan(html.indexOf("⏳ 待補經手人"));
+        assertThat(html).contains("/js/table-tools.js").contains("data-tt-quick=\"6\"");
     }
 
     private Long walkIn(User staff, User member, String petName) {

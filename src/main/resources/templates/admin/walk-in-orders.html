@@ -126,6 +126,148 @@
           </form>
         </div>
 
+        <!-- 現場單交易紀錄 -->
+        <style>
+          .wi-pill {
+            font-size: 12.5px; padding: 6px 14px; border-radius: 8px; text-decoration: none;
+            color: var(--brown-mid); background: var(--white-warm); border: 0.5px solid var(--cream-300); white-space: nowrap;
+          }
+          .wi-pill.active { background: var(--brown-dark); color: var(--cream-100); border-color: var(--brown-dark); }
+        </style>
+        <div
+          id="walkinHistory"
+          style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;"
+        >
+          <h3 style="font-size: 15px; color: #666; margin-bottom: 10px;">
+            📜 現場單交易紀錄 <span style="font-size:12px; color:#aaa; font-weight:400" th:text="'（' + ${#lists.size(orders)} + ' 筆）'"></span>
+          </h3>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px;">
+            <span style="font-size:12px; color:var(--brown-light); margin-right:2px">日期</span>
+            <a th:href="@{/admin/walk-in-orders(pay=${pay},q=${q},range='all')} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''">全部</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today and dateTo == today} ? 'active' : ''"
+               th:text="'今天（' + ${#temporals.format(today, 'M/d')} + '）'">今天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(1)},dateTo=${today.minusDays(1)},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.minusDays(1) and dateTo == today.minusDays(1)} ? 'active' : ''"
+               th:text="'昨天（' + ${#temporals.format(today.minusDays(1), 'M/d')} + '）'">昨天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(6)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.minusDays(6) and dateTo == today} ? 'active' : ''">近 7 天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(29)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.minusDays(29) and dateTo == today} ? 'active' : ''">近 30 天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.withDayOfMonth(1)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.withDayOfMonth(1) and dateTo == today} ? 'active' : ''">本月</a>
+          </div>
+          <form method="get" action="/admin/walk-in-orders#walkinHistory"
+                style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; font-size:13px;">
+            <input type="hidden" name="range" value="all" />
+            <input type="date" name="dateFrom" th:value="${dateFrom}" style="width:auto" aria-label="開始日期" />
+            <span style="color:#aaa">～</span>
+            <input type="date" name="dateTo" th:value="${dateTo}" style="width:auto" aria-label="結束日期" />
+            <select name="pay" style="width:auto" aria-label="付款狀態">
+              <option value="" th:selected="${pay == null or pay == ''}">全部付款狀態</option>
+              <option value="unpaid" th:selected="${pay == 'unpaid'}">未結帳</option>
+              <option value="paid" th:selected="${pay == 'paid'}">已結帳</option>
+            </select>
+            <input type="search" name="q" th:value="${q}" placeholder="單號、會員、寵物、開單人" style="width:180px" />
+            <button type="submit" class="btn" style="padding:6px 14px; font-size:13px;">篩選</button>
+            <a href="/admin/walk-in-orders#walkinHistory" class="btn btn-outline"
+               style="padding:6px 14px; font-size:13px; text-decoration:none;"
+               th:if="${(pay != null and pay != '') or (q != null and q != '')}">清除</a>
+          </form>
+          <table data-tt data-tt-quick="6">
+            <thead>
+              <tr>
+                <th>單號</th>
+                <th>時間</th>
+                <th>會員</th>
+                <th>寵物</th>
+                <th>項目</th>
+                <th>總額</th>
+                <th>付款狀態</th>
+                <th>開單人</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(orders)}">
+                <td colspan="8" style="text-align:center; color:#aaa;"
+                    th:text="${dateFrom != null or dateTo != null or (pay != null and pay != '') or (q != null and q != '')} ? '沒有符合篩選條件的現場單' : '尚無現場單紀錄'">尚無現場單紀錄</td>
+              </tr>
+              <tr th:each="o : ${orders}">
+                <td th:text="'#' + ${o.id}"></td>
+                <td th:text="${#temporals.format(o.createdAt, 'MM/dd HH:mm')}"></td>
+                <td th:text="${o.memberName} ?: '（非會員）'"></td>
+                <td th:text="${o.petName} ?: '—'"></td>
+                <td>
+                  <div th:each="line : ${o.items}" style="font-size:12px;">
+                    <span th:text="${line.itemName}"></span>
+                    <span th:if="${!line.operatorFilled}" style="color:#e53935; font-size:11px;">（未填經手人）</span>
+                    <span th:if="${line.operatorFilled}" style="color:#999; font-size:11px;" th:text="'· ' + ${line.operator}"></span>
+                  </div>
+                </td>
+                <td th:text="'$' + ${o.totalAmount}"></td>
+                <td th:attr="data-tt-value=${o.paid} ? '已結帳' : (${o.pendingWireTransfer} ? '待對帳' : '未結帳')">
+                  <span th:if="${o.paid}" class="badge paid" th:text="'已' + ${o.paymentMethodLabel}"></span>
+
+                  <!-- 已選匯款、還沒確認收款前，顯示待對帳徽章與確認收款按鈕 -->
+                  <div th:if="${o.pendingWireTransfer}" style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                    <span class="badge" style="background:#fff3e0; color:#e65100; border-color:#ffcc80;">🏦 待對帳（匯款）</span>
+                    <form th:action="@{/admin/walk-in-orders/{id}/confirm-wire-transfer(id=${o.id})}" method="post"
+                          onsubmit="return confirm('確認已收到這筆匯款款項嗎？確認後現場單將轉為已完成。');">
+                      <button type="submit" class="btn btn-outline"
+                              style="padding:3px 10px; font-size:12px; color:#2e7d32; border-color:#a5d6a7;">✅ 確認收款</button>
+                    </form>
+                  </div>
+
+                  <!-- 未結帳：依進度顯示 結束服務 → 核對 → 結帳（已在待對帳狀態的不再顯示這區） -->
+                  <div th:if="${!o.paid and !o.pendingWireTransfer}" style="display:flex; flex-direction:column; gap:4px;">
+                    <span class="badge unpaid">未結帳</span>
+
+                    <!-- 純零售商品訂單（沒有美容服務項目）不用走「結束服務→核對」，直接結帳 -->
+                    <a th:if="${!o.requiresServiceFlow}"
+                       th:href="@{/admin/walk-in-orders/{id}/checkout(id=${o.id})}"
+                       class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">💰 結帳（純零售）</a>
+
+                    <form th:if="${o.requiresServiceFlow and !o.serviceEndedDone}"
+                          th:action="@{/admin/walk-in-orders/{id}/end-service(id=${o.id})}" method="post">
+                      <button type="submit" class="btn btn-outline" style="padding:3px 10px; font-size:12px;">🏁 結束服務</button>
+                    </form>
+
+                    <a th:if="${o.requiresServiceFlow and o.serviceEndedDone and !o.finalCheckDone}"
+                       th:href="@{/admin/walk-in-orders/{id}/final-check(id=${o.id})}"
+                       th:text="${checkDraftIds != null and checkDraftIds.contains(o.id)} ? '✍️ 簽名結帳（已保存）' : '📝 核對'"
+                       class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">📝 核對</a>
+
+                    <!-- 結帳畫面統一——改連到跟預約結帳同樣風格的專屬結帳頁，不再是表格列裡的小下拉選單 -->
+                    <a th:if="${o.requiresServiceFlow and o.finalCheckDone}"
+                       th:href="@{/admin/walk-in-orders/{id}/checkout(id=${o.id})}"
+                       class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">💰 結帳</a>
+                  </div>
+
+                  <!-- 已結帳：可退款 -->
+                  <form th:if="${o.paid}"
+                        th:action="@{/admin/walk-in-orders/{id}/refund(id=${o.id})}" method="post"
+                        onsubmit="return confirm('確定要退款這張現場單嗎？退款後此筆紀錄會直接刪除，需重新開單。');"
+                        style="margin-top:4px;">
+                    <button type="submit" class="btn btn-outline"
+                            style="padding:3px 10px; font-size:12px; color:#c62828; border-color:#c67a5c;">💸 退款</button>
+                  </form>
+
+                  <!-- 還沒結帳：可取消（開錯單、客人不買了） -->
+                  <form th:unless="${o.paid}"
+                        th:action="@{/admin/walk-in-orders/{id}/cancel(id=${o.id})}" method="post"
+                        onsubmit="return confirm('確定要取消這張現場單嗎？取消後此筆紀錄會直接刪除。');"
+                        style="margin-top:4px;">
+                    <button type="submit" class="btn btn-outline"
+                            style="padding:3px 10px; font-size:12px; color:#c62828; border-color:#c67a5c;">🗑 取消</button>
+                  </form>
+                </td>
+                <td th:text="${o.createdBy}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <!-- 矩陣式待補經手人表單——現場開單 -->
         <div
           style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; overflow-x: auto;"
@@ -135,7 +277,7 @@
             點寵物那一列，本次消費有出現的項目那一格才能選經手人；逐一選好後，按最下方「統一儲存」一次寫入，不用每格都點一次。
           </p>
           <form id="batchOperatorForm" method="post" action="/admin/walk-in-orders/items/operator/batch">
-          <table style="min-width: 1100px;">
+          <table data-tt style="min-width: 1100px;">
             <thead>
               <tr>
                 <th style="white-space:nowrap;">寵物</th>
@@ -188,7 +330,7 @@
             點寵物那一列，本次消費有出現的項目那一格才能選經手人，逐一選好後按最下方「統一儲存」一次寫入。
           </p>
           <form id="batchAppointmentOperatorForm" method="post" action="/appointments/checkin-items/operator/batch">
-          <table style="min-width: 1100px;">
+          <table data-tt style="min-width: 1100px;">
             <thead>
               <tr>
                 <th style="white-space:nowrap;">寵物</th>
@@ -257,144 +399,6 @@
           </table>
         </div>
 
-        <!-- 現場單交易紀錄 -->
-        <style>
-          .wi-pill {
-            font-size: 12.5px; padding: 6px 14px; border-radius: 8px; text-decoration: none;
-            color: var(--brown-mid); background: var(--white-warm); border: 0.5px solid var(--cream-300); white-space: nowrap;
-          }
-          .wi-pill.active { background: var(--brown-dark); color: var(--cream-100); border-color: var(--brown-dark); }
-        </style>
-        <div
-          id="walkinHistory"
-          style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);"
-        >
-          <h3 style="font-size: 15px; color: #666; margin-bottom: 10px;">
-            📜 現場單交易紀錄 <span style="font-size:12px; color:#aaa; font-weight:400" th:text="'（' + ${#lists.size(orders)} + ' 筆）'"></span>
-          </h3>
-          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; color:var(--brown-light); margin-right:2px">日期</span>
-            <a th:href="@{/admin/walk-in-orders(pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
-               th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''">全部</a>
-            <a th:href="@{/admin/walk-in-orders(dateFrom=${today},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
-               th:classappend="${dateFrom == today and dateTo == today} ? 'active' : ''"
-               th:text="'今天（' + ${#temporals.format(today, 'M/d')} + '）'">今天</a>
-            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(1)},dateTo=${today.minusDays(1)},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
-               th:classappend="${dateFrom == today.minusDays(1) and dateTo == today.minusDays(1)} ? 'active' : ''"
-               th:text="'昨天（' + ${#temporals.format(today.minusDays(1), 'M/d')} + '）'">昨天</a>
-            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(6)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
-               th:classappend="${dateFrom == today.minusDays(6) and dateTo == today} ? 'active' : ''">近 7 天</a>
-            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.withDayOfMonth(1)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
-               th:classappend="${dateFrom == today.withDayOfMonth(1) and dateTo == today} ? 'active' : ''">本月</a>
-          </div>
-          <form method="get" action="/admin/walk-in-orders#walkinHistory"
-                style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; font-size:13px;">
-            <input type="date" name="dateFrom" th:value="${dateFrom}" style="width:auto" aria-label="開始日期" />
-            <span style="color:#aaa">～</span>
-            <input type="date" name="dateTo" th:value="${dateTo}" style="width:auto" aria-label="結束日期" />
-            <select name="pay" style="width:auto" aria-label="付款狀態">
-              <option value="" th:selected="${pay == null or pay == ''}">全部付款狀態</option>
-              <option value="unpaid" th:selected="${pay == 'unpaid'}">未結帳</option>
-              <option value="paid" th:selected="${pay == 'paid'}">已結帳</option>
-            </select>
-            <input type="search" name="q" th:value="${q}" placeholder="單號、會員、寵物、開單人" style="width:180px" />
-            <button type="submit" class="btn" style="padding:6px 14px; font-size:13px;">篩選</button>
-            <a href="/admin/walk-in-orders#walkinHistory" class="btn btn-outline"
-               style="padding:6px 14px; font-size:13px; text-decoration:none;"
-               th:if="${dateFrom != null or dateTo != null or (pay != null and pay != '') or (q != null and q != '')}">清除</a>
-          </form>
-          <table>
-            <thead>
-              <tr>
-                <th>單號</th>
-                <th>時間</th>
-                <th>會員</th>
-                <th>寵物</th>
-                <th>項目</th>
-                <th>總額</th>
-                <th>付款狀態</th>
-                <th>開單人</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr th:if="${#lists.isEmpty(orders)}">
-                <td colspan="8" style="text-align:center; color:#aaa;"
-                    th:text="${dateFrom != null or dateTo != null or (pay != null and pay != '') or (q != null and q != '')} ? '沒有符合篩選條件的現場單' : '尚無現場單紀錄'">尚無現場單紀錄</td>
-              </tr>
-              <tr th:each="o : ${orders}">
-                <td th:text="'#' + ${o.id}"></td>
-                <td th:text="${#temporals.format(o.createdAt, 'MM/dd HH:mm')}"></td>
-                <td th:text="${o.memberName} ?: '（非會員）'"></td>
-                <td th:text="${o.petName} ?: '—'"></td>
-                <td>
-                  <div th:each="line : ${o.items}" style="font-size:12px;">
-                    <span th:text="${line.itemName}"></span>
-                    <span th:if="${!line.operatorFilled}" style="color:#e53935; font-size:11px;">（未填經手人）</span>
-                    <span th:if="${line.operatorFilled}" style="color:#999; font-size:11px;" th:text="'· ' + ${line.operator}"></span>
-                  </div>
-                </td>
-                <td th:text="'$' + ${o.totalAmount}"></td>
-                <td>
-                  <span th:if="${o.paid}" class="badge paid" th:text="'已' + ${o.paymentMethodLabel}"></span>
-
-                  <!-- 已選匯款、還沒確認收款前，顯示待對帳徽章與確認收款按鈕 -->
-                  <div th:if="${o.pendingWireTransfer}" style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
-                    <span class="badge" style="background:#fff3e0; color:#e65100; border-color:#ffcc80;">🏦 待對帳（匯款）</span>
-                    <form th:action="@{/admin/walk-in-orders/{id}/confirm-wire-transfer(id=${o.id})}" method="post"
-                          onsubmit="return confirm('確認已收到這筆匯款款項嗎？確認後現場單將轉為已完成。');">
-                      <button type="submit" class="btn btn-outline"
-                              style="padding:3px 10px; font-size:12px; color:#2e7d32; border-color:#a5d6a7;">✅ 確認收款</button>
-                    </form>
-                  </div>
-
-                  <!-- 未結帳：依進度顯示 結束服務 → 核對 → 結帳（已在待對帳狀態的不再顯示這區） -->
-                  <div th:if="${!o.paid and !o.pendingWireTransfer}" style="display:flex; flex-direction:column; gap:4px;">
-                    <span class="badge unpaid">未結帳</span>
-
-                    <!-- 純零售商品訂單（沒有美容服務項目）不用走「結束服務→核對」，直接結帳 -->
-                    <a th:if="${!o.requiresServiceFlow}"
-                       th:href="@{/admin/walk-in-orders/{id}/checkout(id=${o.id})}"
-                       class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">💰 結帳（純零售）</a>
-
-                    <form th:if="${o.requiresServiceFlow and !o.serviceEndedDone}"
-                          th:action="@{/admin/walk-in-orders/{id}/end-service(id=${o.id})}" method="post">
-                      <button type="submit" class="btn btn-outline" style="padding:3px 10px; font-size:12px;">🏁 結束服務</button>
-                    </form>
-
-                    <a th:if="${o.requiresServiceFlow and o.serviceEndedDone and !o.finalCheckDone}"
-                       th:href="@{/admin/walk-in-orders/{id}/final-check(id=${o.id})}"
-                       th:text="${checkDraftIds != null and checkDraftIds.contains(o.id)} ? '✍️ 簽名結帳（已保存）' : '📝 核對'"
-                       class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">📝 核對</a>
-
-                    <!-- 結帳畫面統一——改連到跟預約結帳同樣風格的專屬結帳頁，不再是表格列裡的小下拉選單 -->
-                    <a th:if="${o.requiresServiceFlow and o.finalCheckDone}"
-                       th:href="@{/admin/walk-in-orders/{id}/checkout(id=${o.id})}"
-                       class="btn" style="padding:3px 10px; font-size:12px; display:inline-block; text-decoration:none;">💰 結帳</a>
-                  </div>
-
-                  <!-- 已結帳：可退款 -->
-                  <form th:if="${o.paid}"
-                        th:action="@{/admin/walk-in-orders/{id}/refund(id=${o.id})}" method="post"
-                        onsubmit="return confirm('確定要退款這張現場單嗎？退款後此筆紀錄會直接刪除，需重新開單。');"
-                        style="margin-top:4px;">
-                    <button type="submit" class="btn btn-outline"
-                            style="padding:3px 10px; font-size:12px; color:#c62828; border-color:#c67a5c;">💸 退款</button>
-                  </form>
-
-                  <!-- 還沒結帳：可取消（開錯單、客人不買了） -->
-                  <form th:unless="${o.paid}"
-                        th:action="@{/admin/walk-in-orders/{id}/cancel(id=${o.id})}" method="post"
-                        onsubmit="return confirm('確定要取消這張現場單嗎？取消後此筆紀錄會直接刪除。');"
-                        style="margin-top:4px;">
-                    <button type="submit" class="btn btn-outline"
-                            style="padding:3px 10px; font-size:12px; color:#c62828; border-color:#c67a5c;">🗑 取消</button>
-                  </form>
-                </td>
-                <td th:text="${o.createdBy}"></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
 

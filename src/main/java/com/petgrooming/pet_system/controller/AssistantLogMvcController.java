@@ -28,8 +28,8 @@ public class AssistantLogMvcController {
 
     @RequireRole(UserRole.ADMIN)
     @GetMapping
-    public String list(Model model, @CurrentUser User user) {
-        fill(model, user);
+    public String list(@RequestParam(defaultValue = "1") int page, Model model, @CurrentUser User user) {
+        fill(model, user, page);
         return "admin/assistant-logs";
     }
 
@@ -53,7 +53,7 @@ public class AssistantLogMvcController {
                 }
                 if (found.size() > 1) {
                     model.addAttribute("candidates", found);
-                    fill(model, user);
+                    fill(model, user, 1);
                     return "admin/assistant-logs";
                 }
                 member = found.get(0);
@@ -62,13 +62,17 @@ public class AssistantLogMvcController {
         } catch (IllegalArgumentException e) {
             model.addAttribute("trialError", e.getMessage());
         }
-        fill(model, user);
+        fill(model, user, 1);
         return "admin/assistant-logs";
     }
 
-    private void fill(Model model, User user) {
+    private void fill(Model model, User user, int page) {
         model.addAttribute("user", user);
         model.addAttribute("usage", reviewService.usage());
-        model.addAttribute("logs", reviewService.recentLogs());
+        var logs = reviewService.recentLogs(page - 1);
+        model.addAttribute("logs", logs.getContent());
+        model.addAttribute("page", logs.getNumber() + 1);
+        model.addAttribute("totalPages", Math.max(logs.getTotalPages(), 1));
+        model.addAttribute("totalCount", logs.getTotalElements());
     }
 }
