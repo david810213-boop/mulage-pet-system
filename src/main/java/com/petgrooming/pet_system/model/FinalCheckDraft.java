@@ -43,6 +43,9 @@ public class FinalCheckDraft {
     @Column(columnDefinition = "TEXT")
     private String note;
 
+    @Column(name = "shampoo_formula", columnDefinition = "TEXT")
+    private String shampooFormula;
+
     // 照片已上傳到 Cloudinary，這裡存網址與 public_id，以「|」分隔，順序一一對應
     @Column(name = "photo_urls", columnDefinition = "TEXT")
     private String photoUrls;

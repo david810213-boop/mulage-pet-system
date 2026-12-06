@@ -119,4 +119,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             """)
     List<Appointment> findCancellationIncomeBetween(
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** 洗劑配方歷史：這位會員所有填過配方的預約。 */
+    @Query("select a from Appointment a where a.user.username = :username "
+            + "and a.shampooFormula is not null and a.shampooFormula <> '' order by a.date desc, a.id desc")
+    List<Appointment> findWithShampooFormulaByUsername(@Param("username") String username);
 }

@@ -1,0 +1,124 @@
+package com.petgrooming.pet_system.service;
+
+import com.petgrooming.pet_system.dto.ShampooFormulaView;
+import com.petgrooming.pet_system.exception.BusinessException;
+import com.petgrooming.pet_system.exception.ErrorCode;
+import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.WalkInOrder;
+import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 洗劑配方：店家依每次狀況客製化調整洗劑，核對時記下配方，下次服務參考上次的配方。
+ * 只給員工看——存在預約／現場單自己的欄位，不放進家長在 LINE 看得到的美容紀錄。
+ * 毛孩以「會員帳號＋毛孩名字」對應，跟消費紀錄、美容紀錄的既有做法一致。
+ */
+@Service
+@RequiredArgsConstructor
+public class ShampooFormulaService {
+
+    public static final String APPOINTMENT = "APPOINTMENT";
+    public static final String WALK_IN = "WALKIN";
+    static final int MAX_LENGTH = 500;
+
+    private final AppointmentRepository appointmentRepository;
+    private final WalkInOrderRepository walkInOrderRepository;
+
+    @Transactional
+    public void setForAppointment(Long appointmentId, String formula) {
+        Appointment a = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到該預約"));
+        a.setShampooFormula(normalize(formula));
+        appointmentRepository.save(a);
+    }
+
+    @Transactional
+    public void setForWalkIn(Long orderId, String formula) {
+        WalkInOrder o = walkInOrderRepository.findById(orderId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
+        o.setShampooFormula(normalize(formula));
+        walkInOrderRepository.save(o);
+    }
+
+    @Transactional(readOnly = true)
+    public String getForAppointment(Long appointmentId) {
+        return appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到該預約"))
+                .getShampooFormula();
+    }
+
+    @Transactional(readOnly = true)
+    public String getForWalkIn(Long orderId) {
+        return walkInOrderRepository.findById(orderId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId))
+                .getShampooFormula();
+    }
+
+    /** 這位會員每隻毛孩的歷次配方，依毛孩名字分組、每組新到舊。兩條查詢，不隨毛孩數增加。 */
+    @Transactional(readOnly = true)
+    public Map<String, List<ShampooFormulaView>> historyByPetName(String username) {
+        List<ShampooFormulaView> all = new ArrayList<>();
+        for (Appointment a : appointmentRepository.findWithShampooFormulaByUsername(username)) {
+            all.add(new ShampooFormulaView(APPOINTMENT, a.getId(), String.format("AP%03d", a.getId()),
+                    a.getPetName(), a.getDate(), a.getShampooFormula()));
+        }
+        for (WalkInOrder o : walkInOrderRepository.findWithShampooFormulaByUsername(username)) {
+            all.add(new ShampooFormulaView(WALK_IN, o.getId(), "現場單#" + o.getId(), o.getPetName(),
+                    o.getCreatedAt() == null ? null : o.getCreatedAt().toLocalDate(), o.getShampooFormula()));
+        }
+        all.sort(Comparator.comparing(ShampooFormulaView::serviceDate,
+                Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(ShampooFormulaView::recordId, Comparator.reverseOrder()));
+        Map<String, List<ShampooFormulaView>> byPet = new LinkedHashMap<>();
+        for (ShampooFormulaView v : all) {
+            byPet.computeIfAbsent(v.petName() == null ? "" : v.petName(), k -> new ArrayList<>()).add(v);
+        }
+        return byPet;
+    }
+
+    /** 核對頁參考用：這隻毛孩上一次的配方，不含正在核對的這一筆。 */
+    @Transactional(readOnly = true)
+    public Optional<ShampooFormulaView> lastForAppointment(Long appointmentId) {
+        Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
+        if (a == null || a.getUser() == null) {
+            return Optional.empty();
+        }
+        return last(a.getUser().getUsername(), a.getPetName(), APPOINTMENT, appointmentId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ShampooFormulaView> lastForWalkIn(Long orderId) {
+        WalkInOrder o = walkInOrderRepository.findById(orderId).orElse(null);
+        if (o == null || o.getMember() == null) {
+            return Optional.empty();
+        }
+        return last(o.getMember().getUsername(), o.getPetName(), WALK_IN, orderId);
+    }
+
+    private Optional<ShampooFormulaView> last(String username, String petName, String excludeType, Long excludeId) {
+        return historyByPetName(username).getOrDefault(petName == null ? "" : petName, List.of()).stream()
+                .filter(v -> !(v.sourceType().equals(excludeType) && v.recordId().equals(excludeId)))
+                .findFirst();
+    }
+
+    static String normalize(String formula) {
+        if (formula == null || formula.isBlank()) {
+            return null;
+        }
+        String trimmed = formula.trim();
+        if (trimmed.length() > MAX_LENGTH) {
+            throw new BusinessException("洗劑配方最多 " + MAX_LENGTH + " 字");
+        }
+        return trimmed;
+    }
+}

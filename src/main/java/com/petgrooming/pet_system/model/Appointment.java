@@ -80,6 +80,10 @@ public class Appointment {
     @Column(name = "internal_note", columnDefinition = "TEXT")
     private String internalNote;
 
+    // 洗劑配方：核對時填，只給員工看，絕不回傳給顧客端 API，見 ShampooFormulaService
+    @Column(name = "shampoo_formula", columnDefinition = "TEXT")
+    private String shampooFormula;
+
     // 會員可見備注：店家想傳達給會員的訊息。會出現在 /api/appointments/my。
     @Column(name = "member_note", columnDefinition = "TEXT")
     private String memberNote;

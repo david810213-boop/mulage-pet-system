@@ -40,7 +40,7 @@ public class FinalCheckDraftService {
     private final GroomingNotePhotoService groomingNotePhotoService;
 
     @Transactional
-    public void saveForAppointment(Long appointmentId, String note, List<String> photoUrls,
+    public void saveForAppointment(Long appointmentId, String note, String shampooFormula, List<String> photoUrls,
                                    List<String> photoPublicIds, String username) {
         Appointment a = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到該預約"));
@@ -50,11 +50,11 @@ public class FinalCheckDraftService {
         if (a.isFinalCheckDone()) {
             throw new BusinessException("此預約已完成核對");
         }
-        save(FinalCheckDraft.APPOINTMENT, appointmentId, note, photoUrls, photoPublicIds, username);
+        save(FinalCheckDraft.APPOINTMENT, appointmentId, note, shampooFormula, photoUrls, photoPublicIds, username);
     }
 
     @Transactional
-    public void saveForWalkIn(Long orderId, String note, List<String> photoUrls,
+    public void saveForWalkIn(Long orderId, String note, String shampooFormula, List<String> photoUrls,
                               List<String> photoPublicIds, String username) {
         WalkInOrder o = walkInOrderRepository.findById(orderId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
@@ -67,22 +67,24 @@ public class FinalCheckDraftService {
         if (o.getMember() == null && photoUrls != null && !photoUrls.isEmpty()) {
             throw new BusinessException("非會員單沒有毛孩檔案，無法附上照片，請先移除照片再保存");
         }
-        save(FinalCheckDraft.WALK_IN, orderId, note, photoUrls, photoPublicIds, username);
+        save(FinalCheckDraft.WALK_IN, orderId, note, shampooFormula, photoUrls, photoPublicIds, username);
     }
 
-    private void save(String type, Long orderId, String note, List<String> photoUrls,
+    private void save(String type, Long orderId, String note, String shampooFormula, List<String> photoUrls,
                       List<String> photoPublicIds, String username) {
         String noteTrim = note == null ? "" : note.trim();
         if (noteTrim.length() > MAX_NOTE_LENGTH) {
             throw new BusinessException("美容狀況備註最多 " + MAX_NOTE_LENGTH + " 字");
         }
+        String formula = ShampooFormulaService.normalize(shampooFormula);
         List<String[]> photos = groomingNotePhotoService.normalize(photoUrls, photoPublicIds);
-        if (noteTrim.isEmpty() && photos.isEmpty()) {
-            throw new BusinessException("請先填寫美容狀況備註或加上照片再保存");
+        if (noteTrim.isEmpty() && photos.isEmpty() && formula == null) {
+            throw new BusinessException("請先填寫美容狀況備註、洗劑配方或加上照片再保存");
         }
         FinalCheckDraft draft = draftRepository.findByOrderTypeAndOrderId(type, orderId)
                 .orElseGet(() -> FinalCheckDraft.builder().orderType(type).orderId(orderId).build());
         draft.setNote(noteTrim);
+        draft.setShampooFormula(formula);
         draft.setPhotoUrls(photos.stream().map(p -> p[0]).collect(Collectors.joining("|")));
         draft.setPhotoPublicIds(photos.stream().map(p -> p[1]).collect(Collectors.joining("|")));
         draft.setSavedBy(username);
@@ -133,6 +135,7 @@ public class FinalCheckDraftService {
     private Optional<FinalCheckDraftView> find(String type, Long orderId) {
         return draftRepository.findByOrderTypeAndOrderId(type, orderId).map(d -> new FinalCheckDraftView(
                 d.getNote(),
+                d.getShampooFormula() == null ? "" : d.getShampooFormula(),
                 d.getPhotoUrls() == null ? "" : d.getPhotoUrls(),
                 d.getPhotoPublicIds() == null ? "" : d.getPhotoPublicIds(),
                 userRepository.findByUsername(d.getSavedBy()).map(User::getName).orElse(d.getSavedBy()),

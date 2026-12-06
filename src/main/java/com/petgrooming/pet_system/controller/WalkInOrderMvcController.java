@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.CheckoutPreviewService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.OperationLogService;
@@ -51,6 +52,7 @@ public class WalkInOrderMvcController {
     private final UserService userService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
+    private final ShampooFormulaService shampooFormulaService;
     private final CheckoutPreviewService checkoutPreviewService; // 儲值金折扣預覽
     private final StoreSettingsService storeSettingsService;
     private final RetailProductService retailProductService;
@@ -397,10 +399,12 @@ public class WalkInOrderMvcController {
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
         finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
             model.addAttribute("draftNote", d.note());
+            model.addAttribute("draftShampoo", d.shampooFormula());
             model.addAttribute("draftPhotoUrls", d.photoUrls());
             model.addAttribute("draftPhotoIds", d.photoPublicIds());
             model.addAttribute("draftSavedLabel", d.savedLabel());
         });
+        shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "admin/walk-in-order-final-check";
     }
 
@@ -409,11 +413,13 @@ public class WalkInOrderMvcController {
     @PostMapping("/{id}/final-check/draft")
     public String finalCheckDraft(@PathVariable Long id,
                                   @RequestParam(required = false) String note,
+                                  @RequestParam(required = false) String shampooFormula,
                                   @RequestParam(required = false) List<String> photoUrls,
                                   @RequestParam(required = false) List<String> photoPublicIds,
                                   RedirectAttributes ra, @CurrentUser User user) {
         try {
-            finalCheckDraftService.saveForWalkIn(id, note, photoUrls, photoPublicIds, user.getUsername());
+            finalCheckDraftService.saveForWalkIn(id, note, shampooFormula, photoUrls, photoPublicIds,
+                    user.getUsername());
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id, note);
             ra.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
             return "redirect:/admin/walk-in-orders";
@@ -442,11 +448,13 @@ public class WalkInOrderMvcController {
     @PostMapping("/{id}/final-check")
     public String finalCheck(@PathVariable Long id,
                              @RequestParam String note,
+                             @RequestParam(required = false) String shampooFormula,
                              @RequestParam(name = "signatureData") String signatureData,
                              @RequestParam(required = false) List<String> photoUrls,
                              @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
                              @CurrentUser User user) {
         try {
+            shampooFormulaService.setForWalkIn(id, shampooFormula);
             walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id, note);
             ra.addFlashAttribute("successMsg", "核對完成，已可進行結帳");
