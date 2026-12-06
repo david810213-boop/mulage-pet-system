@@ -44,6 +44,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AppointmentMvcController {
 
+    static final int DEFAULT_RANGE_DAYS = 30;
+
+
     private final AppointmentService appointmentService;
     private final AppointmentCheckInService appointmentCheckInService;
     private final AppointmentQueryService appointmentQueryService;
@@ -67,9 +70,19 @@ public class AppointmentMvcController {
                        @RequestParam(required = false) String status,
                        @RequestParam(required = false) String paidStatus,
                        @RequestParam(required = false) String keyword,
+                       @RequestParam(required = false) String range,
                        @CurrentUser User user) {
 
         model.addAttribute("user", user);
+
+        // 店家預設只看「近 30 天起」（含之後所有預約），歷史資料越來越多時頁面才不會越開越慢；按「全部日期」帶 range=all
+        boolean defaultRange = false;
+        if (user.isStaffOrAdmin() && dateFrom == null && dateTo == null && !"all".equals(range)) {
+            dateFrom = LocalDate.now().minusDays(DEFAULT_RANGE_DAYS);
+            defaultRange = true;
+        }
+        model.addAttribute("defaultRange", defaultRange);
+        model.addAttribute("rangeParam", "all".equals(range) ? "all" : "");
 
         var filter = new AppointmentListService.Filter(dateFrom, dateTo, status, paidStatus, keyword);
         if (user.isStaffOrAdmin()) {

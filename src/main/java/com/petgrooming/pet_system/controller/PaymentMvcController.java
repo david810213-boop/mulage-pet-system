@@ -29,10 +29,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -68,13 +72,35 @@ public class PaymentMvcController {
 
     // 列出付款紀錄（員工/管理員看全部，顧客只看自己的）
     @GetMapping
-    public String list(Model model, @CurrentUser User user) {
+    public String list(Model model, @CurrentUser User user,
+                       @RequestParam(required = false)
+                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+                       @RequestParam(required = false)
+                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+                       @RequestParam(required = false) String range) {
         if (user == null) return "redirect:/auth/login";
         model.addAttribute("user", user);
         if (user.isStaffOrAdmin()) {
-            model.addAttribute("transactions", buildCombinedRecords(
-                    paymentService.getAllTransactions(),
-                    walkInOrderService.findAllOrders()));
+            // 預設只看近 30 天（依付款時間），歷史越來越多時頁面才不會越開越慢；按「全部」帶 range=all
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Taipei"));
+            if (dateFrom == null && dateTo == null && !"all".equals(range)) {
+                dateFrom = today.minusDays(29);
+                dateTo = today;
+            }
+            model.addAttribute("today", today);
+            model.addAttribute("dateFrom", dateFrom);
+            model.addAttribute("dateTo", dateTo);
+            if (dateFrom == null && dateTo == null) {
+                model.addAttribute("transactions", buildCombinedRecords(
+                        paymentService.getAllTransactions(),
+                        walkInOrderService.findAllOrders()));
+            } else {
+                LocalDateTime start = (dateFrom == null ? LocalDate.of(2000, 1, 1) : dateFrom).atStartOfDay();
+                LocalDateTime end = (dateTo == null ? LocalDate.of(2999, 12, 31) : dateTo).plusDays(1).atStartOfDay();
+                model.addAttribute("transactions", buildCombinedRecords(
+                        paymentService.getPaidTransactionsBetween(start, end),
+                        walkInOrderService.findPaidOrdersBetween(start, end)));
+            }
         } else {
             model.addAttribute("transactions", buildCombinedRecords(
                     paymentService.getMyTransactions(user.getUsername()),

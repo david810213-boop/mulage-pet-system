@@ -143,7 +143,7 @@
           </h3>
           <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px;">
             <span style="font-size:12px; color:var(--brown-light); margin-right:2px">日期</span>
-            <a th:href="@{/admin/walk-in-orders(pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+            <a th:href="@{/admin/walk-in-orders(pay=${pay},q=${q},range='all')} + '#walkinHistory'" class="wi-pill"
                th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''">全部</a>
             <a th:href="@{/admin/walk-in-orders(dateFrom=${today},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
                th:classappend="${dateFrom == today and dateTo == today} ? 'active' : ''"
@@ -153,11 +153,14 @@
                th:text="'昨天（' + ${#temporals.format(today.minusDays(1), 'M/d')} + '）'">昨天</a>
             <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(6)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
                th:classappend="${dateFrom == today.minusDays(6) and dateTo == today} ? 'active' : ''">近 7 天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(29)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.minusDays(29) and dateTo == today} ? 'active' : ''">近 30 天</a>
             <a th:href="@{/admin/walk-in-orders(dateFrom=${today.withDayOfMonth(1)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
                th:classappend="${dateFrom == today.withDayOfMonth(1) and dateTo == today} ? 'active' : ''">本月</a>
           </div>
           <form method="get" action="/admin/walk-in-orders#walkinHistory"
                 style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; font-size:13px;">
+            <input type="hidden" name="range" value="all" />
             <input type="date" name="dateFrom" th:value="${dateFrom}" style="width:auto" aria-label="開始日期" />
             <span style="color:#aaa">～</span>
             <input type="date" name="dateTo" th:value="${dateTo}" style="width:auto" aria-label="結束日期" />
@@ -170,7 +173,7 @@
             <button type="submit" class="btn" style="padding:6px 14px; font-size:13px;">篩選</button>
             <a href="/admin/walk-in-orders#walkinHistory" class="btn btn-outline"
                style="padding:6px 14px; font-size:13px; text-decoration:none;"
-               th:if="${dateFrom != null or dateTo != null or (pay != null and pay != '') or (q != null and q != '')}">清除</a>
+               th:if="${(pay != null and pay != '') or (q != null and q != '')}">清除</a>
           </form>
           <table data-tt data-tt-quick="6">
             <thead>

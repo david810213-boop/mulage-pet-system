@@ -6,9 +6,9 @@ import com.petgrooming.pet_system.dto.AssistantUsageView;
 import com.petgrooming.pet_system.model.AssistantMessage;
 import com.petgrooming.pet_system.repository.AssistantMessageRepository;
 import java.time.LocalDate;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AssistantReviewService {
 
     private static final int REVIEW_DAYS = 14;
-    private static final int REVIEW_LIMIT = 300;
+    public static final int PAGE_SIZE = 50;
 
     private final AssistantSettings settings;
     private final AssistantMessageRepository repository;
@@ -28,14 +28,14 @@ public class AssistantReviewService {
     @Value("${assistant.usd-to-twd:32}")
     private double usdToTwd;
 
+    /** 最近 REVIEW_DAYS 天的對話，分頁查；page 從 0 算起。 */
     @Transactional(readOnly = true)
-    public List<AssistantLogView> recentLogs() {
+    public Page<AssistantLogView> recentLogs(int page) {
         return repository.findForReview(LocalDate.now().minusDays(REVIEW_DAYS).atStartOfDay(),
-                        PageRequest.of(0, REVIEW_LIMIT)).stream()
+                        PageRequest.of(Math.max(page, 0), PAGE_SIZE))
                 .map(m -> new AssistantLogView(m.getCreatedAt(), m.getUser().getName(),
                         AssistantMessage.ROLE_USER.equals(m.getRole()), shown(m), m.getPage(),
-                        m.getCostUsd(), m.isFallback()))
-                .toList();
+                        m.getCostUsd(), m.isFallback()));
     }
 
     /** 慕馬的回答照顧客看到的樣子顯示：去掉按鈕標記，按鈕名稱列在後面。 */

@@ -5,6 +5,7 @@
  *   <table data-tt>                         只加搜尋＋收合
  *   <table data-tt data-tt-quick="0,3">     依第 0、3 欄（從 0 算起）的內容產生快捷按鈕
  *   <table data-tt data-tt-search="false">  不加搜尋框（頁面已有自己的搜尋）
+ *   <table data-tt data-tt-limit="0">       不收合（已經分頁的列表）
  *   <td data-tt-value="未結帳">             快捷按鈕用這個值，不讀格子文字（格子裡有按鈕、表單時用）
  *
  * 只有資料列超過 10 筆才會出現工具列；空資料列（只有一格、跨欄）不算資料。
@@ -73,6 +74,8 @@
       .split(",").map(function (s) { return parseInt(s, 10); })
       .filter(function (n) { return !isNaN(n); });
     var withSearch = table.getAttribute("data-tt-search") !== "false";
+    var limitAttr = parseInt(table.getAttribute("data-tt-limit"), 10);
+    var limit = isNaN(limitAttr) ? LIMIT : limitAttr;
 
     // 工具列放在表格外層的捲動容器前面，避免跟著表格一起橫向捲動
     var anchor = table;
@@ -174,7 +177,7 @@
       var matched = rows.filter(matches);
       var shown = 0;
       rows.forEach(function (tr) {
-        var ok = matched.indexOf(tr) >= 0 && (state.expanded || shown < LIMIT);
+        var ok = matched.indexOf(tr) >= 0 && (state.expanded || limit === 0 || shown < limit);
         if (ok) shown++;
         tr.classList.toggle("tt-hide", !ok);
       });
@@ -190,9 +193,9 @@
         tr.appendChild(td);
         tbody.appendChild(tr);
       }
-      if (matched.length > LIMIT) {
+      if (limit > 0 && matched.length > limit) {
         more.style.display = "";
-        more.textContent = state.expanded ? "收合，只顯示前 " + LIMIT + " 筆" : "顯示全部 " + matched.length + " 筆 ▾";
+        more.textContent = state.expanded ? "收合，只顯示前 " + limit + " 筆" : "顯示全部 " + matched.length + " 筆 ▾";
       } else {
         more.style.display = "none";
       }

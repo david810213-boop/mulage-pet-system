@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.repository;
 import com.petgrooming.pet_system.model.AssistantMessage;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -32,12 +33,12 @@ public interface AssistantMessageRepository extends JpaRepository<AssistantMessa
                                       Pageable pageable);
 
     /** 店家抽查用：最近的對話，連同會員一起查出。 */
-    @Query("""
+    @Query(value = """
         select a from AssistantMessage a join fetch a.user
         where a.createdAt >= :from
         order by a.createdAt desc, a.id desc
-    """)
-    List<AssistantMessage> findForReview(@Param("from") LocalDateTime from, Pageable pageable);
+    """, countQuery = "select count(a) from AssistantMessage a where a.createdAt >= :from")
+    Page<AssistantMessage> findForReview(@Param("from") LocalDateTime from, Pageable pageable);
 
     @Query("select count(a) from AssistantMessage a where a.role = 'USER' and a.createdAt >= :from")
     long countQuestionsSince(@Param("from") LocalDateTime from);

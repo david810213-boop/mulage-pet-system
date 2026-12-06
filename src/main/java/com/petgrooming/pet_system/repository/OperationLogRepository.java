@@ -1,6 +1,8 @@
 package com.petgrooming.pet_system.repository;
 
 import com.petgrooming.pet_system.model.OperationLog;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
@@ -12,6 +14,11 @@ public interface OperationLogRepository extends JpaRepository<OperationLog, Long
     List<OperationLog> findAllByOrderByCreatedAtDesc();
 
     List<OperationLog> findByCategoryOrderByCreatedAtDesc(String category);
+
+    // 後台操作紀錄頁分頁用
+    Page<OperationLog> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
+
+    Page<OperationLog> findByCategoryOrderByCreatedAtDescIdDesc(String category, Pageable pageable);
 
     List<OperationLog> findByActorUsernameOrderByCreatedAtDesc(String actorUsername);
 
