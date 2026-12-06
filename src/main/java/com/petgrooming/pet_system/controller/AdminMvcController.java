@@ -23,6 +23,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -278,22 +279,35 @@ public class AdminMvcController {
 
     // 財務報表頁面
     @GetMapping("/report")
-    public String report(HttpServletRequest request, Model model, @CurrentUser User user) {
+    public String report(HttpServletRequest request, Model model, @CurrentUser User user,
+                         @RequestParam(required = false) String period,
+                         @RequestParam(required = false)
+                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam(required = false)
+                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         if (!isAdmin(request)) return "redirect:/dashboard";
         model.addAttribute("user", user);
-        model.addAttribute("report", financialReportService.getFinancialReport());
+        model.addAttribute("report", financialReportService.getPeriodReport(
+                FinancialReportService.resolvePeriod(period, from, to, FinancialReportService.today())));
         return "admin/report";
     }
 
     // ── GET /admin/report/export.xlsx ───────────────────────────────────
     // 財務報表匯出 Excel（當日/當月彙總 + 成本毛利 + 逐筆明細，三個工作表）
     @GetMapping("/report/export.xlsx")
-    public void exportReport(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    public void exportReport(HttpServletRequest request, HttpServletResponse response,
+                             @RequestParam(required = false) String period,
+                             @RequestParam(required = false)
+                             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                             @RequestParam(required = false)
+                             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+            throws IOException {
         if (!isAdmin(request)) {
             response.sendRedirect("/dashboard");
             return;
         }
-        var report = financialReportService.getFinancialReport();
+        var report = financialReportService.getPeriodReport(
+                FinancialReportService.resolvePeriod(period, from, to, FinancialReportService.today()));
         try (var workbook = FinancialReportExcel.build(report)) {
             ExcelSupport.writeXlsx(response, "財務報表_" + LocalDate.now() + ".xlsx", workbook);
         }
