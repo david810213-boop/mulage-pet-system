@@ -56,18 +56,19 @@ class ExcelExportTest extends IntegrationTestBase {
         User admin = testData.admin();
         MockHttpServletResponse response = download(admin, "/admin/report/export.xlsx");
         assertAttachment(response, "財務報表_" + LocalDate.now() + ".xlsx");
-        var report = transactionTemplate.execute(s -> financialReportService.getFinancialReport());
+        var report = transactionTemplate.execute(s -> financialReportService.getPeriodReport(
+                FinancialReportService.resolvePeriod(null, null, null, FinancialReportService.today())));
 
         try (Workbook workbook = open(response)) {
             Sheet summary = workbook.getSheet("業績彙總");
             assertThat(row(summary, 0)).containsExactly("項目", "數值");
             assertThat(bold(workbook, summary.getRow(0).getCell(1))).isTrue();
             assertThat(bold(workbook, summary.getRow(1).getCell(0))).isFalse();
-            assertThat(row(summary, 1)).containsExactly("當日總業績", String.valueOf(report.getTodayRevenueTotal()));
-            assertThat(row(summary, 16)).containsExactly("粗估毛利", String.valueOf(report.getMonthEstimatedProfit()));
-            assertThat(summary.getRow(17).getCell(0).getStringCellValue()).startsWith("當日折扣");
+            assertThat(row(summary, 2)).containsExactly("業績", String.valueOf(report.getRevenueTotal()));
+            assertThat(row(summary, 13)).containsExactly("粗估毛利（未含房租、人事）", String.valueOf(report.getEstimatedProfit()));
+            assertThat(summary.getRow(summary.getLastRowNum()).getCell(0).getStringCellValue()).startsWith("折扣");
             assertThat(summary.getColumnWidth(0)).isEqualTo(32 * 256);
-            assertThat(summary.getColumnWidth(1)).isEqualTo(14 * 256);
+            assertThat(summary.getColumnWidth(1)).isEqualTo(24 * 256);
 
             Sheet detail = workbook.getSheet("交易明細");
             assertThat(row(detail, 0)).containsExactly("來源", "單號", "付款方式", "金額", "付款時間", "經手人");

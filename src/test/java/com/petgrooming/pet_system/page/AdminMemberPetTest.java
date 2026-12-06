@@ -89,7 +89,9 @@ class AdminMemberPetTest extends IntegrationTestBase {
         testData.customer();
         String page = mvc.perform(get("/admin/customers").cookie(WebLogin.cookie(jwtUtils, staff)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).contains("class=\"ca-donut\"").contains("data-count=").contains("會員分析甜甜圈圖");
+        assertThat(page).contains("class=\"ca-donut\"").contains("data-count=").contains("會員分析甜甜圈圖與長條圖")
+                .contains("會員組成").contains("會員卡等級").contains("餘額高但久未回訪").contains("會員卡 30 天內到期")
+                .doesNotContain("hbarCard");
     }
 
     @Test

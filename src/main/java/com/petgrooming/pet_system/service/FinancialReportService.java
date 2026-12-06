@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.dto.FinancialPeriodReport;
 import com.petgrooming.pet_system.dto.FinancialReportResponse;
 import com.petgrooming.pet_system.enums.TopUpStatus;
 import com.petgrooming.pet_system.model.Appointment;
@@ -16,10 +17,19 @@ import com.petgrooming.pet_system.repository.TopUpRequestRepository;
 import com.petgrooming.pet_system.repository.TransactionRepository;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import com.petgrooming.pet_system.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,6 +53,7 @@ public class FinancialReportService {
     private final RetailProductRepository retailProductRepository;
     private final SupplyUsageRecordRepository supplyUsageRecordRepository;
     private final AppointmentRepository appointmentRepository;
+    private final WalletRepository walletRepository;
 
     private static final String CANCELLATION = "取消扣款";
     /** 取消收入查詢的起點：涵蓋系統上線前後的所有紀錄。 */
@@ -92,6 +103,167 @@ public class FinancialReportService {
                 .map(PaidOrder::toDetailLine)
                 .toList());
         return report;
+    }
+
+    private static final ZoneId TAIPEI = ZoneId.of("Asia/Taipei");
+    private static final DateTimeFormatter MD = DateTimeFormatter.ofPattern("M/d");
+    private static final int DAILY_MAX_DAYS = 62;
+    private static final int WALLET_FLOW_MONTHS = 6;
+
+    /** 報表期間：起訖日（皆含）與畫面上的名稱。 */
+    public record Period(String key, String label, LocalDate from, LocalDate to) {
+    }
+
+    /**
+     * 依畫面上的期間按鈕算出起訖日：today、week（週一到今天）、month（1 號到今天，預設）、
+     * lastMonth（上個月整月）、custom（自訂 from～to，缺一邊或顛倒時自動補正）。
+     */
+    public static Period resolvePeriod(String key, LocalDate from, LocalDate to, LocalDate today) {
+        String k = key == null ? "month" : key;
+        switch (k) {
+            case "today":
+                return new Period(k, "今天（" + today.format(MD) + "）", today, today);
+            case "week": {
+                LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                return new Period(k, "本週（" + monday.format(MD) + "–" + today.format(MD) + "）", monday, today);
+            }
+            case "lastMonth": {
+                YearMonth last = YearMonth.from(today).minusMonths(1);
+                return new Period(k, "上月（" + last.getMonthValue() + " 月）", last.atDay(1), last.atEndOfMonth());
+            }
+            case "custom": {
+                LocalDate f = from != null ? from : (to != null ? to : today);
+                LocalDate t = to != null ? to : today;
+                if (t.isBefore(f)) {
+                    LocalDate swap = f;
+                    f = t;
+                    t = swap;
+                }
+                return new Period(k, f.format(MD) + "–" + t.format(MD), f, t);
+            }
+            default: {
+                LocalDate first = today.withDayOfMonth(1);
+                return new Period("month", "本月（" + first.format(MD) + "–" + today.format(MD) + "）", first, today);
+            }
+        }
+    }
+
+    /** 財務報表頁：所選期間的業績、付款方式、走勢、儲值流向、成本與明細。 */
+    @Transactional(readOnly = true)
+    public FinancialPeriodReport getPeriodReport(Period period) {
+        LocalDateTime start = period.from().atStartOfDay();
+        LocalDateTime end = period.to().plusDays(1).atStartOfDay();
+        List<PaidOrder> all = paidOrders(retailUnitCosts());
+        List<PaidOrder> orders = all.stream()
+                .filter(o -> !o.paidAt().isBefore(start) && o.paidAt().isBefore(end))
+                .toList();
+        List<TopUpRequest> topUps = topUpRequestRepository.findByStatusOrderByCreatedAtAsc(TopUpStatus.CONFIRMED);
+
+        int revenue = orders.stream().mapToInt(PaidOrder::amount).sum();
+        int cancellation = orders.stream().filter(PaidOrder::isCancellation).mapToInt(PaidOrder::amount).sum();
+        int orderCount = (int) orders.stream().filter(o -> !o.isCancellation()).count();
+        int retailCost = orders.stream().mapToInt(PaidOrder::retailCost).sum();
+        int supplyCost = supplyUsageRecordRepository.findByUsedAtBetween(start, end).stream()
+                .mapToInt(u -> u.getUnitCostSnapshot() * u.getQuantity())
+                .sum();
+
+        return FinancialPeriodReport.builder()
+                .period(period.key())
+                .periodLabel(period.label())
+                .from(period.from())
+                .to(period.to())
+                .generatedAt(LocalDateTime.now())
+                .revenueTotal(revenue)
+                .revenueWallet(orders.stream().mapToInt(PaidOrder::walletAmount).sum())
+                .revenueNonWallet(orders.stream().mapToInt(PaidOrder::nonWalletAmount).sum())
+                .orderCount(orderCount)
+                .averageTicket(orderCount == 0 ? 0 : Math.round((revenue - cancellation) / (float) orderCount))
+                .topupCollected(topUpsBetween(topUps, start, end))
+                .retailRevenue(orders.stream().mapToInt(PaidOrder::retailRevenue).sum())
+                .cancellationIncome(cancellation)
+                .retailCostEstimate(retailCost)
+                .supplyCost(supplyCost)
+                .totalCost(retailCost + supplyCost)
+                .estimatedProfit(revenue - retailCost - supplyCost)
+                .outstandingWalletBalance(walletRepository.sumBalance())
+                .seriesUnit(ChronoUnit.DAYS.between(period.from(), period.to()) < DAILY_MAX_DAYS ? "日" : "月")
+                .series(series(orders, period))
+                .paymentMethods(slices(orders, o -> o.method() != null ? o.method().getDisplayName() : "其他"))
+                .sources(slices(orders, PaidOrder::source))
+                .walletFlows(walletFlows(all, topUps, period.to()))
+                .discounts(discountSummary(orders, start))
+                .details(orders.stream()
+                        .sorted(Comparator.comparing(PaidOrder::paidAt).reversed())
+                        .map(PaidOrder::toDetailLine)
+                        .toList())
+                .build();
+    }
+
+    // 兩個月內逐日（含公休日的 0），更長的期間改成逐月
+    private static List<FinancialPeriodReport.SeriesPoint> series(List<PaidOrder> orders, Period period) {
+        boolean daily = ChronoUnit.DAYS.between(period.from(), period.to()) < DAILY_MAX_DAYS;
+        Map<String, int[]> buckets = new LinkedHashMap<>();
+        if (daily) {
+            for (LocalDate d = period.from(); !d.isAfter(period.to()); d = d.plusDays(1)) {
+                buckets.put(d.format(MD), new int[2]);
+            }
+        } else {
+            for (YearMonth m = YearMonth.from(period.from()); !m.isAfter(YearMonth.from(period.to())); m = m.plusMonths(1)) {
+                buckets.put(m.getYear() + "/" + m.getMonthValue(), new int[2]);
+            }
+        }
+        for (PaidOrder o : orders) {
+            LocalDate d = o.paidAt().toLocalDate();
+            String key = daily ? d.format(MD) : d.getYear() + "/" + d.getMonthValue();
+            int[] b = buckets.get(key);
+            if (b == null) continue;
+            b[0] += o.walletAmount();
+            b[1] += o.nonWalletAmount();
+        }
+        return buckets.entrySet().stream()
+                .map(e -> new FinancialPeriodReport.SeriesPoint(e.getKey(), e.getValue()[0], e.getValue()[1]))
+                .toList();
+    }
+
+    private static List<FinancialPeriodReport.Slice> slices(List<PaidOrder> orders,
+                                                           java.util.function.Function<PaidOrder, String> key) {
+        return orders.stream()
+                .collect(Collectors.groupingBy(key, LinkedHashMap::new, Collectors.summingInt(PaidOrder::amount)))
+                .entrySet().stream()
+                .filter(e -> e.getValue() != 0)
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .map(e -> new FinancialPeriodReport.Slice(e.getKey(), e.getValue()))
+                .toList();
+    }
+
+    // 最近幾個月（到所選期間的月份為止）每月儲值收進多少、儲值金用掉多少；系統上線前的空月份不列
+    private static List<FinancialPeriodReport.WalletFlow> walletFlows(List<PaidOrder> orders, List<TopUpRequest> topUps,
+                                                                     LocalDate until) {
+        YearMonth last = YearMonth.from(until);
+        List<FinancialPeriodReport.WalletFlow> flows = new ArrayList<>();
+        for (int i = WALLET_FLOW_MONTHS - 1; i >= 0; i--) {
+            YearMonth m = last.minusMonths(i);
+            LocalDateTime s = m.atDay(1).atStartOfDay();
+            LocalDateTime e = m.plusMonths(1).atDay(1).atStartOfDay();
+            int topup = topUpsBetween(topUps, s, e);
+            int used = orders.stream().filter(o -> !o.paidAt().isBefore(s) && o.paidAt().isBefore(e))
+                    .mapToInt(PaidOrder::walletAmount).sum();
+            if (flows.isEmpty() && topup == 0 && used == 0) continue;
+            flows.add(new FinancialPeriodReport.WalletFlow(m.getMonthValue() + " 月", topup, used));
+        }
+        return flows;
+    }
+
+    private static int topUpsBetween(List<TopUpRequest> topUps, LocalDateTime from, LocalDateTime to) {
+        return topUps.stream()
+                .filter(t -> t.getReviewedAt() != null && !t.getReviewedAt().isBefore(from) && t.getReviewedAt().isBefore(to))
+                .mapToInt(TopUpRequest::getAmount)
+                .sum();
+    }
+
+    /** 今天（台北時間），給控制器算期間用。 */
+    public static LocalDate today() {
+        return LocalDate.now(TAIPEI);
     }
 
     /**

@@ -9,153 +9,174 @@
       <div th:replace="~{fragments/nav :: nav}"></div>
 
       <div class="content">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-          <h2 style="margin:0;">💰 財務報表</h2>
+        <style>
+          .fr-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 1.2rem; }
+          .fr-pill { font-size: 13px; padding: 6px 14px; border-radius: 8px; text-decoration: none; color: var(--brown-mid);
+            background: var(--white-warm); border: 0.5px solid var(--cream-300); white-space: nowrap; }
+          .fr-pill.active { background: var(--brown-dark); color: var(--cream-100); border-color: var(--brown-dark); }
+          .fr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
+          .fr-kpi { padding: 1rem 1.2rem; }
+          .fr-kpi small { display: block; font-size: 12px; color: var(--brown-light); margin-bottom: 4px; }
+          .fr-kpi b { font-size: 24px; color: var(--brown-dark); }
+          .fr-kpi em { display: block; font-style: normal; font-size: 11.5px; color: var(--brown-light); margin-top: 3px; }
+          .fr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 18px; }
+          .fr-card { padding: 1.1rem 1.4rem; }
+          .fr-card h3 { font-size: 15px; color: var(--brown-dark); margin: 0 0 12px; display: flex; justify-content: space-between;
+            align-items: baseline; gap: 8px; }
+          .fr-card h3 small { font-size: 12px; font-weight: 400; color: var(--brown-light); }
+          .fr-cols { display: flex; align-items: flex-end; gap: 3px; height: 170px; border-bottom: 0.5px solid var(--cream-300);
+            list-style: none; margin: 0; padding: 0; }
+          .fr-cols li { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; min-width: 0; position: relative; }
+          .fr-cols li i { display: block; width: 100%; }
+          .fr-cols li i.w { background: #5c3d2e; }
+          .fr-cols li i.n { background: #c9a84c; border-radius: 3px 3px 0 0; }
+          .fr-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--brown-light); margin-top: 4px; }
+          .fr-legend { display: flex; gap: 14px; font-size: 12px; color: var(--brown-mid); margin-top: 8px; }
+          .fr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+          .fr-donut-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+          .fr-donut { width: 128px; height: 128px; border-radius: 50%; position: relative; flex: none; background: var(--cream-200); }
+          .fr-donut-hole { position: absolute; inset: 25px; border-radius: 50%; background: #fff; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; line-height: 1.2; }
+          .fr-donut-hole b { font-size: 15px; color: var(--brown-dark); }
+          .fr-donut-hole small { font-size: 11px; color: var(--brown-light); }
+          .fr-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 160px; font-size: 13px; }
+          .fr-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--brown-mid); }
+          .fr-list li span { flex: 1; }
+          .fr-list li small { color: var(--brown-light); margin-left: 4px; }
+          .fr-list li i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+          .fr-hbars { list-style: none; margin: 0; padding: 0; }
+          .fr-hbars li { display: grid; grid-template-columns: 84px 1fr 86px; gap: 8px; align-items: center; font-size: 13px;
+            color: var(--brown-mid); padding: 4px 0; }
+          .fr-hbars li i { display: block; height: 10px; border-radius: 4px; }
+          .fr-hbars li b { text-align: right; color: var(--brown-dark); }
+          .fr-note { font-size: 12px; color: var(--brown-light); margin-top: 8px; line-height: 1.6; }
+          .fr-chip { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--cream-100); font-size: 13px;
+            color: var(--brown-dark); margin: 0 6px 6px 0; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; gap:10px; flex-wrap:wrap;">
+          <h2 style="margin:0;">💰 財務報表 <span style="font-size:15px; font-weight:400; color:var(--brown-light);" th:text="${report.periodLabel}"></span></h2>
           <div style="display:flex; gap:10px;">
-            <a href="/admin/report/export.xlsx" class="btn btn-outline">📊 匯出 Excel</a>
+            <a th:href="@{/admin/report/export.xlsx(period=${report.period},from=${report.from},to=${report.to})}" class="btn btn-outline">📊 匯出 Excel（這個期間）</a>
             <a href="/admin" class="btn">← 回後台</a>
           </div>
         </div>
-        <p style="font-size: 13px; color: var(--brown-light); margin-top: -4px; margin-bottom: 1.5rem;">
+        <p style="font-size: 13px; color: var(--brown-light); margin-top: -4px; margin-bottom: 1rem;">
           產出時間：<span th:text="${#temporals.format(report.generatedAt, 'yyyy-MM-dd HH:mm')}"></span>　
-          業績只計算「結帳完成」的預約與現場單，儲值本身是預收款、不計入業績。
+          業績只計算「結帳完成」的預約與現場單（含取消扣款），儲值本身是預收款、不計入業績。
         </p>
 
-        <!-- ── 當日業績 ────────────────────────────────────────────────── -->
-        <h3 style="font-size: 15px; margin-bottom: 10px;">📅 當日業績</h3>
-        <div
-          style="
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 16px;
-            margin-bottom: 2rem;
-          "
-        >
-          <div class="card" style="padding: 1.2rem 1.5rem; background-color: var(--cream-100); border-color: var(--brown-light);">
-            <div style="font-size: 12px; color: var(--brown-mid); font-weight: 600; margin-bottom: 6px;">當日總業績</div>
-            <div style="font-size: 26px; font-weight: 800; color: var(--brown-dark);" th:text="'$' + ${report.todayRevenueTotal}"></div>
+        <!-- 期間切換 -->
+        <div class="fr-pills">
+          <a th:href="@{/admin/report(period='today')}" class="fr-pill" th:classappend="${report.period == 'today'} ? 'active' : ''">今天</a>
+          <a th:href="@{/admin/report(period='week')}" class="fr-pill" th:classappend="${report.period == 'week'} ? 'active' : ''">本週</a>
+          <a th:href="@{/admin/report(period='month')}" class="fr-pill" th:classappend="${report.period == 'month'} ? 'active' : ''">本月</a>
+          <a th:href="@{/admin/report(period='lastMonth')}" class="fr-pill" th:classappend="${report.period == 'lastMonth'} ? 'active' : ''">上月</a>
+          <form method="get" action="/admin/report" style="display:flex; gap:6px; align-items:center; margin-left:6px; font-size:13px;">
+            <input type="hidden" name="period" value="custom" />
+            <input type="date" name="from" th:value="${report.from}" style="width:auto" aria-label="開始日期" />
+            <span style="color:#aaa">～</span>
+            <input type="date" name="to" th:value="${report.to}" style="width:auto" aria-label="結束日期" />
+            <button type="submit" class="btn" th:classappend="${report.period == 'custom'} ? '' : ' btn-outline'"
+                    style="padding:6px 14px; font-size:13px;">自訂查詢</button>
+          </form>
+        </div>
+
+        <!-- 核心數字 -->
+        <div class="fr-kpis">
+          <div class="card fr-kpi" style="background-color: var(--cream-100); border-color: var(--brown-light);">
+            <small>業績</small><b th:text="${'$' + #numbers.formatInteger(report.revenueTotal, 1, 'COMMA')}">$0</b>
+            <em th:if="${report.cancellationIncome > 0}" th:text="${'含取消扣款 $' + #numbers.formatInteger(report.cancellationIncome, 1, 'COMMA')}"></em>
           </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">儲值金扣款</div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.todayRevenueWallet}"></div>
+          <div class="card fr-kpi"><small>實收現金流（非儲值金）</small>
+            <b th:text="${'$' + #numbers.formatInteger(report.revenueNonWallet, 1, 'COMMA')}">$0</b>
+            <em th:text="${'儲值金扣款 $' + #numbers.formatInteger(report.revenueWallet, 1, 'COMMA')}"></em></div>
+          <div class="card fr-kpi"><small>結帳筆數</small><b th:text="${report.orderCount}">0</b></div>
+          <div class="card fr-kpi"><small>客單價</small><b th:text="${'$' + #numbers.formatInteger(report.averageTicket, 1, 'COMMA')}">$0</b>
+            <em>不含取消扣款</em></div>
+          <div class="card fr-kpi"><small>預收儲值（這段期間收進）</small>
+            <b th:text="${'$' + #numbers.formatInteger(report.topupCollected, 1, 'COMMA')}">$0</b>
+            <em th:text="${'全店預收款餘額 $' + #numbers.formatInteger(report.outstandingWalletBalance, 1, 'COMMA')}"></em></div>
+        </div>
+
+        <div class="fr-grid">
+          <!-- 業績走勢：儲值金扣款與其他付款疊在一起 -->
+          <div class="card fr-card">
+            <h3><span th:text="${report.seriesUnit == '日' ? '每日業績' : '每月業績'}">每日業績</span><small>滑過長條看金額</small></h3>
+            <ul class="fr-cols" data-series>
+              <li th:each="p : ${report.series}" th:attr="data-label=${p.label},data-wallet=${p.wallet},data-non=${p.nonWallet}"></li>
+            </ul>
+            <div class="fr-axis">
+              <span th:text="${report.series.isEmpty() ? '' : report.series[0].label}"></span>
+              <span th:text="${report.series.isEmpty() ? '' : report.series[report.series.size() - 1].label}"></span>
+            </div>
+            <div class="fr-legend"><span><i style="background:#5c3d2e"></i>儲值金扣款</span><span><i style="background:#c9a84c"></i>現金・LinePay・匯款</span></div>
           </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">非儲值金付款</div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.todayRevenueNonWallet}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">結帳筆數</div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="${report.todayOrderCount}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">零售商品營收<span style="font-weight:400;">（已含在總業績內）</span></div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.todayRetailRevenue}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">取消扣款收入<span style="font-weight:400;">（已含在總業績內）</span></div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.todayCancellationIncome}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">當日儲值金額<span style="font-weight:400;">（預收款，非業績）</span></div>
-            <div style="font-size: 22px; font-weight: 700; color: #8a8072;" th:text="'$' + ${report.todayTopupCollected}"></div>
+
+          <!-- 付款方式 -->
+          <div class="card fr-card">
+            <h3>付款方式</h3>
+            <div th:if="${report.paymentMethods.isEmpty()}" class="fr-note">這段期間沒有交易</div>
+            <div th:unless="${report.paymentMethods.isEmpty()}" class="fr-donut-wrap">
+              <div class="fr-donut" role="img" aria-label="付款方式">
+                <div class="fr-donut-hole"><b th:text="${'$' + #numbers.formatInteger(report.revenueTotal, 1, 'COMMA')}"></b><small>業績</small></div>
+              </div>
+              <ul class="fr-list" data-donut>
+                <li th:each="s : ${report.paymentMethods}" th:attr="data-label=${s.label},data-amount=${s.amount}"></li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        <!-- 折扣統計：實收低於帳面金額的訂單，依折數分組 -->
-        <div class="card" style="padding: 1rem 1.5rem; margin: -1rem 0 2rem;">
-          <div style="font-size: 12px; color: var(--brown-mid); font-weight: 600; margin-bottom: 8px;">當日折扣統計<span style="font-weight:400;">（實收低於帳面金額的訂單）</span></div>
-          <div th:if="${#lists.isEmpty(report.todayDiscounts)}" style="font-size: 14px; color: var(--brown-light);">沒有折扣訂單</div>
-          <div th:unless="${#lists.isEmpty(report.todayDiscounts)}" style="display: flex; flex-wrap: wrap; gap: 8px;">
-            <span th:each="d : ${report.todayDiscounts}" style="padding: 4px 12px; border-radius: 999px; background-color: var(--cream-100); font-size: 14px; color: var(--brown-dark);">
-              <strong th:text="${d.label}"></strong>
-              <span th:text="${d.orderCount} + ' 筆'"></span>
-              <span style="color: var(--brown-light);" th:text="'（折讓 $' + ${d.discountAmount} + '）'"></span>
-            </span>
+        <div class="fr-grid">
+          <!-- 儲值流向：收進的是負債，用掉的才變成業績 -->
+          <div class="card fr-card">
+            <h3>儲值收進 vs 儲值金用掉 <small>每月</small></h3>
+            <div th:if="${report.walletFlows.isEmpty()}" class="fr-note">還沒有儲值紀錄</div>
+            <ul class="fr-hbars" data-flows th:unless="${report.walletFlows.isEmpty()}">
+              <th:block th:each="f : ${report.walletFlows}">
+                <li th:attr="data-label=${f.label + '收進'},data-amount=${f.topup},data-color='#7a9e7e'"></li>
+                <li th:attr="data-label=${f.label + '用掉'},data-amount=${f.used},data-color='#5c3d2e'"></li>
+              </th:block>
+            </ul>
+            <div class="fr-note">用掉多於收進，代表顧客正在消化過去的儲值；長期收進遠多於用掉，預收款餘額會越積越多。</div>
+          </div>
+
+          <!-- 業績來源 -->
+          <div class="card fr-card">
+            <h3>業績來源</h3>
+            <div th:if="${report.sources.isEmpty()}" class="fr-note">這段期間沒有交易</div>
+            <ul class="fr-hbars" data-flows th:unless="${report.sources.isEmpty()}">
+              <li th:each="s : ${report.sources}" th:attr="data-label=${s.label},data-amount=${s.amount},data-color='#9c846e'"></li>
+            </ul>
+            <div class="fr-note" th:if="${report.retailRevenue > 0}"
+                 th:text="${'其中零售商品營收 $' + #numbers.formatInteger(report.retailRevenue, 1, 'COMMA') + '（服務類別的業績請看員工績效的積分統計）'}"></div>
           </div>
         </div>
 
-        <!-- ── 當月業績 ────────────────────────────────────────────────── -->
-        <h3 style="font-size: 15px; margin-bottom: 10px;">🗓️ 當月業績</h3>
-        <div
-          style="
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 16px;
-            margin-bottom: 2rem;
-          "
-        >
-          <div class="card" style="padding: 1.2rem 1.5rem; background-color: var(--cream-100); border-color: var(--brown-light);">
-            <div style="font-size: 12px; color: var(--brown-mid); font-weight: 600; margin-bottom: 6px;">當月總業績</div>
-            <div style="font-size: 26px; font-weight: 800; color: var(--brown-dark);" th:text="'$' + ${report.monthRevenueTotal}"></div>
+        <div class="fr-grid">
+          <!-- 成本與粗估毛利：沒算房租、人事，只當參考 -->
+          <div class="card fr-card">
+            <h3>成本與粗估毛利 <small>未含房租、人事</small></h3>
+            <ul class="fr-list">
+              <li><span>零售商品成本（估算）</span><b th:text="${'$' + #numbers.formatInteger(report.retailCostEstimate, 1, 'COMMA')}"></b></li>
+              <li><span>店用洗劑領用成本</span><b th:text="${'$' + #numbers.formatInteger(report.supplyCost, 1, 'COMMA')}"></b></li>
+              <li style="border-top:0.5px solid var(--cream-300); margin-top:4px; padding-top:6px;"><span>粗估毛利</span>
+                <b th:text="${'$' + #numbers.formatInteger(report.estimatedProfit, 1, 'COMMA')}"></b></li>
+            </ul>
+            <div class="fr-note">零售成本用商品「目前」進貨單價回推，是近似值。</div>
           </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">儲值金扣款</div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.monthRevenueWallet}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">非儲值金付款</div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.monthRevenueNonWallet}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">結帳筆數</div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="${report.monthOrderCount}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">零售商品營收<span style="font-weight:400;">（已含在總業績內）</span></div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.monthRetailRevenue}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">取消扣款收入<span style="font-weight:400;">（已含在總業績內）</span></div>
-            <div style="font-size: 22px; font-weight: 700; color: var(--brown-dark);" th:text="'$' + ${report.monthCancellationIncome}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">本月儲值金額<span style="font-weight:400;">（預收款，非業績）</span></div>
-            <div style="font-size: 22px; font-weight: 700; color: #8a8072;" th:text="'$' + ${report.monthTopupCollected}"></div>
-          </div>
-        </div>
 
-        <!-- 折扣統計：實收低於帳面金額的訂單，依折數分組 -->
-        <div class="card" style="padding: 1rem 1.5rem; margin: -1rem 0 2rem;">
-          <div style="font-size: 12px; color: var(--brown-mid); font-weight: 600; margin-bottom: 8px;">當月折扣統計<span style="font-weight:400;">（實收低於帳面金額的訂單）</span></div>
-          <div th:if="${#lists.isEmpty(report.monthDiscounts)}" style="font-size: 14px; color: var(--brown-light);">沒有折扣訂單</div>
-          <div th:unless="${#lists.isEmpty(report.monthDiscounts)}" style="display: flex; flex-wrap: wrap; gap: 8px;">
-            <span th:each="d : ${report.monthDiscounts}" style="padding: 4px 12px; border-radius: 999px; background-color: var(--cream-100); font-size: 14px; color: var(--brown-dark);">
-              <strong th:text="${d.label}"></strong>
-              <span th:text="${d.orderCount} + ' 筆'"></span>
-              <span style="color: var(--brown-light);" th:text="'（折讓 $' + ${d.discountAmount} + '）'"></span>
-            </span>
-          </div>
-        </div>
-
-        <!-- ── 成本與毛利（當月） ─────────────────────────────────────────── -->
-        <h3 style="font-size: 15px; margin-bottom: 6px;">📦 成本與毛利（當月）</h3>
-        <p style="font-size: 12px; color: var(--brown-light); margin-top: 0; margin-bottom: 10px;">
-          零售商品成本是用「目前」進貨單價估算本月賣出數量，不是逐筆歷史成本，調過價格的話會有些微誤差；
-          店用洗劑成本則是逐筆單價快照，精確。毛利只扣掉這兩項成本，還沒扣人事/房租等固定開銷。
-        </p>
-        <div
-          style="
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 16px;
-            margin-bottom: 2rem;
-          "
-        >
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">零售商品成本（估算）</div>
-            <div style="font-size: 22px; font-weight: 700; color: #c62828;" th:text="'$' + ${report.monthRetailCostEstimate}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">店用洗劑成本</div>
-            <div style="font-size: 22px; font-weight: 700; color: #c62828;" th:text="'$' + ${report.monthSupplyCost}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem">
-            <div style="font-size: 12px; color: var(--brown-light); margin-bottom: 6px;">成本合計</div>
-            <div style="font-size: 22px; font-weight: 700; color: #c62828;" th:text="'$' + ${report.monthTotalCost}"></div>
-          </div>
-          <div class="card" style="padding: 1.2rem 1.5rem; background-color: var(--cream-100); border-color: var(--brown-light);">
-            <div style="font-size: 12px; color: var(--brown-mid); font-weight: 600; margin-bottom: 6px;">粗估毛利</div>
-            <div style="font-size: 26px; font-weight: 800; color: #2e7d32;" th:text="'$' + ${report.monthEstimatedProfit}"></div>
+          <!-- 折扣統計 -->
+          <div class="card fr-card">
+            <h3>折扣統計 <small>實收低於帳面金額的訂單</small></h3>
+            <div th:if="${#lists.isEmpty(report.discounts)}" class="fr-note" style="margin:0">沒有折扣訂單</div>
+            <div th:unless="${#lists.isEmpty(report.discounts)}">
+              <span th:each="d : ${report.discounts}" class="fr-chip">
+                <strong th:text="${d.label}"></strong> <span th:text="${d.orderCount} + ' 筆'"></span>
+                <span style="color: var(--brown-light);" th:text="'（折讓 $' + ${d.discountAmount} + '）'"></span>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -184,7 +205,7 @@
             <tbody style="color: var(--brown-mid)">
               <tr th:if="${report.details.isEmpty()}">
                 <td colspan="6" style="text-align: center; color: var(--brown-light); padding: 3rem 16px; background: #fff;">
-                  📭 目前沒有交易紀錄
+                  📭 這段期間沒有交易紀錄
                 </td>
               </tr>
               <tr th:each="d : ${report.details}" style="border-bottom: 1px solid var(--cream-200); background: #fff;">
@@ -210,5 +231,68 @@
         background-color: var(--cream-100) !important;
       }
     </style>
+
+    <script>
+      // 財務報表圖表：讀 li 的 data-* 畫，不用額外的圖表套件
+      (function () {
+        var COLORS = ["#5c3d2e", "#c9a84c", "#7a9e7e", "#6f8fb0", "#d98c5f", "#9c846e"];
+        function money(n) { return "$" + Number(n).toLocaleString("en-US"); }
+
+        document.querySelectorAll(".fr-cols[data-series]").forEach(function (list) {
+          var items = Array.prototype.slice.call(list.children);
+          var max = Math.max.apply(null, items.map(function (li) {
+            return (+li.dataset.wallet || 0) + (+li.dataset.non || 0);
+          }).concat([1]));
+          items.forEach(function (li) {
+            var w = +li.dataset.wallet || 0, n = +li.dataset.non || 0;
+            li.title = li.dataset.label + "　業績 " + money(w + n) + "（儲值金 " + money(w) + "、其他 " + money(n) + "）";
+            var wi = document.createElement("i"); wi.className = "w"; wi.style.height = (w / max * 100) + "%";
+            var ni = document.createElement("i"); ni.className = "n"; ni.style.height = (n / max * 100) + "%";
+            li.append(wi, ni);
+          });
+        });
+
+        document.querySelectorAll(".fr-list[data-donut]").forEach(function (list) {
+          var items = Array.prototype.map.call(list.children, function (li) {
+            return { label: li.dataset.label, amount: +li.dataset.amount || 0 };
+          }).filter(function (i) { return i.amount > 0; });
+          var total = items.reduce(function (s, i) { return s + i.amount; }, 0) || 1;
+          var at = 0;
+          var stops = items.map(function (i, idx) {
+            i.color = COLORS[idx % COLORS.length];
+            var from = at; at += i.amount / total * 100;
+            return i.color + " " + from.toFixed(2) + "% " + at.toFixed(2) + "%";
+          });
+          if (stops.length) list.parentNode.querySelector(".fr-donut").style.background = "conic-gradient(" + stops.join(",") + ")";
+          list.innerHTML = "";
+          items.forEach(function (i) {
+            var li = document.createElement("li");
+            var dot = document.createElement("i"); dot.style.background = i.color;
+            var name = document.createElement("span"); name.textContent = i.label;
+            var num = document.createElement("b"); num.textContent = money(i.amount);
+            var pct = document.createElement("small"); pct.textContent = "（" + (i.amount / total * 100).toFixed(1) + "%）";
+            num.appendChild(pct);
+            li.append(dot, name, num);
+            list.appendChild(li);
+          });
+        });
+
+        document.querySelectorAll(".fr-hbars[data-flows]").forEach(function (list) {
+          var items = Array.prototype.slice.call(list.children);
+          var max = Math.max.apply(null, items.map(function (li) { return +li.dataset.amount || 0; }).concat([1]));
+          items.forEach(function (li) {
+            var amount = +li.dataset.amount || 0;
+            var name = document.createElement("span"); name.textContent = li.dataset.label;
+            var track = document.createElement("div");
+            var bar = document.createElement("i");
+            bar.style.width = (amount / max * 100).toFixed(1) + "%";
+            bar.style.background = li.dataset.color || "#9c846e";
+            track.appendChild(bar);
+            var num = document.createElement("b"); num.textContent = money(amount);
+            li.append(name, track, num);
+          });
+        });
+      })();
+    </script>
   </body>
 </html>
