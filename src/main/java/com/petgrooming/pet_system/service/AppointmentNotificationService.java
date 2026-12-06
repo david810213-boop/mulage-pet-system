@@ -76,8 +76,8 @@ public class AppointmentNotificationService {
     /** 發給已綁定 LINE 的正職員工與管理員；額度用量由 LinePushQuotaAlertService 每天檢查。 */
     private void pushToStaff(String text) {
         for (User u : userService.activeStaffAndAdmins()) {
-            if (u.getLineUserId() != null && !u.getLineUserId().isBlank()) {
-                lineMessagingService.pushText(u.getLineUserId(), text);
+            if (u.staffNotifyLineId() != null) {
+                lineMessagingService.pushText(u.staffNotifyLineId(), text);
             }
         }
     }

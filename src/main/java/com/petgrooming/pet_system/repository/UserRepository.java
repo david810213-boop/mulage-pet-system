@@ -21,6 +21,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 依 LINE userId 查詢（顧客 LINE 登入用）
     Optional<User> findByLineUserId(String lineUserId);
 
+    List<User> findByNotifyLineUserId(String notifyLineUserId);
+
     // 依角色查詢
     List<User> findByRole(UserRole role);
 

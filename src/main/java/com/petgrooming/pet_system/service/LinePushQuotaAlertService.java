@@ -48,8 +48,8 @@ public class LinePushQuotaAlertService {
                         + "請到 LINE 官方帳號管理後台「方案」確認，必要時升級或先改用聊天室手動傳送。",
                 usage.used(), usage.limit(), usage.percent());
         for (User u : userService.activeAdmins()) {
-            if (u.getLineUserId() != null && !u.getLineUserId().isBlank()) {
-                lineMessagingService.pushText(u.getLineUserId(), text);
+            if (u.staffNotifyLineId() != null) {
+                lineMessagingService.pushText(u.staffNotifyLineId(), text);
             }
         }
         lineMessagingService.reportWarning(

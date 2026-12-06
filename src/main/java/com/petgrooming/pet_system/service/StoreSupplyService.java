@@ -139,8 +139,8 @@ public class StoreSupplyService {
 
         int notified = 0;
         for (User u : userService.activeStaffAndAdmins()) {
-            if (u.getLineUserId() != null && !u.getLineUserId().isBlank()) {
-                lineMessagingService.pushText(u.getLineUserId(), text);
+            if (u.staffNotifyLineId() != null) {
+                lineMessagingService.pushText(u.staffNotifyLineId(), text);
                 notified++;
             }
         }

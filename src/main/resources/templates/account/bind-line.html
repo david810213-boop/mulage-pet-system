@@ -29,6 +29,15 @@
           <span th:if="${alreadyBound}" style="color: #2e7d32; font-weight: 700">已綁定</span>
           <span th:unless="${alreadyBound}" style="color: #c62828; font-weight: 700">尚未綁定</span>
         </p>
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <form th:if="${alreadyBound}" method="post" action="/account/bind-line/unbind"
+              onsubmit="return confirm('確定要解除 LINE 綁定嗎？解除後不會再收到店內通知。');"
+              style="margin: -0.5rem 0 1rem">
+          <button type="submit" class="btn btn-outline" style="padding: 4px 12px; font-size: 12px">解除綁定</button>
+        </form>
+        <p style="font-size: 12px; color: var(--brown-light); margin: -0.5rem 0 1rem">
+          這裡綁的是收店內通知用的 LINE；同一個 LINE 也可以照常用 LINE 會員頁當顧客預約，兩邊互不影響。
+        </p>
 
         <div class="card" style="padding: 1rem 1.2rem; margin-bottom: 1.5rem; background: var(--cream-100)">
           <p style="font-size: 13px; color: var(--brown-mid); line-height: 1.7; margin: 0">

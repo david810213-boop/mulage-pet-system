@@ -33,6 +33,11 @@
     <form method="post" action="/m/account/bind-line" class="js-once" style="margin-bottom:12px">
       <button type="submit" class="btn sec" th:text="${lineBound} ? '重新綁定（產生新驗證碼）' : '產生驗證碼'">產生驗證碼</button>
     </form>
+    <form th:if="${lineBound}" method="post" action="/account/bind-line/unbind"
+          onsubmit="return confirm('確定要解除 LINE 綁定嗎？解除後不會再收到店內通知。');" style="margin-bottom:12px">
+      <input type="hidden" name="from" value="m" />
+      <button type="submit" class="btn sec" style="color:#c62828">解除綁定</button>
+    </form>
     <th:block th:if="${bindCode != null}">
       <div class="bind-code">
         <small>驗證碼（10 分鐘內有效）</small>

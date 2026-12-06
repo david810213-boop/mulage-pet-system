@@ -26,7 +26,7 @@ class LinePushQuotaAlertServiceTest {
     void setUp() {
         line = mock(LineMessagingService.class);
         UserService users = mock(UserService.class);
-        User admin = User.builder().username("owner").lineUserId("U-owner").build();
+        User admin = User.builder().username("owner").notifyLineUserId("U-owner").build();
         User noLine = User.builder().username("admin2").build();
         when(users.activeAdmins()).thenReturn(List.of(admin, noLine));
         service = new LinePushQuotaAlertService(line, users);
