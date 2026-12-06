@@ -16,6 +16,10 @@ public interface WalkInOrderRepository extends JpaRepository<WalkInOrder, Long> 
     // 所有現場單（新到舊）— 交易紀錄列表
     List<WalkInOrder> findAllByOrderByCreatedAtDesc();
 
+    // 交易紀錄依開單日期篩選：from（含）～to（不含）
+    List<WalkInOrder> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(
+            LocalDateTime from, LocalDateTime to);
+
     // 查某會員名下、某寵物名稱的所有已結帳現場單（現場開單有會員時，同樣列入回洗優惠歷史計算）
     List<WalkInOrder> findByMemberIdAndPetNameAndPaidTrue(Long memberId, String petName);
 
