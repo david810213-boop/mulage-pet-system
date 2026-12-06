@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 // 員工／管理員登入後，自行修改自己的密碼（需先驗證舊密碼）
 @Controller
@@ -110,7 +111,7 @@ public class AccountMvcController {
     public String bindLinePage(Model model, @CurrentUser User user) {
         if (user == null || user.isCustomer()) return "redirect:/dashboard";
         model.addAttribute("user", user);
-        model.addAttribute("alreadyBound", user.getLineUserId() != null && !user.getLineUserId().isBlank());
+        model.addAttribute("alreadyBound", user.staffNotifyLineId() != null);
         model.addAttribute("bindUrl", bindLiffUrl);
         return "account/bind-line";
     }
@@ -121,11 +122,24 @@ public class AccountMvcController {
     public String generateBindCode(Model model, @CurrentUser User user) {
         if (user == null || user.isCustomer()) return "redirect:/dashboard";
         model.addAttribute("user", user);
-        model.addAttribute("alreadyBound", user.getLineUserId() != null && !user.getLineUserId().isBlank());
+        model.addAttribute("alreadyBound", user.staffNotifyLineId() != null);
         model.addAttribute("bindUrl", bindLiffUrl);
 
         String code = lineBindService.generateCode(user.getUsername());
         model.addAttribute("bindCode", code);
         return "account/bind-line";
+    }
+
+    // ── POST /account/bind-line/unbind ───────────────────────────────────
+    // 解除通知用 LINE（換手機、離職時用）；from=m 時回手機版「我的帳號」
+    @PostMapping("/bind-line/unbind")
+    public String unbindLine(@RequestParam(required = false) String from, @CurrentUser User user,
+                             RedirectAttributes ra) {
+        if (user == null || user.isCustomer()) return "redirect:/dashboard";
+        lineBindService.unbind(user.getUsername());
+        operationLogService.log(user, "AUTH", "UNBIND_LINE", user.getUsername(), null);
+        ra.addFlashAttribute("successMsg", "已解除 LINE 綁定，之後不會再收到店內通知");
+        ra.addFlashAttribute("toast", "已解除 LINE 綁定");
+        return "m".equals(from) ? "redirect:/m/account" : "redirect:/account/bind-line";
     }
 }

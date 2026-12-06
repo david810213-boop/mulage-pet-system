@@ -47,7 +47,7 @@ public class MobileAccountController {
         model.addAttribute("user", user);
         model.addAttribute("csrf", request.getAttribute("tokenCsrf"));
         model.addAttribute("hasPin", user.getSwitchPin() != null);
-        model.addAttribute("lineBound", user.getLineUserId() != null && !user.getLineUserId().isBlank());
+        model.addAttribute("lineBound", user.staffNotifyLineId() != null);
         model.addAttribute("bindUrl", bindLiffUrl);
         model.addAttribute("activeTab", "more");
         return "m/account";

@@ -52,12 +52,31 @@ public class LineBindService {
         User user = userRepository.findByUsername(token.getTargetUsername())
                 .orElseThrow(() -> new AuthException(ErrorCode.NOT_FOUND, "找不到對應的帳號"));
 
-        user.setLineUserId(lineUserId);
+        // 同一個 LINE 綁在兩個員工帳號上，每則店內通知會收到兩次
+        userRepository.findByNotifyLineUserId(lineUserId).stream()
+                .filter(other -> !other.getId().equals(user.getId()))
+                .findFirst()
+                .ifPresent(other -> {
+                    throw new AuthException(ErrorCode.CONFLICT, "這個 LINE 已經綁定在員工帳號「" + other.getName()
+                            + "」，請先在那個帳號的「綁定 LINE」頁解除綁定");
+                });
+
+        // 綁的是「通知用 LINE」，不動顧客登入用的 lineUserId，所以老闆的 LINE 同時是會員帳號也能綁
+        user.setNotifyLineUserId(lineUserId);
         userRepository.save(user);
 
         token.setUsed(true);
         lineBindTokenRepository.save(token);
 
         return user;
+    }
+
+    /** 解除員工帳號的通知用 LINE（換手機、離職時用）。 */
+    @Transactional
+    public void unbind(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new AuthException(ErrorCode.NOT_FOUND, "找不到對應的帳號"));
+        user.setNotifyLineUserId(null);
+        userRepository.save(user);
     }
 }
