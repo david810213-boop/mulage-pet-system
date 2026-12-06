@@ -77,6 +77,20 @@
           </div>
         </div>
 
+        <style>
+          .ca-donut-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+          .ca-donut { width: 132px; height: 132px; border-radius: 50%; position: relative; flex: none;
+            background: var(--cream-200); }
+          .ca-donut-hole { position: absolute; inset: 26px; border-radius: 50%; background: #fff; display: flex;
+            flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+          .ca-donut-hole b { font-size: 20px; color: var(--brown-dark); }
+          .ca-donut-hole small { font-size: 11px; color: var(--brown-light); }
+          .ca-legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 150px; font-size: 13px; }
+          .ca-legend li { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--brown-mid); }
+          .ca-legend li span { flex: 1; }
+          .ca-legend li small { color: var(--brown-light); font-weight: 400; margin-left: 4px; }
+          .ca-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+        </style>
         <!-- 四維度分布 -->
         <div
           style="
@@ -103,21 +117,16 @@
             📭 尚無資料
           </div>
 
-          <div th:each="entry : ${map}" style="margin-bottom: 10px;">
-            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--brown-mid);margin-bottom:4px;">
-              <span th:text="${entry.key}">項目</span>
-              <span>
-                <b th:text="${entry.value}">0</b>
-                <span style="color:var(--brown-light);"
-                      th:text="${' (' + (total > 0 ? #numbers.formatDecimal(entry.value * 100.0 / total, 1, 1) : 0) + '%)'}"></span>
-              </span>
+          <!-- 甜甜圈圖：由下方 script 依 data-count 畫出，前 6 名以外併成「其他」，「未填寫」固定灰色放最後 -->
+          <div th:unless="${map == null or map.isEmpty()}" class="ca-donut-wrap" th:attr="data-total=${total}">
+            <div class="ca-donut" role="img" th:attr="aria-label=${title}">
+              <div class="ca-donut-hole"><b class="ca-donut-num"></b><small>已填寫</small></div>
             </div>
-            <div style="height:8px;background:var(--cream-200);border-radius:4px;overflow:hidden;">
-              <div
-                style="height:100%;background:linear-gradient(90deg,#c9a84c,#5c3d2e);border-radius:4px;"
-                th:style="${'width:' + (total > 0 ? (entry.value * 100.0 / total) : 0) + '%'}"
-              ></div>
-            </div>
+            <ul class="ca-legend">
+              <li th:each="entry : ${map}" th:attr="data-label=${entry.key},data-count=${entry.value}">
+                <span th:text="${entry.key}">項目</span><b th:text="${entry.value}">0</b>
+              </li>
+            </ul>
           </div>
         </div>
 
@@ -188,5 +197,55 @@
         </div>
       </div>
     </div>
+
+    <script>
+      // 會員分析甜甜圈圖：讀圖例的 data-count 畫 conic-gradient，不用額外的圖表套件
+      (function () {
+        var COLORS = ["#5c3d2e", "#c9a84c", "#9c846e", "#7a9e7e", "#d98c5f", "#6f8fb0"];
+        var GRAY = "#d9d2c5";
+        var TOP = 6;
+        document.querySelectorAll(".ca-donut-wrap").forEach(function (wrap) {
+          var items = Array.prototype.map.call(wrap.querySelectorAll(".ca-legend li"), function (li) {
+            return { label: li.dataset.label, count: parseInt(li.dataset.count, 10) || 0 };
+          });
+          var blank = items.filter(function (i) { return i.label === "未填寫"; });
+          var filled = items.filter(function (i) { return i.label !== "未填寫"; })
+            .sort(function (a, b) { return b.count - a.count; });
+          var slices = filled.slice(0, TOP);
+          var rest = filled.slice(TOP).reduce(function (sum, i) { return sum + i.count; }, 0);
+          if (rest > 0) slices.push({ label: "其他（" + (filled.length - TOP) + " 項）", count: rest });
+          slices.forEach(function (s, idx) { s.color = COLORS[idx % COLORS.length]; });
+          if (blank.length && blank[0].count > 0) slices.push({ label: "未填寫", count: blank[0].count, color: GRAY });
+
+          var total = slices.reduce(function (sum, s) { return sum + s.count; }, 0) || 1;
+          var at = 0;
+          var stops = slices.map(function (s) {
+            var from = at;
+            at += (s.count / total) * 100;
+            return s.color + " " + from.toFixed(2) + "% " + at.toFixed(2) + "%";
+          });
+          wrap.querySelector(".ca-donut").style.background = "conic-gradient(" + stops.join(",") + ")";
+          var filledCount = filled.reduce(function (sum, i) { return sum + i.count; }, 0);
+          wrap.querySelector(".ca-donut-num").textContent = filledCount;
+
+          var legend = wrap.querySelector(".ca-legend");
+          legend.innerHTML = "";
+          slices.forEach(function (s) {
+            var li = document.createElement("li");
+            var dot = document.createElement("i");
+            dot.style.background = s.color;
+            var name = document.createElement("span");
+            name.textContent = s.label;
+            var num = document.createElement("b");
+            num.textContent = s.count;
+            var pct = document.createElement("small");
+            pct.textContent = "（" + ((s.count / total) * 100).toFixed(1) + "%）";
+            num.appendChild(pct);
+            li.append(dot, name, num);
+            legend.appendChild(li);
+          });
+        });
+      })();
+    </script>
   </body>
 </html>

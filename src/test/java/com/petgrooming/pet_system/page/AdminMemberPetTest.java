@@ -84,6 +84,15 @@ class AdminMemberPetTest extends IntegrationTestBase {
     }
 
     @Test
+    void analysisPageRendersDonutCharts() throws Exception {
+        User staff = testData.staff();
+        testData.customer();
+        String page = mvc.perform(get("/admin/customers").cookie(WebLogin.cookie(jwtUtils, staff)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("class=\"ca-donut\"").contains("data-count=").contains("會員分析甜甜圈圖");
+    }
+
+    @Test
     void cannotAddPetToStaffAccount() throws Exception {
         User staff = testData.staff();
         mvc.perform(get("/admin/customers/" + staff.getUsername() + "/pets/new")
