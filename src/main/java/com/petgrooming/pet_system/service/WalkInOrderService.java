@@ -22,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -452,6 +453,39 @@ public class WalkInOrderService {
     public List<WalkInOrderResponse> listAll() {
         return orderRepository.findAllByOrderByCreatedAtDesc()
                 .stream().map(WalkInOrderResponse::from).toList();
+    }
+
+    /**
+     * 現場單交易紀錄篩選：開單日期 from～to（皆含，任一為 null 表示不限）、付款狀態（paid / unpaid / null 全部）、
+     * 關鍵字（單號、會員姓名、寵物名、開單人）。有日期時只查該區間，不撈全部歷史。
+     */
+    public List<WalkInOrderResponse> search(LocalDate from, LocalDate to, String pay, String keyword) {
+        List<WalkInOrder> source;
+        if (from == null && to == null) {
+            source = orderRepository.findAllByOrderByCreatedAtDesc();
+        } else {
+            LocalDateTime start = (from == null ? LocalDate.of(2000, 1, 1) : from).atStartOfDay();
+            LocalDateTime end = (to == null ? LocalDate.of(2999, 12, 31) : to).plusDays(1).atStartOfDay();
+            source = orderRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(start, end);
+        }
+        String kw = keyword == null ? "" : keyword.trim().replaceFirst("^#", "");
+        return source.stream()
+                .map(WalkInOrderResponse::from)
+                .filter(o -> !"paid".equals(pay) || o.isPaid())
+                .filter(o -> !"unpaid".equals(pay) || !o.isPaid())
+                .filter(o -> kw.isEmpty() || matches(o, kw))
+                .toList();
+    }
+
+    private static boolean matches(WalkInOrderResponse o, String kw) {
+        return String.valueOf(o.getId()).equals(kw)
+                || contains(o.getMemberName(), kw)
+                || contains(o.getPetName(), kw)
+                || contains(o.getCreatedBy(), kw);
+    }
+
+    private static boolean contains(String value, String kw) {
+        return value != null && value.contains(kw);
     }
 
     // ── 查單筆現場單完整明細（供會員信息頁「消費記錄」點擊查看用）─────────

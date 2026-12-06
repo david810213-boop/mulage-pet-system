@@ -258,10 +258,51 @@
         </div>
 
         <!-- 現場單交易紀錄 -->
+        <style>
+          .wi-pill {
+            font-size: 12.5px; padding: 6px 14px; border-radius: 8px; text-decoration: none;
+            color: var(--brown-mid); background: var(--white-warm); border: 0.5px solid var(--cream-300); white-space: nowrap;
+          }
+          .wi-pill.active { background: var(--brown-dark); color: var(--cream-100); border-color: var(--brown-dark); }
+        </style>
         <div
+          id="walkinHistory"
           style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);"
         >
-          <h3 style="font-size: 15px; color: #666; margin-bottom: 14px;">📜 現場單交易紀錄</h3>
+          <h3 style="font-size: 15px; color: #666; margin-bottom: 10px;">
+            📜 現場單交易紀錄 <span style="font-size:12px; color:#aaa; font-weight:400" th:text="'（' + ${#lists.size(orders)} + ' 筆）'"></span>
+          </h3>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px;">
+            <span style="font-size:12px; color:var(--brown-light); margin-right:2px">日期</span>
+            <a th:href="@{/admin/walk-in-orders(pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == null and dateTo == null} ? 'active' : ''">全部</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today and dateTo == today} ? 'active' : ''"
+               th:text="'今天（' + ${#temporals.format(today, 'M/d')} + '）'">今天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(1)},dateTo=${today.minusDays(1)},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.minusDays(1) and dateTo == today.minusDays(1)} ? 'active' : ''"
+               th:text="'昨天（' + ${#temporals.format(today.minusDays(1), 'M/d')} + '）'">昨天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.minusDays(6)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.minusDays(6) and dateTo == today} ? 'active' : ''">近 7 天</a>
+            <a th:href="@{/admin/walk-in-orders(dateFrom=${today.withDayOfMonth(1)},dateTo=${today},pay=${pay},q=${q})} + '#walkinHistory'" class="wi-pill"
+               th:classappend="${dateFrom == today.withDayOfMonth(1) and dateTo == today} ? 'active' : ''">本月</a>
+          </div>
+          <form method="get" action="/admin/walk-in-orders#walkinHistory"
+                style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; font-size:13px;">
+            <input type="date" name="dateFrom" th:value="${dateFrom}" style="width:auto" aria-label="開始日期" />
+            <span style="color:#aaa">～</span>
+            <input type="date" name="dateTo" th:value="${dateTo}" style="width:auto" aria-label="結束日期" />
+            <select name="pay" style="width:auto" aria-label="付款狀態">
+              <option value="" th:selected="${pay == null or pay == ''}">全部付款狀態</option>
+              <option value="unpaid" th:selected="${pay == 'unpaid'}">未結帳</option>
+              <option value="paid" th:selected="${pay == 'paid'}">已結帳</option>
+            </select>
+            <input type="search" name="q" th:value="${q}" placeholder="單號、會員、寵物、開單人" style="width:180px" />
+            <button type="submit" class="btn" style="padding:6px 14px; font-size:13px;">篩選</button>
+            <a href="/admin/walk-in-orders#walkinHistory" class="btn btn-outline"
+               style="padding:6px 14px; font-size:13px; text-decoration:none;"
+               th:if="${dateFrom != null or dateTo != null or (pay != null and pay != '') or (q != null and q != '')}">清除</a>
+          </form>
           <table>
             <thead>
               <tr>
@@ -277,7 +318,8 @@
             </thead>
             <tbody>
               <tr th:if="${#lists.isEmpty(orders)}">
-                <td colspan="8" style="text-align:center; color:#aaa;">尚無現場單紀錄</td>
+                <td colspan="8" style="text-align:center; color:#aaa;"
+                    th:text="${dateFrom != null or dateTo != null or (pay != null and pay != '') or (q != null and q != '')} ? '沒有符合篩選條件的現場單' : '尚無現場單紀錄'">尚無現場單紀錄</td>
               </tr>
               <tr th:each="o : ${orders}">
                 <td th:text="'#' + ${o.id}"></td>

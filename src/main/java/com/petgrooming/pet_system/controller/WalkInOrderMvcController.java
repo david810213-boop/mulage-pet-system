@@ -28,8 +28,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -63,7 +65,13 @@ public class WalkInOrderMvcController {
     // 開單表單 + 交易紀錄列表 + 待補經手人清單
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @GetMapping
-    public String page(Model model, @CurrentUser User loginUser) {
+    public String page(@RequestParam(required = false)
+                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+                       @RequestParam(required = false)
+                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+                       @RequestParam(required = false) String pay,
+                       @RequestParam(required = false) String q,
+                       Model model, @CurrentUser User loginUser) {
         model.addAttribute("user", loginUser);
         model.addAttribute("groomingItems", groomingService.getAllItems()); // 含不可線上預約的調理項目
         // 開單當下可加購商品——這裡要塞進 JS 變數（Thymeleaf inline javascript 用 Jackson 序列化），
@@ -79,8 +87,15 @@ public class WalkInOrderMvcController {
         // 經手人改綁員工帳號，前端下拉選單資料來源（STAFF + ADMIN，店主可能也會親自美容）
         // ⚠️ 絕不能把 User entity 整包丟進頁面（含密碼雜湊），只給 id + 姓名
         model.addAttribute("staffList", userService.operatorOptions());
-        var orders = walkInOrderService.listAll();
+        var orders = walkInOrderService.search(dateFrom, dateTo, pay, q);
         model.addAttribute("orders", orders);
+        // 交易紀錄篩選條件，畫面上的快捷按鈕與欄位回填用
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        model.addAttribute("today", today);
+        model.addAttribute("dateFrom", dateFrom);
+        model.addAttribute("dateTo", dateTo);
+        model.addAttribute("pay", pay);
+        model.addAttribute("q", q);
         model.addAttribute("checkDraftIds", finalCheckDraftService.walkInIdsWithDraft(orders.stream()
                 .filter(o -> o.isServiceEndedDone() && !o.isFinalCheckDone())
                 .map(WalkInOrderResponse::getId).toList()));
