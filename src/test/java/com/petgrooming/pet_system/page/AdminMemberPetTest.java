@@ -50,7 +50,9 @@ class AdminMemberPetTest extends IntegrationTestBase {
         String form = mvc.perform(get("/admin/customers/" + member.getUsername() + "/pets/new")
                         .cookie(WebLogin.cookie(jwtUtils, staff)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(form).contains("新增毛孩").contains("action=\"/admin/customers/" + member.getUsername() + "/pets\"");
+        // 帳號裡的特殊字元（例如 @）在網址中會被編碼
+        assertThat(form).contains("新增毛孩").contains("action=\"/admin/customers/"
+                + java.net.URLEncoder.encode(member.getUsername(), java.nio.charset.StandardCharsets.UTF_8) + "/pets\"");
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/admin/customers/" + member.getUsername() + "/pets"))
                         .param("petType", "DOG")
