@@ -67,7 +67,7 @@ class AdminMemberPetTest extends IntegrationTestBase {
         List<Pet> pets = petRepository.findAll().stream()
                 .filter(p -> "代填小黑".equals(p.getName())).toList();
         assertThat(pets).hasSize(1);
-        assertThat(pets.get(0).getOwner().getUsername()).isEqualTo(member.getUsername());
+        assertThat(pets.get(0).getOwner().getId()).isEqualTo(member.getId());
     }
 
     @Test
