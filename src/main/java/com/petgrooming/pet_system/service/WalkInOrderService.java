@@ -459,6 +459,7 @@ public class WalkInOrderService {
      * 現場單交易紀錄篩選：開單日期 from～to（皆含，任一為 null 表示不限）、付款狀態（paid / unpaid / null 全部）、
      * 關鍵字（單號、會員姓名、寵物名、開單人）。有日期時只查該區間，不撈全部歷史。
      */
+    @Transactional(readOnly = true)
     public List<WalkInOrderResponse> search(LocalDate from, LocalDate to, String pay, String keyword) {
         List<WalkInOrder> source;
         if (from == null && to == null) {
