@@ -677,7 +677,7 @@
                         ▶ 開始服務
                       </button>
                     </form>
-                    <!-- 結束服務：服務項目做完，通知家長來店接寵物；核對前必須先做這一步 -->
+                    <!-- 結束服務：服務項目做完，核對前必須先做這一步 -->
                     <form
                       th:if="${user.staffOrAdmin and a.status.name() == 'IN_PROGRESS' and !a.serviceEndedDone}"
                       th:action="@{/appointments/{id}/end-service(id=${a.id})}"
