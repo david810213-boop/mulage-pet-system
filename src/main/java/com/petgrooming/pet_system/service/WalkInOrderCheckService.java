@@ -13,7 +13,6 @@ import com.petgrooming.pet_system.repository.PetGroomingNoteRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
-import com.petgrooming.pet_system.notification.LineMessagingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +30,6 @@ public class WalkInOrderCheckService {
     private final WalkInOrderRepository orderRepository;
     private final UserRepository userRepository;
     private final PerformanceService performanceService;
-    private final LineMessagingService lineMessagingService;
     private final PetRepository petRepository; // 查現場單寵物物種
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 現場單核對也寫入美容紀錄
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
@@ -70,11 +68,7 @@ public class WalkInOrderCheckService {
                 LocalDate.now(),
                 "結束服務：現場單 #" + order.getId());
 
-        // 有綁定會員才通知家長可以來接寶貝了（文案見 PickupNotice，預約與現場單共用）
-        if (saved.getMember() != null) {
-            String notifyText = PickupNotice.text(saved.getPetName(), java.time.LocalTime.now());
-            lineMessagingService.pushText(saved.getMember().getLineUserId(), notifyText);
-        }
+        // 不發 LINE 通知家長來接：店家改用人工通知，也省官方帳號的訊息額度
 
         return WalkInOrderResponse.from(saved);
     }
