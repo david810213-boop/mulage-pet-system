@@ -13,7 +13,6 @@ import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是�
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
-import com.petgrooming.pet_system.notification.LineMessagingService;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemComponentRepository;
@@ -40,7 +39,6 @@ public class AppointmentCheckInService {
     private final UserRepository userRepository;
     private final PetRepository petRepository;
     private final GroomingItemRepository groomingItemRepository; // 服務項目價格
-    private final LineMessagingService lineMessagingService;
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 進行中核對：毛孩美容狀況歷史
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
@@ -124,9 +122,7 @@ public class AppointmentCheckInService {
                 appointment.getDate(),
                 "結束服務：預約 #" + appointment.getId());
 
-        // 用官方 LINE 通知家長可以來接寶貝了（文案見 PickupNotice，預約與現場單共用）
-        String notifyText = PickupNotice.text(saved.getPetName(), java.time.LocalTime.now());
-        lineMessagingService.pushText(saved.getUser().getLineUserId(), notifyText);
+        // 不發 LINE 通知家長來接：店家改用人工通知，也省官方帳號的訊息額度
 
         return AppointmentResponse.from(saved);
     }

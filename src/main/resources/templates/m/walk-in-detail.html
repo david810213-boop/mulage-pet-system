@@ -74,7 +74,7 @@
 
 <div class="actionbar">
   <form th:if="${stage == 'serving'}" method="post" th:action="@{/m/walk-in/{id}/end-service(id=${o.id})}" class="btn-row js-once"
-        data-confirm="確定結束服務嗎？有綁會員的話會通知家長來店接毛孩。">
+        data-confirm="確定結束服務嗎？系統不會發 LINE 通知，請自行通知家長來接毛孩。">
     <button type="submit" class="btn pri"><svg class="i"><use href="#i-flag"/></svg>結束服務</button>
   </form>
   <div th:if="${stage == 'check'}" class="btn-row">
