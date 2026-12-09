@@ -30,6 +30,14 @@ class CatSizeCategoriesTest {
     }
 
     @Test
+    void largeCatStartsAt5Point9Kg() {
+        assertThat(CatSizeCategories.adjust(PerformanceCategory.BATH_CAT_S, 20.0, cat(5.9)).category())
+                .isEqualTo(PerformanceCategory.BATH_CAT_L);
+        assertThat(CatSizeCategories.adjust(PerformanceCategory.BATH_CAT_L, 30.0, cat(5.8)).category())
+                .isEqualTo(PerformanceCategory.BATH_CAT_S);
+    }
+
+    @Test
     void matchingSizeKeepsConfiguredPoints() {
         var bath = CatSizeCategories.adjust(PerformanceCategory.BATH_CAT_S, 25.0, cat(4.0));
 
