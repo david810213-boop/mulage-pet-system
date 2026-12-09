@@ -8,6 +8,7 @@ import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.GroomingItemComponent;
+import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
@@ -124,10 +125,11 @@ public class AppointmentItemService {
         // 後面也標一下「（自訂價格）」，方便日後對帳時一眼看出這筆不是原價。
         var itemComponents = groomingItemComponentRepository.findByGroomingItemId(gi.getId());
         boolean hasCustomPrice = customPrice != null && customPrice >= 0;
-        Map<Long, Integer> locked = hasCustomPrice ? Map.of() : petComboLockService.lockedPrices(
-                petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null));
+        Pet pet = petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null);
+        Map<Long, Integer> locked = hasCustomPrice ? Map.of() : petComboLockService.lockedPrices(pet);
+        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet);
         String baseName = itemComponents.isEmpty() ? gi.getName()
-                : gi.getName() + "（" + gi.getPerformanceCategory().getLabel() + "）";
+                : gi.getName() + "（" + main.category().getLabel() + "）";
         String mainItemName = hasCustomPrice ? baseName + "（自訂價格）"
                 : PetComboLockService.labelIfLocked(locked, gi, baseName);
         int actualPrice = hasCustomPrice ? customPrice : PetComboLockService.priceFor(locked, gi);
@@ -138,13 +140,13 @@ public class AppointmentItemService {
                 .groomingItemId(gi.getId())
                 .itemName(mainItemName)
                 .price(actualPrice)
-                .points(gi.getPoints()) // 積分固定照項目原本設定，不受自訂價格影響
-                .performanceCategory(gi.getPerformanceCategory())
+                .points(main.points()) // 積分固定照項目原本設定，不受自訂價格影響
+                .performanceCategory(main.category())
                 .build();
         assignOperators(item, operatorStaffId, operatorStaffId2);
         appointmentItemRepository.save(item);
         awardItemPoints(item);
-        expandPackageComponents(appointment, gi, itemComponents); // 套餐化——展開副組成
+        expandPackageComponents(appointment, gi, itemComponents, pet); // 套餐化——展開副組成
 
         appointment.setTotalAmount(appointment.getTotalAmount() + item.getPrice());
         appointment.setCheckinOrderConfirmed(true); // 保險起見一併標記，避免極少數尚未開過單的情況卡在後續流程
@@ -215,16 +217,17 @@ public class AppointmentItemService {
     // 可能由不同美容師分開處理）。
     // components 參數由呼叫端先查好傳進來，避免跟「要不要加主項目標籤」那次查詢重複查兩次。
     void expandPackageComponents(Appointment appointment, GroomingItem gi,
-            List<GroomingItemComponent> components) {
+            List<GroomingItemComponent> components, Pet pet) {
         for (var component : components) {
+            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet);
             AppointmentItem sub = AppointmentItem
                     .builder()
                     .appointment(appointment)
                     .groomingItemId(gi.getId())
-                    .itemName(gi.getName() + "（" + component.getPerformanceCategory().getLabel() + "）")
+                    .itemName(gi.getName() + "（" + adjusted.category().getLabel() + "）")
                     .price(0)
-                    .points(component.getPoints())
-                    .performanceCategory(component.getPerformanceCategory())
+                    .points(adjusted.points())
+                    .performanceCategory(adjusted.category())
                     .build();
             appointmentItemRepository.save(sub);
         }
