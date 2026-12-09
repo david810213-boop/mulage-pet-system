@@ -33,7 +33,7 @@ public class AppointmentDetailResponse {
     private boolean paid;
     private String paymentMethodLabel;
     private LocalDateTime paymentTime;
-    private String handledBy;
+    private String handledBy; // 只回給員工；顧客（LIFF）查看時為 null
     // 核對時留下的美容狀況備註與照片，顧客在 LIFF 明細看得到
     private String groomingNote;
     private List<String> groomingPhotos;
@@ -44,7 +44,7 @@ public class AppointmentDetailResponse {
         private Long itemId; // 現場加購的零售商品需要能個別移除，其餘（selectedItems 舊資料）為 null
         private String name;
         private int price;
-        private String operatorName; // 現場開單項目才有經手人；一般預約項目則為 null
+        private String operatorName; // 現場開單項目的經手人，只回給員工；顧客查看或一般預約項目為 null
         private boolean discountEligible; // 這個項目是否可享會員折扣（僅代表項目本身的靜態設定，不代表本次是否真的有打折）
         // 90天回洗優惠與會員折扣只能擇一，消費明細要能看出「實際套用的是哪一種」
         private boolean rewashEligible; // 這個項目是否符合回洗優惠資格（貓咪洗澡 + 距上次洗澡未滿90天）
