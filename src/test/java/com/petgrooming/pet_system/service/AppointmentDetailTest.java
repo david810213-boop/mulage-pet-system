@@ -67,7 +67,8 @@ class AppointmentDetailTest extends IntegrationTestBase {
         assertThat(detail.getTotalAmount()).isEqualTo(1000);
         assertThat(detail.getChargedAmount()).isEqualTo(900);
         assertThat(detail.getPaymentMethodLabel()).isEqualTo(PaymentMethod.WALLET.getDisplayName());
-        assertThat(detail.getHandledBy()).isEqualTo("員工：" + staff.getName());
+        assertThat(detail.getHandledBy()).isNull(); // 顧客看不到經手人
+        assertThat(detail(appointment.getId(), staff).getHandledBy()).isEqualTo("員工：" + staff.getName());
         assertThat(detail.getItems()).singleElement().satisfies(item -> {
             assertThat(item.isDiscountEligible()).isTrue();
             assertThat(item.getAppliedDiscountType()).isEqualTo(DiscountType.MEMBER);
@@ -96,7 +97,10 @@ class AppointmentDetailTest extends IntegrationTestBase {
         DetailItem bathLine = items.stream().filter(i -> !i.isRetailItem()).findFirst().orElseThrow();
         assertThat(bathLine.getGroomingItemId()).isEqualTo(bath.getId());
         assertThat(bathLine.getDogWeightTier()).isEqualTo(tier.name());
-        assertThat(bathLine.getOperatorName()).isEqualTo(staff.getName());
+        assertThat(bathLine.getOperatorName()).isNull(); // 顧客看不到經手人
+        assertThat(detail(appointment.getId(), staff).getItems().stream()
+                .filter(i -> !i.isRetailItem()).findFirst().orElseThrow().getOperatorName())
+                .isEqualTo(staff.getName());
         assertThat(bathLine.isFirstVisitEligible()).isTrue();
         assertThat(bathLine.getAppliedDiscountType()).isEqualTo(DiscountType.FIRST_VISIT);
         DetailItem retailLine = items.stream().filter(DetailItem::isRetailItem).findFirst().orElseThrow();

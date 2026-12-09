@@ -194,9 +194,10 @@ public class AppointmentCheckInService {
             // 主項目本身掛的積分分類（例如 BATH_CAT_S）如果有副組成，名稱後面比照副組成加上分類標籤
             // （例如「（洗（小貓））」），店家在待補經手人矩陣才看得出這行就是洗澡的積分。
             var itemComponents = groomingItemComponentRepository.findByGroomingItemId(gi.getId());
+            var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet);
             String mainItemName = itemComponents.isEmpty()
                     ? gi.getName()
-                    : gi.getName() + "（" + gi.getPerformanceCategory().getLabel() + "）";
+                    : gi.getName() + "（" + main.category().getLabel() + "）";
 
             AppointmentItem item = AppointmentItem
                     .builder()
@@ -204,13 +205,13 @@ public class AppointmentCheckInService {
                     .groomingItemId(gi.getId())
                     .itemName(PetComboLockService.labelIfLocked(locked, gi, mainItemName))
                     .price(PetComboLockService.priceFor(locked, gi))
-                    .points(gi.getPoints())
-                    .performanceCategory(gi.getPerformanceCategory())
+                    .points(main.points())
+                    .performanceCategory(main.category())
                     .build();
             appointmentItemService.assignOperators(item, operatorId, operatorId2);
             appointmentItemRepository.save(item);
             appointmentItemService.awardItemPoints(item); // 沒選經手人的會直接略過，之後從待補清單補
-            appointmentItemService.expandPackageComponents(appointment, gi, itemComponents); // 套餐化——展開副組成
+            appointmentItemService.expandPackageComponents(appointment, gi, itemComponents, pet); // 套餐化——展開副組成
             total += item.getPrice();
         }
 

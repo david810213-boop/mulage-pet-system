@@ -118,6 +118,23 @@
                     ></span>
                   </div>
                   <div
+                    th:unless="${#lists.isEmpty(checkinItems)}"
+                    style="
+                      font-size: 14px;
+                      font-weight: 700;
+                      color: var(--brown-dark);
+                      margin-top: 6px;
+                      padding-top: 6px;
+                      border-top: 1px solid var(--cream-200);
+                    "
+                  >
+                    合計（未含優惠）
+                    <span
+                      style="margin-left: 6px"
+                      th:text="'$' + ${#numbers.formatInteger(#aggregates.sum(checkinItems.![price]), 1, 'COMMA')}"
+                    ></span>
+                  </div>
+                  <div
                     style="
                       font-size: 12px;
                       color: var(--brown-light);

@@ -55,7 +55,8 @@ public class AppointmentDetailService {
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到該預約"));
-        if (!appointment.getUser().getId().equals(user.getId()) && !user.isStaffOrAdmin()) {
+        boolean staffView = user.isStaffOrAdmin();
+        if (!appointment.getUser().getId().equals(user.getId()) && !staffView) {
             throw new AppointmentException(ErrorCode.FORBIDDEN, "權限不足：只能查看自己的預約明細");
         }
         Optional<Transaction> transaction = transactionRepository.findByAppointmentId(appointmentId);
@@ -70,7 +71,7 @@ public class AppointmentDetailService {
                 .statusLabel(appointment.getStatus().getLabel())
                 .cancelled(appointment.isCancelled())
                 .memberNote(appointment.getMemberNote())
-                .items(detailItems(appointment, discountContext(appointment, transaction)))
+                .items(detailItems(appointment, discountContext(appointment, transaction), staffView))
                 .totalAmount(appointment.getTotalAmount())
                 .quotePending(appointment.isFirstVisitAssessment() && !appointment.isCheckinOrderConfirmed())
                 .paid(appointment.isPaid());
@@ -82,7 +83,7 @@ public class AppointmentDetailService {
         transaction.ifPresent(tx -> detail
                 .paymentMethodLabel(tx.getPaymentMethod() != null ? tx.getPaymentMethod().getDisplayName() : null)
                 .paymentTime(tx.getPaymentTime())
-                .handledBy(tx.getHandledBy())
+                .handledBy(staffView ? tx.getHandledBy() : null)
                 .chargedAmount(tx.getFinalAmount()));
         return detail.build();
     }
@@ -108,8 +109,9 @@ public class AppointmentDetailService {
         return item.getDogWeightTier() != null && !item.isTierAddon() ? item.getDogWeightTier().name() : null;
     }
 
-    /** 有到店開單項目時以開單項目為準（含經手人與加購商品），否則列出預約時選的項目。 */
-    private List<AppointmentDetailResponse.DetailItem> detailItems(Appointment appointment, DiscountContext discounts) {
+    /** 有到店開單項目時以開單項目為準（含加購商品；經手人只給員工看），否則列出預約時選的項目。 */
+    private List<AppointmentDetailResponse.DetailItem> detailItems(Appointment appointment, DiscountContext discounts,
+                                                                   boolean staffView) {
         List<AppointmentItem> checkinItems = appointmentItemRepository.findByAppointmentId(appointment.getId());
         if (checkinItems.isEmpty()) {
             Map<Long, Integer> locked = petComboLockService.lockedPrices(
@@ -135,7 +137,8 @@ public class AppointmentDetailService {
                                     .dogWeightTier(source != null ? lockableTier(source) : null)
                                     .name(ci.getItemName())
                                     .price(ci.getPrice())
-                                    .operatorName(ci.getOperatorStaff() != null ? ci.getOperatorStaff().getName() : null)
+                                    .operatorName(staffView && ci.getOperatorStaff() != null
+                                            ? ci.getOperatorStaff().getName() : null)
                                     .retailItem(ci.getRetailProductId() != null),
                             ci.getPerformanceCategory(), source != null && source.isTierAddon(),
                             memberDiscountEligible(ci, source), discounts);
