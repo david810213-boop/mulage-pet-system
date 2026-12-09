@@ -456,12 +456,6 @@
       .detail-row .item-name {
         flex: 1;
       }
-      .detail-row .item-operator {
-        font-family: "Bricolage Grotesque", "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
-        font-size: 10px;
-        color: var(--ink-faint);
-        margin-left: 8px;
-      }
       .detail-row .item-price {
         font-family: "Huninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
         font-weight: 700;
@@ -1104,7 +1098,7 @@
           .map(
             (it) => `
           <div class="detail-row">
-            <span class="item-name">${escapeHtml(it.name)}${it.operatorName ? `<span class="item-operator">・${escapeHtml(it.operatorName)}</span>` : ""}</span>
+            <span class="item-name">${escapeHtml(it.name)}</span>
             <span class="item-price">$${it.price}</span>
           </div>`,
           )
@@ -1114,8 +1108,7 @@
           ? `
           <div class="detail-payment">
             付款方式：${d.paymentMethodLabel}<br>
-            ${d.paymentTime ? `付款時間：${d.paymentTime.replace("T", " ").substring(0, 16)}<br>` : ""}
-            ${d.handledBy ? `經手人：${escapeHtml(d.handledBy)}` : ""}
+            ${d.paymentTime ? `付款時間：${d.paymentTime.replace("T", " ").substring(0, 16)}` : ""}
           </div>`
           : "";
 

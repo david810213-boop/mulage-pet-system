@@ -41,6 +41,12 @@
                     <span th:text="${line.itemName}"></span>
                     <span style="color: var(--brown-light); margin-left: 6px" th:text="'$' + ${line.price}"></span>
                   </div>
+                  <div th:unless="${#lists.isEmpty(order.items)}"
+                       style="font-size: 14px; font-weight: 700; color: var(--brown-dark); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--cream-200)">
+                    合計（未含優惠）
+                    <span style="margin-left: 6px"
+                          th:text="'$' + ${#numbers.formatInteger(#aggregates.sum(order.items.![price]), 1, 'COMMA')}"></span>
+                  </div>
                 </td>
               </tr>
             </table>
