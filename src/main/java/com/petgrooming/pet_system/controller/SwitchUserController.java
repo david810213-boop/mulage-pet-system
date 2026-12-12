@@ -41,17 +41,15 @@ public class SwitchUserController {
     private boolean cookieSecure;
 
     // ── GET /auth/switch-user ─────────────────────────────────────────────
-    // 列出所有「已設定 PIN 碼」的員工/管理員，供點選切換
+    // 列出所有「已設定 PIN 碼」的正職員工與管理員，供點選切換
     @GetMapping
     public String switchUserPage(Model model, @CurrentUser User currentUser) {
         if (currentUser == null || currentUser.isCustomer()) {
             return "redirect:/auth/login";
         }
 
-        List<User> switchable = userService.getAllStaffEntities().stream()
+        List<User> switchable = userService.activeStaffAndAdmins().stream()
                 .filter(u -> u.getSwitchPin() != null)
-                .filter(User::isActiveAccount)
-                .filter(u -> !u.isPartTime())
                 .toList();
 
         model.addAttribute("user", currentUser);
@@ -71,7 +69,8 @@ public class SwitchUserController {
         }
 
         User target = userService.getUserEntityById(targetUserId);
-        if (target == null || target.getSwitchPin() == null || !target.isActiveAccount() || target.isPartTime()) {
+        if (target == null || !target.isStaffOrAdmin() || target.getSwitchPin() == null
+                || !target.isActiveAccount() || target.isPartTime()) {
             ra.addFlashAttribute("errorMsg", "找不到這個帳號，或對方尚未設定 PIN 碼");
             return "redirect:/auth/switch-user";
         }
