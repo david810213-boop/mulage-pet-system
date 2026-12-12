@@ -121,10 +121,27 @@ class MemberClaimTest extends IntegrationTestBase {
     }
 
     @Test
-    void lookupWithUnknownPhoneFindsNothing() {
-        Map<String, Object> result = memberClaimService.lookupForClaim(newLineUser(), randomPhone());
+    void lookupWithUnknownPhoneFindsNothingAndKeepsThePhone() {
+        User lineUser = newLineUser();
+        String phone = randomPhone();
+
+        Map<String, Object> result = memberClaimService.lookupForClaim(lineUser, phone);
 
         assertThat(result).containsEntry("matched", false);
+        assertThat(userRepository.findById(lineUser.getId()).orElseThrow().getPhone()).isEqualTo(phone);
+    }
+
+    @Test
+    void lookupDoesNotTakeAPhoneAnotherAccountUses() {
+        String phone = randomPhone();
+        User other = newLineUser();
+        other.setPhone(phone);
+        userRepository.save(other);
+        User lineUser = newLineUser();
+
+        memberClaimService.lookupForClaim(lineUser, phone);
+
+        assertThat(userRepository.findById(lineUser.getId()).orElseThrow().getPhone()).isNull();
     }
 
     @Test

@@ -91,9 +91,11 @@ public class MemberClaimService {
     // 查到還沒被認領的既有會員 → 回傳遮罩後的姓名、毛孩數、要用什麼確認；
     // 查不到 → matched=false，前端改走一般新客流程。不回傳毛孩名字等可直接
     // 拿來認領的資訊。
+    @Transactional
     public Map<String, Object> lookupForClaim(User currentUser, String phone) {
         Optional<User> found = findClaimable(currentUser, phone);
         if (found.isEmpty()) {
+            savePhoneIfUnused(currentUser, phone);
             return Map.of("matched", false);
         }
         User imported = found.get();
@@ -103,6 +105,20 @@ public class MemberClaimService {
                 "maskedName", maskName(imported.getName()),
                 "petCount", petCount,
                 "verifyBy", petCount > 0 ? "PET" : "NAME");
+    }
+
+    /**
+     * 新客在報到第一步輸入的電話先存進帳號：客人常常只新增毛孩、沒填個人資料，
+     * 店家就查不到電話。已有電話、或這支電話已屬於別的帳號時不動。
+     */
+    private void savePhoneIfUnused(User currentUser, String phone) {
+        if (currentUser.getPhone() != null && !currentUser.getPhone().isBlank()) return;
+        String normalized = MemberImportService.normalizePhone(phone);
+        boolean usedByOthers = userRepository.findAllByPhone(normalized).stream()
+                .anyMatch(u -> !u.getId().equals(currentUser.getId()));
+        if (usedByOthers) return;
+        currentUser.setPhone(normalized);
+        userRepository.save(currentUser);
     }
 
     private Optional<User> findClaimable(User currentUser, String phone) {
