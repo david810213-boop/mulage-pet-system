@@ -60,6 +60,28 @@ class WalletServiceTest extends IntegrationTestBase {
     }
 
     @Test
+    void villageDepositGivesNoBonusWhileDiscountCardIsActive() {
+        User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(15000));
+
+        walletService.deposit(customer.getUsername(), deposit(5000));
+
+        Wallet wallet = walletOf(customer);
+        assertThat(wallet.getBalance()).isEqualTo(20000);
+        assertThat(wallet.getCardTier()).isEqualTo(MemberCardTier.GOLD);
+    }
+
+    @Test
+    void villageMemberStillGetsBonusOnEveryVillageDeposit() {
+        User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(5000));
+
+        walletService.deposit(customer.getUsername(), deposit(5000));
+
+        assertThat(walletOf(customer).getBalance()).isEqualTo(10400);
+    }
+
+    @Test
     void cardTierExpiresOneYearMinusOneDayAfterActivation() {
         User customer = testData.customer();
 
