@@ -96,6 +96,27 @@
       </span>
       <span class="pr num" th:text="${#numbers.formatInteger(walletAmount, 1, 'COMMA')}">945</span>
     </label>
+    <th:block th:if="${walletAmount != null and !walletEnough and walletBalance > 0 and walletBalance < standardAmount}">
+      <label class="pay">
+        <input type="radio" name="paymentMethod" value="CASH" data-split="1"
+               th:attr="data-amount=${standardAmount - walletBalance},data-wallet=${walletBalance}" />
+        <span class="dot"></span>
+        <span class="nm">儲值金＋現金
+          <small th:text="'先扣光餘額 NT$ ' + ${#numbers.formatInteger(walletBalance, 1, 'COMMA')} + '，差額收現金（原價，不打會員折扣）'">先扣光餘額 NT$ 800，差額收現金</small>
+        </span>
+        <span class="pr num" th:text="${#numbers.formatInteger(standardAmount - walletBalance, 1, 'COMMA')}">250</span>
+      </label>
+      <label class="pay">
+        <input type="radio" name="paymentMethod" value="LINE_PAY" data-split="1"
+               th:attr="data-amount=${standardAmount - walletBalance},data-wallet=${walletBalance}" />
+        <span class="dot"></span>
+        <span class="nm">儲值金＋LINE Pay
+          <small th:text="'先扣光餘額 NT$ ' + ${#numbers.formatInteger(walletBalance, 1, 'COMMA')} + '，差額收 LINE Pay（原價，不打會員折扣）'">先扣光餘額 NT$ 800，差額收 LINE Pay</small>
+        </span>
+        <span class="pr num" th:text="${#numbers.formatInteger(standardAmount - walletBalance, 1, 'COMMA')}">250</span>
+      </label>
+    </th:block>
+    <input type="hidden" name="useWalletBalance" id="useWalletBalance" value="false" />
   </form>
 </main>
 
@@ -149,6 +170,7 @@
     var bank = document.getElementById("bankInfo");
     var err = document.getElementById("payErr");
     var names = { CASH: "現金", LINE_PAY: "LINE Pay", WIRE_TRANSFER: "匯款", WALLET: "儲值金" };
+    var useWallet = document.getElementById("useWalletBalance");
 
     function selected() {
       for (var i = 0; i < radios.length; i++) if (radios[i].checked) return radios[i];
@@ -159,8 +181,9 @@
       if (!r) { total.textContent = "—"; label.textContent = "應收"; bank.hidden = true; return; }
       err.hidden = true;
       total.textContent = "NT$ " + Number(r.dataset.amount || 0).toLocaleString();
-      label.textContent = names[r.value] + "應收";
+      label.textContent = (r.dataset.split ? "扣儲值金後" : "") + names[r.value] + "應收";
       bank.hidden = r.value !== "WIRE_TRANSFER";
+      useWallet.value = r.dataset.split ? "true" : "false";
     }
     radios.forEach(function (r) { r.addEventListener("change", refresh); });
     refresh();
@@ -170,7 +193,10 @@
       if (!r) { e.preventDefault(); err.hidden = false; return; }
       var msg = r.value === "WIRE_TRANSFER"
         ? "確認送出匯款結帳？訂單會先進入待對帳。"
-        : "確認以" + names[r.value] + "收取 NT$ " + Number(r.dataset.amount || 0).toLocaleString() + "？";
+        : r.dataset.split
+          ? "確認扣光儲值金 NT$ " + Number(r.dataset.wallet || 0).toLocaleString() + "，再以" + names[r.value]
+            + "收取 NT$ " + Number(r.dataset.amount || 0).toLocaleString() + "？"
+          : "確認以" + names[r.value] + "收取 NT$ " + Number(r.dataset.amount || 0).toLocaleString() + "？";
       if (!window.confirm(msg)) { e.preventDefault(); return; }
       var b = document.getElementById("paySubmit");
       b.disabled = true;

@@ -197,6 +197,14 @@
               <p class="method-hint">
                 不同付款方式手續費不同，結帳後可於交易紀錄查看實付金額。選擇「儲值金」將依會員等級套用折扣後，直接從會員儲值餘額中扣除，餘額不足將無法結帳。
               </p>
+              <label
+                th:if="${walletBalance != null and walletBalance > 0 and walletBalance < walletFinalAmount}"
+                id="splitWalletOption"
+                style="display: none; margin-top: 8px; padding: 10px 12px; background: var(--cream-100); border: 1px solid var(--cream-300); border-radius: var(--radius-sm); font-size: 13px; gap: 8px; align-items: flex-start;"
+              >
+                <input type="checkbox" name="useWalletBalance" value="true" style="margin-top: 3px" />
+                <span th:text="'先扣光儲值金餘額 $' + ${walletBalance} + '，差額用這個付款方式收（照原價，不打會員折扣）'">先扣光儲值金餘額，差額用這個付款方式收</span>
+              </label>
             </div>
 
             <!-- 選「匯款」時自動顯示店家帳號資訊，選其他方式則隱藏 -->
@@ -225,6 +233,15 @@
                 document.getElementById('wireTransferInfo').style.display =
                   this.value === 'WIRE_TRANSFER' ? 'block' : 'none';
               });
+              (function () {
+                var split = document.getElementById('splitWalletOption');
+                if (!split) return;
+                document.getElementById('paymentMethodSelect').addEventListener('change', function () {
+                  var ok = this.value === 'CASH' || this.value === 'LINE_PAY';
+                  split.style.display = ok ? 'flex' : 'none';
+                  if (!ok) split.querySelector('input').checked = false;
+                });
+              })();
             </script>
 
             <div style="display: flex; gap: 10px; margin-top: 0.5rem">

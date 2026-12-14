@@ -52,6 +52,18 @@ public class WalkInPaymentService {
     public WalkInOrderResponse checkout(Long orderId,
             PaymentMethod paymentMethod,
             String staffUsername) {
+        return checkout(orderId, paymentMethod, false, staffUsername);
+    }
+
+    /** useWalletBalance：先扣光會員儲值金餘額，差額用現金或 LINE Pay 收，照原價不打會員折扣。 */
+    @Transactional
+    public WalkInOrderResponse checkout(Long orderId,
+            PaymentMethod paymentMethod,
+            boolean useWalletBalance,
+            String staffUsername) {
+        if (useWalletBalance) {
+            PaymentService.ensureWalletSplitAllowed(paymentMethod, true);
+        }
         boolean paid = lockPaid(orderId);
         WalkInOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
@@ -95,6 +107,14 @@ public class WalkInPaymentService {
             // 非儲值金付款（現金/LinePay/匯款）也要套用貓咪回洗優惠，
             // 跟預約結帳（PaymentService）邏輯一致——回洗優惠不限付款方式，只有會員折扣才限儲值金。
             chargedAmount = calculateAmountWithRewashDiscount(order);
+            if (useWalletBalance) {
+                if (order.getMember() == null) {
+                    throw new PaymentException("此單無會員資料，無法使用儲值金");
+                }
+                order.setWalletPortion(walletService.deductRemainingBalance(
+                        order.getMember().getUsername(), chargedAmount, null,
+                        "現場單 #" + order.getId() + " 消費扣款（儲值金＋" + paymentMethod.getDisplayName() + "）"));
+            }
         }
 
         // 匯款比照預約結帳的「待對帳」機制——
@@ -179,10 +199,12 @@ public class WalkInPaymentService {
             throw new PaymentException("此單尚未結帳，無法退款");
         }
 
-        // 1. 若原本用儲值金付款，退回會員儲值餘額（退實際扣款金額，不是帳面未打折總額）
-        if (order.getPaymentMethod() == PaymentMethod.WALLET
-                && order.getMember() != null) {
-            int refundAmount = order.getChargedAmount() != null ? order.getChargedAmount() : order.getTotalAmount();
+        // 1. 若原本用儲值金付款，退回會員儲值餘額（退實際扣款金額，不是帳面未打折總額）；
+        //    儲值金＋其他付款只退扣掉的儲值金，其餘由店家退現金
+        int refundAmount = order.getPaymentMethod() == PaymentMethod.WALLET
+                ? (order.getChargedAmount() != null ? order.getChargedAmount() : order.getTotalAmount())
+                : order.getWalletPortion();
+        if (refundAmount > 0 && order.getMember() != null) {
             walletService.refund(
                     order.getMember().getUsername(),
                     refundAmount,

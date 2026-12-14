@@ -290,7 +290,8 @@ public class PaymentMvcController {
         try {
             var result = paymentService.checkout(appointmentId, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKOUT", "預約 #" + appointmentId,
-                    req.getPaymentMethod() != null ? req.getPaymentMethod().name() : null);
+                    req.getPaymentMethod() != null
+                            ? (req.isUseWalletBalance() ? "WALLET+" : "") + req.getPaymentMethod().name() : null);
 
             CheckoutPageSupport.addWeightUpdateReminder(redirectAttributes,
                     appointmentQueryService.getPetForAppointment(appointmentId));

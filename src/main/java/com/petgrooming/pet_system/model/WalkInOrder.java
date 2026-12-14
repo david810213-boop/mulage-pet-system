@@ -81,6 +81,21 @@ public class WalkInOrder {
     @Column(name = "payment_time")
     private LocalDateTime paymentTime;
 
+    // 儲值金不夠時先扣光餘額、差額用 paymentMethod（現金／LINE Pay）收：這裡記扣掉的儲值金
+    @Column(name = "wallet_portion", nullable = false, columnDefinition = "int default 0")
+    @Builder.Default
+    private int walletPortion = 0;
+
+    /** 付款方式顯示文字；儲值金＋其他付款時寫成「儲值金 $X＋現金」。 */
+    public String paymentLabel() {
+        if (paymentMethod == null) {
+            return null;
+        }
+        return walletPortion > 0
+                ? "儲值金 $" + walletPortion + "＋" + paymentMethod.getDisplayName()
+                : paymentMethod.getDisplayName();
+    }
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
