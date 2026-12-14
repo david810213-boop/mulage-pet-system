@@ -66,9 +66,10 @@ public class WalletService {
         recordTransaction(wallet, WalletTransactionType.DEPOSIT, amount,
                 req.getNote() != null ? req.getNote() : "儲值 $" + amount);
 
-        // 3. 村民優惠方案：單筆儲值落在村民級距（5,000～7,999）每次都贈點
+        // 3. 村民優惠方案：單筆儲值落在村民級距（5,000～7,999）時贈點；
+        //    普卡以上的會員卡還在有效期內就不送，店家認定已有折扣不再重複優惠
         MemberCardTier newTier = MemberCardTier.fromAmount(amount);
-        if (newTier == MemberCardTier.VILLAGE) {
+        if (newTier == MemberCardTier.VILLAGE && !hasActiveDiscountCard(wallet)) {
             wallet.setBalance(wallet.getBalance() + StoreRules.VILLAGE_DEPOSIT_BONUS);
             recordTransaction(wallet, WalletTransactionType.DEPOSIT_BONUS, StoreRules.VILLAGE_DEPOSIT_BONUS,
                     "村民優惠方案贈點 $" + StoreRules.VILLAGE_DEPOSIT_BONUS);
@@ -110,6 +111,24 @@ public class WalletService {
                 .build();
         txRepository.save(tx);
         walletRepository.save(wallet);
+    }
+
+    /**
+     * 儲值金＋其他付款：扣光目前餘額，回傳扣掉的金額，差額由呼叫端用其他付款方式收。
+     * 餘額足夠付全額時不走這條路，請改用儲值金付款（才有會員折扣）。
+     */
+    @Transactional
+    public int deductRemainingBalance(String username, int due, Long appointmentId, String note) {
+        Wallet wallet = lockWallet(username);
+        int balance = wallet.getBalance();
+        if (balance <= 0) {
+            throw new WalletException("這位會員沒有儲值金餘額可以使用");
+        }
+        if (balance >= due) {
+            throw new WalletException("儲值金餘額足夠支付全額，請直接選「儲值金」付款");
+        }
+        deduct(username, balance, appointmentId, note);
+        return balance;
     }
 
     // ── 退款補回儲值金（僅限原本用儲值金付款的訂單退款時呼叫）──────────────
@@ -230,10 +249,14 @@ public class WalletService {
     //   ④ 卡還有效、本次等級 < 目前等級：等級與期限都不變（不會因為小額儲值被降級，
     //      也不會用小額儲值延長高等級的期限）。
     // 例：2026-09-30 儲值 15,000 → 金卡 9 折，到 2027-09-29
-    //     2026-10-30 再儲 5,000 → 維持金卡 9 折，期限仍是 2027-09-29（④），另贈 200 元
+    //     2026-10-30 再儲 5,000 → 維持金卡 9 折，期限仍是 2027-09-29（④），不另贈 200 元
     //     2026-10-30 改儲 50,000 → 升 VIP 85 折，期限重算到 2027-10-29（③）
     //   ⑤ 村民優惠方案沒有折扣，所以「沒有期限」（到期日留空）；
     //      到期日是「起算日＋1 年－1 天」（9/30 儲值 → 隔年 9/29）。
+    private static boolean hasActiveDiscountCard(Wallet wallet) {
+        return wallet.isCardActive() && wallet.getCardTier().ordinal() > MemberCardTier.VILLAGE.ordinal();
+    }
+
     private void applyTierRule(Wallet wallet, MemberCardTier newTier) {
         if (newTier == MemberCardTier.NONE) return;
 

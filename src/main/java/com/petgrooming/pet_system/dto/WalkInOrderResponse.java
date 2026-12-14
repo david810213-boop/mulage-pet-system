@@ -90,7 +90,7 @@ public class WalkInOrderResponse {
         res.setNote(o.getNote());
         res.setCreatedAt(o.getCreatedAt());
         res.setPaid(o.isPaid());
-        res.setPaymentMethodLabel(o.getPaymentMethod() != null ? o.getPaymentMethod().getDisplayName() : null);
+        res.setPaymentMethodLabel(o.paymentLabel() != null ? o.paymentLabel() : null);
         res.setPaymentTime(o.getPaymentTime());
         res.setPendingWireTransfer(
                 o.getPaymentMethod() == PaymentMethod.WIRE_TRANSFER

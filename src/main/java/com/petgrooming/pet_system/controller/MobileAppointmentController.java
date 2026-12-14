@@ -508,7 +508,8 @@ public class MobileAppointmentController {
 
     @PostMapping("/appointments/{id}/checkout")
     public String checkoutSubmit(@PathVariable Long id,
-            @RequestParam(required = false) PaymentMethod paymentMethod, RedirectAttributes redirectAttributes,
+            @RequestParam(required = false) PaymentMethod paymentMethod,
+            @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -520,9 +521,10 @@ public class MobileAppointmentController {
         try {
             CheckoutRequest req = new CheckoutRequest();
             req.setPaymentMethod(paymentMethod);
+            req.setUseWalletBalance(useWalletBalance);
             var result = paymentService.checkout(id, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKOUT", "預約 #" + id,
-                    paymentMethod.name() + "（手機版）");
+                    (useWalletBalance ? "WALLET+" : "") + paymentMethod.name() + "（手機版）");
 
             // 跟網頁版一樣：狗狗還沒鎖定固定套餐的話，結帳完提醒更新體重
             try {

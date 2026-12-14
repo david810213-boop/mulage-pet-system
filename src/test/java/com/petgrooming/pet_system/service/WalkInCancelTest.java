@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.petgrooming.pet_system.dto.DepositRequest;
 import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.exception.PaymentException;
@@ -26,6 +27,7 @@ class WalkInCancelTest extends IntegrationTestBase {
     @Autowired private RetailProductService retailProductService;
     @Autowired private WalkInOrderRepository walkInOrderRepository;
     @Autowired private TestData testData;
+    @Autowired private WalletService walletService;
 
     @Test
     void unpaidRetailOnlyOrderCanBeCancelledWithoutTouchingStock() {
@@ -66,8 +68,34 @@ class WalkInCancelTest extends IntegrationTestBase {
         assertThat(stock(product)).isEqualTo(10);
     }
 
+    @Test
+    void walletPlusCashUsesUpBalanceAndRefundReturnsIt() {
+        String member = testData.customer().getUsername();
+        DepositRequest deposit = new DepositRequest();
+        deposit.setAmount(15000);
+        walletService.deposit(member, deposit);
+        walletService.deduct(member, 14900, null, "測試消費");
+        RetailProduct product = product();
+        Long id = retailOnlyOrder(product, 3, member);
+
+        walkInPaymentService.checkout(id, PaymentMethod.CASH, true, staff());
+
+        var order = walkInOrderRepository.findById(id).orElseThrow();
+        assertThat(order.getWalletPortion()).isEqualTo(100);
+        assertThat(order.paymentLabel()).isEqualTo("儲值金 $100＋現金");
+        assertThat(walletService.getWallet(member).getBalance()).isZero();
+
+        walkInPaymentService.refund(id, staff());
+        assertThat(walletService.getWallet(member).getBalance()).isEqualTo(100);
+    }
+
     private Long retailOnlyOrder(RetailProduct product, int qty) {
+        return retailOnlyOrder(product, qty, null);
+    }
+
+    private Long retailOnlyOrder(RetailProduct product, int qty, String member) {
         WalkInOrderCreateRequest req = new WalkInOrderCreateRequest();
+        req.setMemberUsername(member);
         req.setPetName("零售客");
         req.setItems(new ArrayList<>());
         WalkInOrderCreateRequest.RetailItem line = new WalkInOrderCreateRequest.RetailItem();
