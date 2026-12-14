@@ -360,10 +360,11 @@ public class WalkInOrderMvcController {
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/{id}/checkout")
     public String checkout(@PathVariable Long id,
-                           @RequestParam PaymentMethod paymentMethod, RedirectAttributes ra,
+                           @RequestParam PaymentMethod paymentMethod,
+                           @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes ra,
                            @CurrentUser User user) {
         try {
-            var result = walkInPaymentService.checkout(id, paymentMethod, user.getUsername());
+            var result = walkInPaymentService.checkout(id, paymentMethod, useWalletBalance, user.getUsername());
             operationLogService.log(user, "WALKIN", "CHECKOUT", "現場單 #" + result.getId(),
                     result.getPaymentMethodLabel());
             ra.addFlashAttribute("successMsg",

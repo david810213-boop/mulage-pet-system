@@ -199,6 +199,86 @@ class CheckoutTest extends IntegrationTestBase {
         assertThat(balanceOf(customer)).isEqualTo(15000 - 900);
     }
 
+    @Test
+    void walletPlusCashUsesUpBalanceAtListPrice() {
+        User staff = testData.staff();
+        User customer = customerWithGoldBalance(600);
+        Appointment appointment = readyForCheckout(customer, "CAT", item(1000, PerformanceCategory.OTHER));
+
+        TransactionResponse tx = paymentService.checkout(appointment.getId(), splitPay(PaymentMethod.CASH),
+                staff.getUsername());
+
+        assertThat(tx.getFinalAmount()).isEqualTo(1000); // 店家規定：補差額照原價，不打會員折扣
+        assertThat(tx.getWalletPortion()).isEqualTo(600);
+        assertThat(tx.paymentLabel()).isEqualTo("儲值金 $600＋現金");
+        assertThat(balanceOf(customer)).isZero();
+        assertThat(appointmentRepository.findById(appointment.getId()).orElseThrow().isPaid()).isTrue();
+    }
+
+    @Test
+    void refundOfWalletPlusCashReturnsOnlyTheWalletPortion() {
+        User staff = testData.staff();
+        User customer = customerWithGoldBalance(600);
+        Appointment appointment = readyForCheckout(customer, "CAT", item(1000, PerformanceCategory.OTHER));
+        paymentService.checkout(appointment.getId(), splitPay(PaymentMethod.LINE_PAY), staff.getUsername());
+
+        paymentService.refund(appointment.getId(), staff.getUsername());
+
+        assertThat(balanceOf(customer)).isEqualTo(600);
+    }
+
+    @Test
+    void walletPlusCashIsRefusedWhenBalanceCoversTheBill() {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(15000));
+        Appointment appointment = readyForCheckout(customer, "CAT", item(1000, PerformanceCategory.OTHER));
+
+        assertThatThrownBy(() -> paymentService.checkout(appointment.getId(), splitPay(PaymentMethod.CASH),
+                staff.getUsername()))
+                .isInstanceOf(WalletException.class)
+                .hasMessageContaining("足夠");
+        assertThat(balanceOf(customer)).isEqualTo(15000);
+        assertThat(appointmentRepository.findById(appointment.getId()).orElseThrow().isPaid()).isFalse();
+    }
+
+    @Test
+    void walletPlusWireTransferIsRefused() {
+        User staff = testData.staff();
+        User customer = customerWithGoldBalance(600);
+        Appointment appointment = readyForCheckout(customer, "CAT", item(1000, PerformanceCategory.OTHER));
+
+        assertThatThrownBy(() -> paymentService.checkout(appointment.getId(), splitPay(PaymentMethod.WIRE_TRANSFER),
+                staff.getUsername()))
+                .isInstanceOf(PaymentException.class);
+        assertThat(balanceOf(customer)).isEqualTo(600);
+    }
+
+    @Test
+    void customerCannotUseWalletPlusCash() {
+        User customer = customerWithGoldBalance(600);
+        Appointment appointment = readyForCheckout(customer, "CAT", item(1000, PerformanceCategory.OTHER));
+
+        assertThatThrownBy(() -> paymentService.checkout(appointment.getId(), splitPay(PaymentMethod.CASH),
+                customer.getUsername()))
+                .isInstanceOf(PaymentException.class);
+        assertThat(balanceOf(customer)).isEqualTo(600);
+    }
+
+    /** 金卡會員，儲值後消費到只剩指定餘額。 */
+    private User customerWithGoldBalance(int balance) {
+        User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(15000));
+        walletService.deduct(customer.getUsername(), 15000 - balance, null, "測試消費");
+        return customer;
+    }
+
+    private static CheckoutRequest splitPay(PaymentMethod method) {
+        CheckoutRequest req = pay(method);
+        req.setUseWalletBalance(true);
+        return req;
+    }
+
     private Appointment readyForCheckout(User customer, String petType, GroomingItem item) {
         return appointmentRepository.save(Appointment.builder()
                 .user(customer)

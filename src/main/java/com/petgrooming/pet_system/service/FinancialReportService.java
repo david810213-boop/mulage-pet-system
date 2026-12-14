@@ -188,7 +188,7 @@ public class FinancialReportService {
                 .outstandingWalletBalance(walletRepository.sumBalance())
                 .seriesUnit(ChronoUnit.DAYS.between(period.from(), period.to()) < DAILY_MAX_DAYS ? "日" : "月")
                 .series(series(orders, period))
-                .paymentMethods(slices(orders, o -> o.method() != null ? o.method().getDisplayName() : "其他"))
+                .paymentMethods(paymentMethodSlices(orders))
                 .sources(slices(orders, PaidOrder::source))
                 .walletFlows(walletFlows(all, topUps, period.to()))
                 .discounts(discountSummary(orders, start))
@@ -236,6 +236,26 @@ public class FinancialReportService {
                 .toList();
     }
 
+    // 儲值金＋其他付款的單拆開算：扣掉的儲值金歸「儲值金」，差額歸實際付款方式
+    private static List<FinancialPeriodReport.Slice> paymentMethodSlices(List<PaidOrder> orders) {
+        Map<String, Integer> sums = new LinkedHashMap<>();
+        for (PaidOrder o : orders) {
+            if (o.method() == null) {
+                sums.merge("其他", o.amount(), Integer::sum);
+                continue;
+            }
+            if (o.walletPortion() > 0) {
+                sums.merge(PaymentMethod.WALLET.getDisplayName(), o.walletPortion(), Integer::sum);
+            }
+            sums.merge(o.method().getDisplayName(), o.amount() - o.walletPortion(), Integer::sum);
+        }
+        return sums.entrySet().stream()
+                .filter(e -> e.getValue() != 0)
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .map(e -> new FinancialPeriodReport.Slice(e.getKey(), e.getValue()))
+                .toList();
+    }
+
     // 最近幾個月（到所選期間的月份為止）每月儲值收進多少、儲值金用掉多少；系統上線前的空月份不列
     private static List<FinancialPeriodReport.WalletFlow> walletFlows(List<PaidOrder> orders, List<TopUpRequest> topUps,
                                                                      LocalDate until) {
@@ -271,7 +291,8 @@ public class FinancialReportService {
      * 零售營收以售價加總；零售成本以商品「目前」進貨單價估算（賣出當下沒有成本快照，因此是近似值）。
      */
     private record PaidOrder(String source, String code, LocalDateTime paidAt, PaymentMethod method,
-                             int baseAmount, int amount, String handledBy, int retailRevenue, int retailCost) {
+                             int baseAmount, int amount, String handledBy, int retailRevenue, int retailCost,
+                             int walletPortion) {
 
         /** 實收低於帳面金額時，回傳實收占帳面的百分比（四捨五入到整數）；沒有折扣時回傳空值。 */
         Optional<Integer> discountPercent() {
@@ -286,16 +307,25 @@ public class FinancialReportService {
         }
 
         int walletAmount() {
-            return method == PaymentMethod.WALLET ? amount : 0;
+            return method == PaymentMethod.WALLET ? amount : walletPortion;
         }
 
         int nonWalletAmount() {
-            return method == PaymentMethod.WALLET ? 0 : amount;
+            return amount - walletAmount();
+        }
+
+        String methodLabel() {
+            if (method == null) {
+                return "—";
+            }
+            return walletPortion > 0
+                    ? "儲值金 $" + walletPortion + "＋" + method.getDisplayName()
+                    : method.getDisplayName();
         }
 
         FinancialReportResponse.RevenueDetailLine toDetailLine() {
             return new FinancialReportResponse.RevenueDetailLine(source, code, paidAt,
-                    method != null ? method.getDisplayName() : "—", method == PaymentMethod.WALLET, amount, handledBy);
+                    methodLabel(), method == PaymentMethod.WALLET, amount, handledBy);
         }
     }
 
@@ -318,7 +348,8 @@ public class FinancialReportService {
                     t.getAppointment() != null ? String.format("AP%03d", t.getAppointment().getId()) : "—",
                     t.getPaymentTime(), t.getPaymentMethod(), t.getBaseAmount(), t.getFinalAmount(), t.getHandledBy(),
                     retailItems.stream().mapToInt(AppointmentItem::getPrice).sum(),
-                    estimatedCost(retailItems.stream().map(AppointmentItem::getRetailProductId).toList(), retailUnitCosts)));
+                    estimatedCost(retailItems.stream().map(AppointmentItem::getRetailProductId).toList(), retailUnitCosts),
+                    t.getWalletPortion()));
         }
         for (WalkInOrder w : walkInOrderRepository.findAll()) {
             if (!w.isPaid() || w.getPaymentTime() == null) continue;
@@ -327,7 +358,8 @@ public class FinancialReportService {
             orders.add(new PaidOrder("現場開單", "現場單#" + w.getId(), w.getPaymentTime(), w.getPaymentMethod(),
                     w.getTotalAmount(), w.getChargedAmount() != null ? w.getChargedAmount() : w.getTotalAmount(), w.getCreatedBy(),
                     retailItems.stream().mapToInt(WalkInOrderItem::getPrice).sum(),
-                    estimatedCost(retailItems.stream().map(WalkInOrderItem::getRetailProductId).toList(), retailUnitCosts)));
+                    estimatedCost(retailItems.stream().map(WalkInOrderItem::getRetailProductId).toList(), retailUnitCosts),
+                    w.getWalletPortion()));
         }
         // 店家規定（2026-11-18）：沒收的訂金與臨時取消扣的儲值金算營業收入，以取消時間計
         for (Appointment a : appointmentRepository.findCancellationIncomeBetween(ALL_TIME, LocalDateTime.now())) {
@@ -335,12 +367,12 @@ public class FinancialReportService {
             if (a.getDepositForfeitedAmount() > 0) {
                 orders.add(new PaidOrder(CANCELLATION, code + " 訂金不退", a.getCancelledAt(),
                         PaymentMethod.WIRE_TRANSFER, a.getDepositForfeitedAmount(), a.getDepositForfeitedAmount(),
-                        a.getCancelledBy(), 0, 0));
+                        a.getCancelledBy(), 0, 0, 0));
             }
             if (a.getLateCancelCharge() != null && a.getLateCancelCharge() > 0) {
                 orders.add(new PaidOrder(CANCELLATION, code + " 臨時取消扣款", a.getCancelledAt(),
                         PaymentMethod.WALLET, a.getLateCancelCharge(), a.getLateCancelCharge(),
-                        a.getCancelledBy(), 0, 0));
+                        a.getCancelledBy(), 0, 0, 0));
             }
         }
         return orders;

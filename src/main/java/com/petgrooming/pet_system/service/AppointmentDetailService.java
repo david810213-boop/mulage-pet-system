@@ -81,7 +81,7 @@ public class AppointmentDetailService {
         }
         // 帳面總額（totalAmount）與實收金額（chargedAmount）分開顯示，顧客才看得出打了多少折
         transaction.ifPresent(tx -> detail
-                .paymentMethodLabel(tx.getPaymentMethod() != null ? tx.getPaymentMethod().getDisplayName() : null)
+                .paymentMethodLabel(tx.paymentLabel() != null ? tx.paymentLabel() : null)
                 .paymentTime(tx.getPaymentTime())
                 .handledBy(staffView ? tx.getHandledBy() : null)
                 .chargedAmount(tx.getFinalAmount()));
