@@ -144,8 +144,8 @@ class WalletServiceTest extends IntegrationTestBase {
         });
 
         assertThat(result.failures()).isEmpty();
-        // 5 筆儲值各 5000 ＋ 村民方案贈點 200，5 筆扣款各 1000
-        assertThat(balanceOf(customer)).isEqualTo(30000 + 5 * 5200 - 5 * 1000);
+        // 5 筆儲值各 5000（鑽石卡有效期內不贈村民點數），5 筆扣款各 1000
+        assertThat(balanceOf(customer)).isEqualTo(30000 + 5 * 5000 - 5 * 1000);
     }
 
     /** 同一交易內對同一錢包先後加鎖兩次（例如儲值後立刻扣款），兩次的異動都必須保留。 */
