@@ -260,15 +260,11 @@ public class MobileAppointmentController {
         if (user == null) {
             return "redirect:/auth/login";
         }
-        if (itemCodes == null || itemCodes.isEmpty()) {
-            redirectAttributes.addFlashAttribute("toastError", "請至少勾選一個服務項目");
-            return "redirect:/m/appointments/" + id + "/checkin";
-        }
         try {
             appointmentCheckInService.confirmCheckinOrder(id, itemCodes, parseStaffIds(operatorStaffIds),
                     parseStaffIds(operatorStaffIds2), user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKIN_ORDER", "預約 #" + id,
-                    String.join("、", itemCodes) + "（手機版）");
+                    (itemCodes != null ? String.join("、", itemCodes) : "固定組合") + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "已開單，可以開始服務了");
             return "redirect:/m/appointments/" + id;
         } catch (IllegalArgumentException | IllegalStateException e) {
