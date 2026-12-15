@@ -163,8 +163,10 @@ public class AppointmentMvcController {
         // 只顯示符合這隻寵物體型的項目（狗狗體重級距、貓咪毛髮分類），規則見 GroomingMenuFilter
         var pet = appointmentQueryService.getPetForAppointment(id);
         model.addAttribute("pet", pet); // 頁面上顯示鎖定套餐狀態＋解鎖按鈕要用
-        model.addAttribute("groomingItems", filterItemsForPetShape(
-                groomingItemService.getAllItems(), isExisting, target.getPetType(), pet));
+        var all = groomingItemService.getAllItems();
+        model.addAttribute("groomingItems", groomingMenuFilter.withLockedCombo(
+                filterItemsForPetShape(all, isExisting, target.getPetType(), pet), all, pet));
+        model.addAttribute("comboCodes", groomingMenuFilter.lockedComboCodes(pet)); // 固定組合預設勾好
         model.addAttribute("weightMissing", groomingMenuFilter.needsWeight(target.getPetType(), pet));
         model.addAttribute("staffList", userService.operatorOptions()); // 開單可選經手人
         return "appointments/checkin-order";
