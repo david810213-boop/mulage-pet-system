@@ -66,20 +66,24 @@ public class WalkInOrderService {
     public WalkInOrderResponse create(WalkInOrderCreateRequest req, String createdByUsername) {
         boolean hasServiceItems = req.getItems() != null && !req.getItems().isEmpty();
         boolean hasRetailItems = req.getRetailItems() != null && !req.getRetailItems().isEmpty();
-        if (!hasServiceItems && !hasRetailItems) {
-            throw new PaymentException("請至少加入一個美容項目或零售商品");
-        }
         User creator = userRepository.findByUsername(createdByUsername).orElse(null);
         WalkInOrder order = newOrder(req, creator);
-        if (hasServiceItems) {
-            Pet pet = petComboLockService.findPet(order.getMember(), req.getPetName()).orElse(null);
+        Pet pet = petComboLockService.findPet(order.getMember(), req.getPetName()).orElse(null);
+        // 綁定固定組合的毛孩，沒勾任何項目也能開單：送出時整組自動帶入
+        List<GroomingItem> comboItems = petComboLockService.activeComboItems(pet);
+        if (!hasServiceItems && !hasRetailItems && comboItems.isEmpty()) {
+            throw new PaymentException("請至少加入一個美容項目或零售商品");
+        }
+        if (hasServiceItems || !comboItems.isEmpty()) {
             Map<Long, Integer> locked = petComboLockService.lockedPrices(pet);
             List<GroomingItem> added = new ArrayList<>();
-            req.getItems().forEach(line -> added.add(addServiceItem(order, line, pet, req.getPetName(), locked)));
+            if (hasServiceItems) {
+                req.getItems().forEach(line -> added.add(addServiceItem(order, line, pet, req.getPetName(), locked)));
+            }
             // 固定組合一律帶入（店員核對時可以再移除），照鎖定時的固定價
             Set<Long> present = order.getItems().stream().map(WalkInOrderItem::getGroomingItemId)
                     .filter(Objects::nonNull).collect(Collectors.toSet());
-            for (GroomingItem comboItem : petComboLockService.activeComboItems(pet)) {
+            for (GroomingItem comboItem : comboItems) {
                 if (!present.contains(comboItem.getId())) {
                     added.add(addServiceItem(order, serviceLine(comboItem), pet, req.getPetName(), locked));
                 }
