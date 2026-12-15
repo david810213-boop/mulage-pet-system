@@ -6,7 +6,12 @@ import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.DogWeightTier;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 服務項目菜單篩選：網頁版與手機版的開單、結帳、現場單共用同一套規則，避免改一邊漏改另一邊。
@@ -103,6 +108,64 @@ public class GroomingMenuFilter {
                     return true;
                 })
                 .toList();
+    }
+
+    /**
+     * 開單頁用：毛孩有固定組合時，組合裡的項目一律出現在選單（加購的體型級距跟毛孩不同也一樣），
+     * 價格換成鎖定的固定價，讓畫面金額跟實際開單一致。沒有固定組合時原樣回傳。
+     */
+    public List<GroomingItemResponse> withLockedCombo(List<GroomingItemResponse> menu,
+            List<GroomingItemResponse> all, PetResponse pet) {
+        Map<Long, Integer> lockedPrices = lockedPrices(pet);
+        if (lockedPrices.isEmpty()) return menu;
+        List<GroomingItemResponse> result = new ArrayList<>();
+        Set<Long> present = new HashSet<>();
+        for (GroomingItemResponse item : menu) {
+            present.add(item.getId());
+            Integer price = lockedPrices.get(item.getId());
+            result.add(price != null ? withPrice(item, price) : item);
+        }
+        for (GroomingItemResponse item : all) {
+            Integer price = lockedPrices.get(item.getId());
+            if (price != null && present.add(item.getId())) result.add(withPrice(item, price));
+        }
+        return result;
+    }
+
+    /** 固定組合裡的項目代碼，開單頁預設勾選用；沒有固定組合時是空集合。 */
+    public Set<String> lockedComboCodes(PetResponse pet) {
+        Set<String> codes = new HashSet<>();
+        if (pet == null || pet.getLockedGroomingItemId() == null) return codes;
+        pet.getLockedItems().forEach(i -> codes.add(i.itemCode()));
+        return codes;
+    }
+
+    private static Map<Long, Integer> lockedPrices(PetResponse pet) {
+        Map<Long, Integer> prices = new LinkedHashMap<>();
+        if (pet == null || pet.getLockedGroomingItemId() == null) return prices;
+        pet.getLockedItems().forEach(i -> prices.put(i.groomingItemId(), i.price()));
+        return prices;
+    }
+
+    private static GroomingItemResponse withPrice(GroomingItemResponse item, int price) {
+        GroomingItemResponse copy = new GroomingItemResponse();
+        copy.setId(item.getId());
+        copy.setItemCode(item.getItemCode());
+        copy.setName(item.getName());
+        copy.setDescription(item.getDescription());
+        copy.setPrice((double) price);
+        copy.setBookable(item.isBookable());
+        copy.setPerformanceCategory(item.getPerformanceCategory());
+        copy.setPoints(item.getPoints());
+        copy.setRequiresExistingCustomer(item.isRequiresExistingCustomer());
+        copy.setApplicablePetType(item.getApplicablePetType());
+        copy.setCatCoatCategory(item.getCatCoatCategory());
+        copy.setDogWeightTier(item.getDogWeightTier());
+        copy.setDogCoatLength(item.getDogCoatLength());
+        copy.setIsPackage(item.getIsPackage());
+        copy.setDiscountEligible(item.isDiscountEligible());
+        copy.setTierAddon(item.isTierAddon());
+        return copy;
     }
 
     /** 狗狗沒有鎖定固定套餐、又還沒填體重時，無法判斷適用的套餐，頁面須提醒店員先填寫體重。 */

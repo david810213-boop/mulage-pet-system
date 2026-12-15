@@ -168,7 +168,8 @@
 
     form.addEventListener("submit", function (e) {
       var any = Array.prototype.some.call(boxes, function (b) { return b.checked; });
-      if (!any) {
+      // 已綁定固定組合的毛孩，沒勾項目也能送出，整組由後端照固定價帶入
+      if (!any && !document.getElementById("lockBox")) {
         e.preventDefault();
         err.hidden = false;
         return;

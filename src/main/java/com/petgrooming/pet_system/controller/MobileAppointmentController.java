@@ -15,7 +15,6 @@ import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
-import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
@@ -49,9 +48,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 員工手機版的預約流程：預約詳情、確認／開始／結束服務／取消／匯款確認／退款、到店開單、核對、改項目、結帳。
@@ -229,14 +228,17 @@ public class MobileAppointmentController {
         }
         boolean isExisting = appointmentQueryService.isExistingCustomerPet(id);
         PetResponse pet = appointmentQueryService.getPetForAppointment(id);
-        List<GroomingItemResponse> items = groomingMenuFilter.filterForPetShape(
-                groomingItemService.getAllItems(), isExisting, a.getPetType(), pet);
+        List<GroomingItemResponse> all = groomingItemService.getAllItems();
+        List<GroomingItemResponse> items = groomingMenuFilter.withLockedCombo(
+                groomingMenuFilter.filterForPetShape(all, isExisting, a.getPetType(), pet), all, pet);
         model.addAttribute("weightMissing", groomingMenuFilter.needsWeight(a.getPetType(), pet));
 
         // 顧客預約時選的項目，開單頁預設幫忙勾好，店員只要改有變動的部分
-        Set<String> preselected = a.getSelectedItems() == null ? Set.of()
-                : a.getSelectedItems().stream().map(GroomingItem::getItemCode)
-                        .collect(Collectors.toSet());
+        // 有固定組合時，組合裡的項目也一起勾好
+        Set<String> preselected = new HashSet<>(groomingMenuFilter.lockedComboCodes(pet));
+        if (a.getSelectedItems() != null) {
+            a.getSelectedItems().forEach(i -> preselected.add(i.getItemCode()));
+        }
 
         model.addAttribute("user", user);
         model.addAttribute("a", a);
@@ -260,15 +262,11 @@ public class MobileAppointmentController {
         if (user == null) {
             return "redirect:/auth/login";
         }
-        if (itemCodes == null || itemCodes.isEmpty()) {
-            redirectAttributes.addFlashAttribute("toastError", "請至少勾選一個服務項目");
-            return "redirect:/m/appointments/" + id + "/checkin";
-        }
         try {
             appointmentCheckInService.confirmCheckinOrder(id, itemCodes, parseStaffIds(operatorStaffIds),
                     parseStaffIds(operatorStaffIds2), user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKIN_ORDER", "預約 #" + id,
-                    String.join("、", itemCodes) + "（手機版）");
+                    (itemCodes != null ? String.join("、", itemCodes) : "固定組合") + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "已開單，可以開始服務了");
             return "redirect:/m/appointments/" + id;
         } catch (IllegalArgumentException | IllegalStateException e) {

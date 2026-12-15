@@ -164,16 +164,20 @@ public class AppointmentCheckInService {
         if (appointment.isCheckinOrderConfirmed()) {
             throw new AppointmentException("此預約已開立過現場服務項目訂單，請至「補項目經手人」調整");
         }
-        if (itemCodes == null || itemCodes.isEmpty()) {
-            throw new AppointmentException("請至少選擇一項服務項目");
-        }
-
         Pet pet = petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null);
         Map<Long, Integer> locked = petComboLockService.lockedPrices(pet);
         List<GroomingItem> chosen = new ArrayList<>();
-        for (String code : itemCodes) {
-            chosen.add(groomingItemRepository.findByItemCode(code)
-                    .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到項目代碼：" + code)));
+        if (itemCodes == null || itemCodes.isEmpty()) {
+            // 綁定固定組合的毛孩，沒勾項目也能開單：整組照固定價帶入
+            chosen.addAll(petComboLockService.activeComboItems(pet));
+            if (chosen.isEmpty()) {
+                throw new AppointmentException("請至少選擇一項服務項目");
+            }
+        } else {
+            for (String code : itemCodes) {
+                chosen.add(groomingItemRepository.findByItemCode(code)
+                        .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到項目代碼：" + code)));
+            }
         }
         // 貓咪超重加價依毛孩檔案體重自動帶入（店員之後可以移除或改價），不計積分、不用選經手人
         catOverweightFeeService.feeToAdd(pet, chosen).ifPresent(chosen::add);

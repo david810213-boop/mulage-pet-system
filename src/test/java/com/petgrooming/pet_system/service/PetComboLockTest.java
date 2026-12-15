@@ -36,6 +36,7 @@ class PetComboLockTest extends IntegrationTestBase {
 
     @Autowired private PetComboLockService petComboLockService;
     @Autowired private AppointmentService appointmentService;
+    @Autowired private AppointmentCheckInService appointmentCheckInService;
     @Autowired private WalkInOrderService walkInOrderService;
     @Autowired private PetService petService;
     @Autowired private AppointmentRepository appointmentRepository;
@@ -115,6 +116,25 @@ class PetComboLockTest extends IntegrationTestBase {
 
         assertThatThrownBy(() -> walkInOrderService.create(req, testData.staff().getUsername()))
                 .hasMessageContaining("至少");
+    }
+
+    @Test
+    void checkInOrderWithNoPickedItemsUsesTheLockedCombo() {
+        User customer = testData.customer();
+        PetResponse dog = testData.dog(customer);
+        GroomingItem bath = item(1000, DogWeightTier.MEDIUM_SMALL, false);
+        GroomingItem ad = item(500, DogWeightTier.MEDIUM_SMALL, true);
+        petComboLockService.lockCombo(dog.getId(), List.of(
+                new ComboLine(bath.getId(), 950), new ComboLine(ad.getId(), 450)));
+        Appointment appointment = appointmentRepository.save(Appointment.builder()
+                .user(customer).petName(dog.getName()).petType("DOG")
+                .date(LocalDate.now()).startTime(LocalTime.of(11, 0)).endTime(LocalTime.of(14, 0))
+                .totalAmount(0).status(AppointmentStatus.CONFIRMED).build());
+
+        AppointmentResponse result = appointmentCheckInService.confirmCheckinOrder(
+                appointment.getId(), List.of(), testData.staff().getUsername());
+
+        assertThat(result.getTotalAmount()).isEqualTo(950 + 450);
     }
 
     @Test
