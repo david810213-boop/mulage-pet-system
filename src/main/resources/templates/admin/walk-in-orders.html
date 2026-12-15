@@ -463,7 +463,10 @@
         const coatDefined = isDog
           && (dogCoatType === 'SHORT' || dogCoatType === 'LONG' || dogCoatType === 'MEDIUM');
 
+        // 固定組合裡的項目一律可選（加購的體型級距跟毛孩不同也一樣），價格顯示鎖定的固定價
+        const comboPrices = lockedComboPrices(pet);
         return items.filter(function (item) {
+          if (comboPrices[item.id] !== undefined) return true;
           if (item.applicablePetType && String(item.applicablePetType).toUpperCase() !== petType) {
             return false;
           }
@@ -480,7 +483,20 @@
             return String(item.catCoatCategory).toUpperCase() === catCoatCategory;
           }
           return true;
+        }).map(function (item) {
+          return comboPrices[item.id] !== undefined
+            ? Object.assign({}, item, { price: comboPrices[item.id] })
+            : item;
         });
+      }
+
+      // 固定組合：groomingItemId → 鎖定的固定價；沒有固定組合時是空物件
+      function lockedComboPrices(pet) {
+        const prices = {};
+        if (pet && pet.lockedGroomingItemId && pet.lockedItems) {
+          pet.lockedItems.forEach(function (c) { prices[c.groomingItemId] = c.price; });
+        }
+        return prices;
       }
 
       // 選寵物之後，重新篩選「已經存在」的項目列
@@ -856,10 +872,11 @@
       // 「還沒有任何項目列」或「唯一一列項目還沒選任何東西」時才自動帶入，
       // 已經選過的列不會被覆蓋，尊重店員自己的判斷/已經做的選擇。
       function applySuggestedItem(pet) {
+        const rows = document.getElementById('itemRows').children;
+        if (applyLockedCombo(pet, rows)) return;
         const suggestedCode = suggestItemCodeForPet(pet);
         if (!suggestedCode) return;
 
-        const rows = document.getElementById('itemRows').children;
         if (rows.length === 0) {
           addItemRow();
         }
@@ -870,6 +887,27 @@
             unlockOtherItemsIfNeeded(select);
           }
         }
+      }
+
+      // 有固定組合時，整組項目各佔一列預先選好（只在還沒選任何項目時帶入，不覆蓋店員的選擇）
+      function applyLockedCombo(pet, rows) {
+        const combo = pet && pet.lockedGroomingItemId && pet.lockedItems ? pet.lockedItems : [];
+        if (combo.length === 0) return false;
+        const untouched = rows.length === 0
+          || (rows.length === 1 && !rows[0].querySelector('select[name="itemCodes"]').value);
+        if (!untouched) return true;
+        const needsOther = combo.some(function (c) {
+          return OTHER_ITEMS.some(function (i) { return i.id === c.groomingItemId; });
+        });
+        if (needsOther && !otherItemsUnlocked) {
+          otherItemsUnlocked = true;
+          refreshItemRowOptions(pet);
+        }
+        combo.forEach(function (c, idx) {
+          if (!rows[idx]) addItemRow(pet);
+          rows[idx].querySelector('select[name="itemCodes"]').value = c.itemCode;
+        });
+        return true;
       }
 
       // 選了下拉選單裡的寵物後，同步進真正會送出的欄位
