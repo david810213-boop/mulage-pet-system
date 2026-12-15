@@ -175,10 +175,6 @@ public class MobileWalkInController {
         req.setRetailItems(retailItems);
 
         String backToForm = "redirect:/m/walk-in/new" + safeQuery(backQuery);
-        if (items.isEmpty() && retailItems.isEmpty()) {
-            ra.addFlashAttribute("toastError", "請至少選一個服務項目或零售商品");
-            return backToForm;
-        }
         try {
             var result = walkInOrderService.create(req, user.getUsername());
             operationLogService.log(user, "WALKIN", "CREATE", "現場單 #" + result.getId(),

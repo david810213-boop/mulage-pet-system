@@ -253,7 +253,8 @@
       refresh();
 
       form.addEventListener("submit", function (e) {
-        if (refresh() === 0) { e.preventDefault(); err.hidden = false; return; }
+        // 已綁定固定組合的毛孩，沒勾項目也能送出，整組由後端自動帶入
+        if (refresh() === 0 && !document.querySelector(".lock-box")) { e.preventDefault(); err.hidden = false; return; }
         var btn = document.getElementById("submitBtn");
         btn.disabled = true;
         btn.textContent = "開單中…";
