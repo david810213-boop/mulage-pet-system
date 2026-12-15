@@ -175,6 +175,10 @@ public class MobileWalkInController {
         req.setRetailItems(retailItems);
 
         String backToForm = "redirect:/m/walk-in/new" + safeQuery(backQuery);
+        if (items.isEmpty() && retailItems.isEmpty() && !hasLockedCombo(req.getMemberUsername(), req.getPetName())) {
+            ra.addFlashAttribute("toastError", "請至少選一個服務項目或零售商品");
+            return backToForm;
+        }
         try {
             var result = walkInOrderService.create(req, user.getUsername());
             operationLogService.log(user, "WALKIN", "CREATE", "現場單 #" + result.getId(),
@@ -186,6 +190,13 @@ public class MobileWalkInController {
             ra.addFlashAttribute("toastError", "開單失敗：" + e.getMessage());
             return backToForm;
         }
+    }
+
+    // 綁定固定組合的毛孩，沒勾項目也能開單，整組由 WalkInOrderService 自動帶入
+    private boolean hasLockedCombo(String member, String petName) {
+        if (member == null) return false;
+        PetResponse pet = findPet(member, petName);
+        return pet != null && pet.getLockedGroomingItemId() != null;
     }
 
     /** 會員指定的毛孩（依名字比對）；沒指定或找不到時是 null。 */
