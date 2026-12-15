@@ -630,7 +630,9 @@
           .some(function (sel) { return sel.value !== ''; });
         const hasRetail = Array.from(document.querySelectorAll('select[name="retailProductIds"]'))
           .some(function (sel) { return sel.value !== ''; });
-        if (!hasService && !hasRetail) {
+        // 已綁定固定組合的毛孩，沒選項目也能送出，整組由後端自動帶入
+        const hasCombo = document.getElementById('lockedPetBanner').style.display === 'block';
+        if (!hasService && !hasRetail && !hasCombo) {
           alert('請至少選擇一個美容服務項目或零售商品');
           return false;
         }

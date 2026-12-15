@@ -84,6 +84,40 @@ class PetComboLockTest extends IntegrationTestBase {
     }
 
     @Test
+    void walkInOrderWithNoPickedItemsUsesTheLockedCombo() {
+        User customer = testData.customer();
+        PetResponse dog = testData.dog(customer);
+        GroomingItem bath = item(1000, DogWeightTier.MEDIUM_SMALL, false);
+        GroomingItem ad = item(500, DogWeightTier.MEDIUM_SMALL, true);
+        petComboLockService.lockCombo(dog.getId(), List.of(
+                new ComboLine(bath.getId(), 950), new ComboLine(ad.getId(), 450)));
+
+        WalkInOrderCreateRequest req = new WalkInOrderCreateRequest();
+        req.setMemberUsername(customer.getUsername());
+        req.setPetName(dog.getName());
+        req.setItems(new ArrayList<>());
+        req.setRetailItems(new ArrayList<>());
+        WalkInOrderResponse order = walkInOrderService.create(req, testData.staff().getUsername());
+
+        assertThat(order.getTotalAmount()).isEqualTo(950 + 450);
+    }
+
+    @Test
+    void walkInOrderWithoutComboStillNeedsAnItem() {
+        User customer = testData.customer();
+        PetResponse dog = testData.dog(customer);
+
+        WalkInOrderCreateRequest req = new WalkInOrderCreateRequest();
+        req.setMemberUsername(customer.getUsername());
+        req.setPetName(dog.getName());
+        req.setItems(new ArrayList<>());
+        req.setRetailItems(new ArrayList<>());
+
+        assertThatThrownBy(() -> walkInOrderService.create(req, testData.staff().getUsername()))
+                .hasMessageContaining("至少");
+    }
+
+    @Test
     void comboNeedsExactlyOnePackageAndUnlockClearsIt() {
         PetResponse dog = testData.dog(testData.customer());
         GroomingItem hc = item(800, DogWeightTier.MEDIUM_SMALL, true);
