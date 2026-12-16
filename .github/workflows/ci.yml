@@ -23,6 +23,11 @@ jobs:
           cache: maven
 
       - name: Build and test
+        env:
+          # 測試用的 MySQL 改從 AWS 的官方鏡像抓：Docker Hub 會對 GitHub 共用主機限流
+          TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX: public.ecr.aws/docker/library/
+          # Ryuk 負責清掉殘留容器，CI 主機用完即丟所以不需要，它也只放在 Docker Hub
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: mvn -B -ntp verify 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
       - name: Report results

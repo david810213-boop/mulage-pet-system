@@ -19,7 +19,8 @@ jobs:
     timeout-minutes: 20
     services:
       mysql:
-        image: mysql:9
+        # 官方映像的 AWS 鏡像：Docker Hub 會對 GitHub 共用主機限流，抓不到映像檔
+        image: public.ecr.aws/docker/library/mysql:9
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: petdb
