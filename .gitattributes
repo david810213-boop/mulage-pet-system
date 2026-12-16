@@ -1,0 +1,3 @@
+# Windows 取出時也維持 LF，否則 Git Bash 執行腳本會出錯；對照檔要逐字比對
+*.sh text eol=lf
+src/test/resources/golden/** text eol=lf
