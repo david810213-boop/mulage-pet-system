@@ -31,7 +31,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             <!doctype html>
             <html lang="zh-TW"><head><meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>操作太頻繁 | 慕沐村 Mulage pet</title></head>
+            <title>操作太頻繁</title></head>
             <body style="font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;padding:32px 16px;color:#2b2b2b;">
             <h2 style="margin:0 0 12px;">操作太頻繁</h2>
             <p>短時間內嘗試次數太多，請 10 分鐘後再試。</p>

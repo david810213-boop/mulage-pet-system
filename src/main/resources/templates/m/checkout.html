@@ -1,6 +1,6 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-Hant-TW">
-<head th:replace="~{m/fragments/app :: head('結帳 · 慕沐村')}"></head>
+<head th:replace="~{m/fragments/app :: head('結帳')}"></head>
 <body class="has-actionbar">
 <svg th:replace="~{m/fragments/app :: icons}"></svg>
 <th:block th:replace="~{m/fragments/app :: toasts}"></th:block>
@@ -85,7 +85,7 @@
     <div class="bank" id="bankInfo" hidden>
       <div>銀行 <b th:text="${bank.bankName}">國泰世華</b></div>
       <div>帳號 <b class="num" th:text="${bank.accountNumber}">0123-456-789</b></div>
-      <div>戶名 <b th:text="${bank.accountHolder}">慕沐村</b></div>
+      <div>戶名 <b th:text="${bank.accountHolder}">戶名</b></div>
       <img th:if="${bank.qrCodeUrl != null}" th:src="${bank.qrCodeUrl}" alt="匯款 QR Code" />
     </div>
     <label class="pay" th:if="${walletAmount != null}">

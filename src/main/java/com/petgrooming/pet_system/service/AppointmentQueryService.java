@@ -56,9 +56,7 @@ public class AppointmentQueryService {
     private final CompanySignatureRepository companySignatureRepository; // 契約副本
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
 
-    // 營業時間／時段格線（共用 BusinessHours，跟預設時段容量範本同一份）
-    private static final LocalTime OPENING = BusinessHours.OPENING;
-    private static final LocalTime CLOSING = BusinessHours.CLOSING;
+    private final StoreProfileService storeProfileService; // 營業時間
 
     // ── 查詢自己的預約 ────────────────────────────────────────────────────
     public List<AppointmentResponse> getMyAppointments(String username) {
@@ -199,11 +197,12 @@ public class AppointmentQueryService {
             return allSlots;
         }
 
-        LocalTime current = OPENING;
-        while (current.isBefore(CLOSING)) {
+        LocalTime current = storeProfileService.current().getOpeningTime();
+        LocalTime closing = storeProfileService.current().getClosingTime();
+        while (current.isBefore(closing)) {
             LocalTime next = current.plusMinutes(BusinessHours.SLOT_MINUTES);
-            if (next.isAfter(CLOSING))
-                next = CLOSING;
+            if (next.isAfter(closing))
+                next = closing;
 
             int booked = slotCapacityService.bookedCount(date, current);
             int capacity = slotCapacityService.getCapacity(date, current);

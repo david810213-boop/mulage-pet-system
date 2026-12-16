@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>編輯我的資料 | 慕沐村Mulage pet</title>
+    <title>編輯我的資料</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       body {
@@ -166,7 +167,7 @@
   </head>
   <body>
     <div class="idband">
-      <span><span class="dot"></span>mulage pet</span>
+      <span><span class="dot"></span><span data-store="englishName"></span></span>
       <span>編輯我的資料</span>
     </div>
 
@@ -188,7 +189,7 @@
     <div class="toast" id="toast"></div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.myProfile; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.myProfile; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
 
       const SOURCE_OPTIONS = [
@@ -304,7 +305,7 @@
         </div>
 
         <div class="field">
-          <label>您是從哪裡得知慕沐村的？ <span class="hint">（選填）</span></label>
+          <label>您是從哪裡得知${escapeHtml(window.STORE.shortName)}的？ <span class="hint">（選填）</span></label>
           <select id="source">
             <option value="">請選擇</option>
             ${SOURCE_OPTIONS.map(

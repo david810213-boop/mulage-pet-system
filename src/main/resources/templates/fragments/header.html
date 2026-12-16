@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
-    <link rel="shortcut icon" href="/favicon.svg?v=2" />
+    <link rel="icon" th:href="${@storeProfileService.current().faviconUrl}" />
+    <link rel="shortcut icon" th:href="${@storeProfileService.current().faviconUrl}" />
 
-    <title th:text="${title}">慕沐村 Mulage pet</title>
+    <title th:text="${title + ' | ' + @storeProfileService.current().displayName}">頁面標題</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,6 +16,9 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" th:href="@{/css/modernist.css}" />
+    <style th:if="${@storeProfileService.current().themeColor}" th:inline="text">
+      :root { --brand-deep: [[${@storeProfileService.current().themeDarkColor}]]; --brand-forest: [[${@storeProfileService.current().themeColor}]]; }
+    </style>
     <script th:src="@{/js/csrf.js(v=1)}"></script>
     <script th:src="@{/js/table-tools.js(v=2)}" defer></script>
   </head>

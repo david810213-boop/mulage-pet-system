@@ -18,6 +18,7 @@ import com.petgrooming.pet_system.service.LineBindService;
 import com.petgrooming.pet_system.service.MemberClaimService;
 import com.petgrooming.pet_system.service.MemberImportService;
 import com.petgrooming.pet_system.service.OperationLogService;
+import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.utils.CookieUtils;
 import com.petgrooming.pet_system.utils.JwtUtils;
@@ -64,14 +65,16 @@ public class LineAuthController {
     private final OperationLogService operationLogService;
     private final LineBindService lineBindService; // 店員綁定 LINE 用
     private final MemberClaimService memberClaimService;
+    private final StoreProfileService storeProfileService;
     private final ClaimAttemptLimiter claimAttemptLimiter; // 查詢／認領次數限制
 
     // 正式環境（HTTPS）務必在 Railway 環境變數設 COOKIE_SECURE=true；本機開發保持預設 false。
     @Value("${COOKIE_SECURE:false}")
     private boolean cookieSecure;
 
+    /** LINE Login 頻道 ID；沒有設定環境變數時，從店家設定的 LIFF ID 取得。 */
     @Value("${line.channel-id}")
-    private String channelId;
+    private String configuredChannelId;
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LineLoginRequest req,
@@ -87,8 +90,8 @@ public class LineAuthController {
         }
 
         // 2. 確認 token 是發給「我們的」LINE Login Channel，避免被其他應用程式的 token 冒用
-        if (!channelId.equals(verified.getAud())) {
-            log.warn("idToken aud 不符，預期: {}，實際: {}", channelId, verified.getAud());
+        if (!channelId().equals(verified.getAud())) {
+            log.warn("idToken aud 不符，預期: {}，實際: {}", channelId(), verified.getAud());
             throw new AuthException("idToken 不屬於本系統");
         }
 
@@ -121,10 +124,19 @@ public class LineAuthController {
         return ResponseEntity.ok(body);
     }
 
+    private String channelId() {
+        String id = configuredChannelId.isBlank()
+                ? storeProfileService.current().getLiffChannelId() : configuredChannelId.trim();
+        if (id.isEmpty()) {
+            throw new AuthException("店家還沒有設定 LINE 登入，請直接聯絡店家");
+        }
+        return id;
+    }
+
     private LineVerifyResponse verifyIdToken(String idToken) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("id_token", idToken);
-        form.add("client_id", channelId);
+        form.add("client_id", channelId());
 
         return restClient.post()
                 .uri(LINE_VERIFY_URL)
@@ -149,7 +161,7 @@ public class LineAuthController {
             log.warn("LINE idToken 驗證失敗（綁定流程）: {}", e.getMessage());
             throw new AuthException("LINE 登入驗證失敗，請重新開啟頁面再試一次");
         }
-        if (!channelId.equals(verified.getAud())) {
+        if (!channelId().equals(verified.getAud())) {
             throw new AuthException("idToken 不屬於本系統");
         }
 

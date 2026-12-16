@@ -1,7 +1,6 @@
 package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.config.StoreRules;
-import com.petgrooming.pet_system.config.BusinessHours;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
@@ -64,10 +63,7 @@ public class AppointmentService {
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
     private final OnlineBookingService onlineBookingService; // 顧客線上預約開關
     private final SignatureRecordService signatureRecordService; // 契約簽名留存
-
-    // 營業時間／時段格線（共用 BusinessHours）
-    private static final LocalTime OPENING = BusinessHours.OPENING;
-    private static final LocalTime CLOSING = BusinessHours.CLOSING;
+    private final StoreProfileService storeProfileService; // 營業時間與聯絡方式
 
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username) {
@@ -128,13 +124,13 @@ public class AppointmentService {
      * 任何人都不能預約過去的日期；顧客線上只能預約三日後的時段（店家公告《預約須知》），
      * 更近的時段請聯繫官方 LINE，由店員代客預約。
      */
-    private static void validateBookingDate(LocalDate date, boolean staffAssisted) {
+    private void validateBookingDate(LocalDate date, boolean staffAssisted) {
         if (date == null || date.isBefore(LocalDate.now())) {
             throw new AppointmentException("不能預約已經過去的日期，請重新選擇");
         }
         if (!staffAssisted && date.isBefore(earliestOnlineBookingDate())) {
             throw new AppointmentException("線上預約開放" + StoreRules.ONLINE_BOOKING_MIN_DAYS_AHEAD
-                    + "日後的時段，如需預約三日內的時段，請聯繫官方 LINE 客服或致電 0902-301-820，由專人協助安排");
+                    + "日後的時段，如需預約三日內的時段，請" + storeProfileService.current().getContactText() + "，由專人協助安排");
         }
     }
 
@@ -195,9 +191,11 @@ public class AppointmentService {
         if (closedDateService.isClosed(req.getDate())) {
             throw new AppointmentException("該日為公休日，恕不開放預約，請選擇其他日期");
         }
-        if (req.getStartTime().isBefore(OPENING) || req.getEndTime().isAfter(CLOSING)) {
+        LocalTime opening = storeProfileService.current().getOpeningTime();
+        LocalTime closing = storeProfileService.current().getClosingTime();
+        if (req.getStartTime().isBefore(opening) || req.getEndTime().isAfter(closing)) {
             throw new AppointmentException(
-                    "超出營業時間！請輸入 " + OPENING + " – " + CLOSING + " 之間的時間");
+                    "超出營業時間！請輸入 " + opening + " – " + closing + " 之間的時間");
         }
         if (!req.getEndTime().isAfter(req.getStartTime())) {
             throw new AppointmentException("結束時間必須晚於開始時間");

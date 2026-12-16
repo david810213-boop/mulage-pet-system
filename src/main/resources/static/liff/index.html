@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>慕沐村Mulage pet</title>
+    <title data-store="displayName">會員首頁</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,9 +11,10 @@
       rel="stylesheet"
     />
     <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <style>
-      /* 色票與字級：設計定案「慕沐村會員首頁改版提案 · 定案色票與字體」 */
+      /* 色票與字級：設計定案「會員首頁改版提案 · 定案色票與字體」 */
       :root {
         --page: #faf7f2;
         --card: #ffffff;
@@ -95,6 +96,7 @@
         letter-spacing: 4px;
         color: var(--ink-gold);
         white-space: nowrap;
+        text-transform: uppercase;
       }
       .greet-date {
         font-size: 13px;
@@ -484,9 +486,9 @@
   <body>
     <main class="page">
       <header class="brand">
-        <img src="/liff/mulage-logo-mark.png" alt="慕沐村" />
+        <img data-store-logo alt="" />
         <div class="brand-rule" aria-hidden="true">
-          <span class="l"></span><span class="t">MULAGE PET</span><span class="l"></span>
+          <span class="l"></span><span class="t" data-store="englishName"></span><span class="l"></span>
         </div>
       </header>
 
@@ -548,7 +550,7 @@
     </main>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.index; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.index; // 後台「店家設定」填的 LIFF ID
       // 距離上次服務超過這個天數、且沒有已排定的預約，毛孩卡片顯示「該洗澡囉」
       const BATH_REMINDER_DAYS = 30;
       const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];

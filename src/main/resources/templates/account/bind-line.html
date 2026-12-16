@@ -1,7 +1,7 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
   <head
-    th:replace="~{fragments/header :: common-head('綁定LINE | 慕沐村 Mulage pet')}"
+    th:replace="~{fragments/header :: common-head('綁定LINE')}"
   ></head>
 
   <body>
@@ -58,7 +58,10 @@
           </div>
         </div>
 
-        <div class="card" style="padding: 1.5rem;">
+        <div class="alert alert-error" th:unless="${bindUrl}">
+          還沒有設定「員工綁定 LINE」的 LIFF，請管理員先到「店家設定」填寫，才能用手機綁定。
+        </div>
+        <div class="card" style="padding: 1.5rem;" th:if="${bindUrl}">
           <p style="font-size: 13px; color: var(--brown-mid); line-height: 1.8; margin: 0 0 10px;">
             <strong>用 LINE 掃這個 QR Code</strong>（用 LINE 內建掃碼功能掃，會直接用 LINE 開啟，
             不會誤用一般瀏覽器打開導致綁定失敗），輸入上面的驗證碼：
@@ -82,13 +85,11 @@
           // 在瀏覽器端把 LIFF 連結畫成 QR Code。
           // 這個連結本身是固定的（綁定專用 LIFF App 網址），不會因為驗證碼改變
           // 而不同，所以不用等產生驗證碼才畫，頁面一載入就直接畫好。
-          // 網址由後端 application.yml 的 line.liff.bind-url 提供，放在 data 屬性裡讀取
+          // 網址來自後台「店家設定」，放在 data 屬性裡讀取
           const bindQrBox = document.getElementById("bindLineQrCode");
-          new QRCode(bindQrBox, {
-            text: bindQrBox?.dataset?.bindUrl || "",
-            width: 180,
-            height: 180,
-          });
+          if (bindQrBox) {
+            new QRCode(bindQrBox, { text: bindQrBox.dataset.bindUrl, width: 180, height: 180 });
+          }
         </script>
       </div>
     </div>

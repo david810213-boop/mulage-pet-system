@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>新客報到 | 慕沐村Mulage pet</title>
+    <title>新客報到</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       body {
@@ -237,14 +238,14 @@
   </head>
   <body>
     <div class="idband">
-      <span><span class="dot"></span>mulage pet</span>
+      <span><span class="dot"></span><span data-store="englishName"></span></span>
       <span>新客報到</span>
     </div>
 
     <div class="hero">
       <div class="rule"><span></span><em>welcome</em></div>
       <div class="greet" style="margin-top:10px;">
-        <b style="font-family:'Huninn','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif; font-size:18px; display:block; color:var(--primary-deep); margin-bottom:6px;">歡迎加入慕沐村</b>
+        <b style="font-family:'Huninn','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif; font-size:18px; display:block; color:var(--primary-deep); margin-bottom:6px;">歡迎加入<span data-store="shortName"></span></b>
         感謝您加入官方帳號！請先完成以下兩個步驟，就能開始為毛孩預約美容囉～
       </div>
     </div>
@@ -252,7 +253,7 @@
     <div id="loadingBox" class="loading">載入中...</div>
 
     <div class="steps-note" id="stepsNote" style="display: none;">
-      查無會員資料，歡迎第一次來慕沐村！請完成以下兩個步驟：
+      查無會員資料，歡迎第一次來<span data-store="shortName"></span>！請完成以下兩個步驟：
     </div>
 
     <div class="steps" id="stepsBox" style="display: none">
@@ -290,7 +291,7 @@
       <div id="gateStep">
         <div class="claim-title">請先輸入手機號碼</div>
         <div class="claim-desc">
-          曾經在慕沐村消費過的老客人，店家已經幫您建好資料，輸入手機號碼就能直接帶入，不用重新填寫。
+          曾經在<span data-store="shortName"></span>消費過的老客人，店家已經幫您建好資料，輸入手機號碼就能直接帶入，不用重新填寫。
         </div>
         <div class="claim-row">
           <input type="tel" id="claimPhone" inputmode="numeric" maxlength="12" placeholder="例如：0912345678" />
@@ -321,7 +322,7 @@
     </div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.newCustomer; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.newCustomer; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
 
       async function init() {

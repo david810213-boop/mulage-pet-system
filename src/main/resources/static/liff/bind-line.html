@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>綁定LINE | 慕沐村Mulage pet</title>
+    <title>綁定LINE</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       body {
@@ -153,7 +154,7 @@
     </div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.bindLine; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.bindLine; // 後台「店家設定」填的 LIFF ID
 
       async function init() {
         try {

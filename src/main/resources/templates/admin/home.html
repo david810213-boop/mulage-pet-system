@@ -1,7 +1,7 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
   <head
-    th:replace="~{fragments/header :: common-head('後台管理 | 慕沐村 Mulage pet')}"
+    th:replace="~{fragments/header :: common-head('後台管理')}"
   ></head>
   <body>
     <div class="page-wrapper">
@@ -36,8 +36,12 @@
           th:if="${errorMsg}"
           th:text="${errorMsg}"
         ></div>
+          <div class="alert alert-error" th:unless="${@storeProfileService.current().configured}">
+            還沒填過店家設定，請先到<a th:href="@{/admin/store-profile}">店家設定</a>填寫店名、營業時間與 LINE。
+          </div>
           <nav class="admin-nav" aria-label="管理後台區塊">
             <a th:href="@{/admin/report}" class="btn btn-outline nav-report">📊 財務報告</a>
+            <a th:href="@{/admin/store-profile}" class="btn btn-outline nav-report">🏠 店家設定</a>
             <a th:href="@{/admin/notification-settings}" class="btn btn-outline nav-report">🔔 LINE 通知設定</a>
             <a href="#online-booking" class="nav-link">🌐 線上預約</a>
             <a href="#first-visit" class="nav-link">🎁 首次體驗確認</a>

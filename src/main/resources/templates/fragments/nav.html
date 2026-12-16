@@ -17,8 +17,8 @@
       </button>
       <a href="/dashboard" class="nav-brand">
         <div class="nav-brand-info">
-          <div class="name">慕沐村</div>
-          <div class="latin">MULAGE PET</div>
+          <div class="name" th:text="${@storeProfileService.current().shortName}">店名</div>
+          <div class="latin" th:if="${@storeProfileService.current().englishName}" th:text="${#strings.toUpperCase(@storeProfileService.current().englishName)}">STORE</div>
         </div>
       </a>
 
@@ -87,6 +87,7 @@
           <div class="nav-cat-flyout">
             <div class="nav-cat-flyout-inner">
               <a href="/admin" class="nav-link">管理後台</a>
+              <a href="/admin/store-profile" class="nav-link">店家設定</a>
               <a href="/admin/notification-settings" class="nav-link">LINE 通知設定</a>
               <a href="/payments/bank-account" class="nav-link">匯款帳號設定</a>
               <a href="/payments/company-signature" class="nav-link">乙方簽名檔設定</a>

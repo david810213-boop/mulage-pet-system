@@ -34,6 +34,8 @@ public class DataSeedMigrationRunner implements ApplicationRunner {
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
                 .table("flyway_schema_history")
+                // 多店家重構與日常修改各用一段編號，編號較小的可能比較晚上線，見 docs/adr/0015-store-profile.md
+                .outOfOrder(true)
                 .load();
 
         var result = flyway.migrate();

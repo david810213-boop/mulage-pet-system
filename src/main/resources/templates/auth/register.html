@@ -2,9 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="shortcut icon" href="/favicon.svg" />
-    <title>建立帳號 | 慕沐村 Mulage pet</title>
+    <link rel="icon" th:href="${@storeProfileService.current().faviconUrl}" />
+    <title th:text="${'建立帳號 | ' + @storeProfileService.current().displayName}">建立帳號</title>
 
     <style>
       /* 🎨 帶入與 login.html 完全一致的全站奶油共用變數 */
@@ -189,7 +188,7 @@
   <body>
     <div class="card">
       <h1>🐾 建立帳號</h1>
-      <p class="sub">填寫資料，立即開始體驗慕沐村</p>
+      <p class="sub" th:text="${'填寫資料，立即開始體驗' + @storeProfileService.current().shortName}">填寫資料，立即開始</p>
 
       <div
         class="alert alert-error"

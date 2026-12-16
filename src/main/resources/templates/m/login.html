@@ -1,11 +1,11 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-Hant-TW">
-<head th:replace="~{m/fragments/app :: head('登入 · 慕沐村')}"></head>
+<head th:replace="~{m/fragments/app :: head('登入')}"></head>
 <body class="login-page">
 <main class="login-wrap">
   <div class="login-brand">
-    <img src="/pwa/icon-192.png" alt="" />
-    <h1>慕沐村</h1>
+    <img th:src="${@storeProfileService.current().uploadedIcon(192) ?: '/pwa/icon-192.png'}" alt="" />
+    <h1 th:text="${@storeProfileService.current().shortName}">店名</h1>
     <p>員工登入</p>
   </div>
 

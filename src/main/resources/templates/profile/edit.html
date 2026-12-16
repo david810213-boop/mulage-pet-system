@@ -1,7 +1,7 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
   <head
-    th:replace="~{fragments/header :: common-head('編輯個人信息 | 慕沐村 Mulage pet')}"
+    th:replace="~{fragments/header :: common-head('編輯個人信息')}"
   ></head>
   <body>
     <div class="page-wrapper">
@@ -72,7 +72,7 @@
               </div>
 
               <div class="field">
-                <label>從哪裡得知慕沐村的？ <span style="color: var(--brown-light); font-size: 12px;">（選填）</span></label>
+                <label>從哪裡得知<span th:text="${@storeProfileService.current().shortName}">我們</span>的？ <span style="color: var(--brown-light); font-size: 12px;">（選填）</span></label>
                 <select name="source">
                   <option value="">請選擇</option>
                   <option

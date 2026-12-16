@@ -7,10 +7,10 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.LineBindService;
 import com.petgrooming.pet_system.service.OperationLogService;
+import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,13 +31,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequiredArgsConstructor
 public class MobileAccountController {
 
-    /** 綁定專用的 LIFF App 網址，跟網頁版綁定頁同一個（application.yml 的 line.liff.bind-url） */
-    @Value("${line.liff.bind-url}")
-    private String bindLiffUrl;
-
     private final UserService userService;
     private final LineBindService lineBindService;
     private final OperationLogService operationLogService;
+    private final StoreProfileService storeProfileService;
 
     @GetMapping({ "", "/" })
     public String account(HttpServletRequest request, Model model, @CurrentUser User user) {
@@ -48,7 +45,7 @@ public class MobileAccountController {
         model.addAttribute("csrf", request.getAttribute("tokenCsrf"));
         model.addAttribute("hasPin", user.getSwitchPin() != null);
         model.addAttribute("lineBound", user.staffNotifyLineId() != null);
-        model.addAttribute("bindUrl", bindLiffUrl);
+        model.addAttribute("bindUrl", storeProfileService.current().getLiffBindUrl());
         model.addAttribute("activeTab", "more");
         return "m/account";
     }

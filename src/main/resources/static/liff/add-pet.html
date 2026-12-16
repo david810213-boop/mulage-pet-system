@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>新增毛孩 | 慕沐村Mulage pet</title>
+    <title>新增毛孩</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       body {
@@ -244,7 +245,7 @@
   </head>
   <body>
     <div class="idband">
-      <span><span class="dot"></span>mulage pet</span>
+      <span><span class="dot"></span><span data-store="englishName"></span></span>
       <span>新增毛孩</span>
     </div>
 
@@ -472,7 +473,7 @@
     <div class="toast" id="toast"></div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.addPet; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.addPet; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
       let myPhone = ""; // 從個人資料帶入，不用在這頁重複填
       // 編輯模式——LIFF「我的毛孩」點編輯會帶 ?editPetId=123 連過來，
