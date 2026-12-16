@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.DepositRequest;
 import com.petgrooming.pet_system.dto.CreateTopUpRequest;
 import com.petgrooming.pet_system.dto.TopUpRequestResponse;
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.enums.TopUpStatus;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.WalletException;
@@ -39,6 +40,7 @@ public class TopUpService {
     private final UserRepository userRepository;
     private final WalletService walletService;
     private final IdempotencyService idempotencyService;
+    private final LineNotifier lineNotifier;
 
     // ── 顧客送出轉帳儲值申請 ────────────────────────────────────────────────
     @Transactional
@@ -60,6 +62,11 @@ public class TopUpService {
 
         TopUpRequest saved = topUpRepository.save(topUp);
         log.info("顧客 {} 送出轉帳儲值申請 #{}，金額 {}", username, saved.getId(), req.getAmount());
+        lineNotifier.toStaff(NotificationType.STAFF_TOP_UP_SUBMITTED, String.format(
+                "【儲值申請待審核】%s%n金額：$%d%n匯款後五碼：%s",
+                user.getName(), saved.getAmount(),
+                saved.getLastFiveDigits() == null || saved.getLastFiveDigits().isBlank()
+                        ? "未填寫" : saved.getLastFiveDigits()));
         return TopUpRequestResponse.from(saved);
     }
 

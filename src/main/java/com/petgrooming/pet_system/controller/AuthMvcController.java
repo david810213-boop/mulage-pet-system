@@ -6,22 +6,22 @@ import com.petgrooming.pet_system.interceptor.MobileRedirectInterceptor;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
-import com.petgrooming.pet_system.utils.CookieUtils;
-import com.petgrooming.pet_system.utils.JwtUtils; // 1. 引入剛剛修好的 JwtUtils
+import com.petgrooming.pet_system.utils.JwtUtils;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Controller
 @RequestMapping("/auth")
@@ -29,13 +29,12 @@ import java.util.UUID;
 public class AuthMvcController {
 
     private final UserService userService;
-    private final JwtUtils jwtUtils; // 2. 注入 JwtUtils
+    private final JwtUtils jwtUtils;
     private final OperationLogService operationLogService;
+    private final LoginSessionWriter loginSessionWriter;
 
-    // 正式環境（HTTPS）務必在 Railway 環境變數設 COOKIE_SECURE=true；
-    // 本機開發用 http://localhost 測試時保持預設 false，否則瀏覽器不會送出這個 Cookie，登入會直接失效。
-    @Value("${COOKIE_SECURE:false}")
-    private boolean cookieSecure;
+    /** 以單一斜線開頭、不含反斜線與控制字元的站內路徑。 */
+    private static final Pattern LOCAL_PAGE = Pattern.compile("/(?![/\\\\])[^\\\\\\p{Cntrl}]*");
 
     @GetMapping("/login")
     public String loginPage(@RequestParam(required = false) String redirect,
@@ -63,7 +62,7 @@ public class AuthMvcController {
             BindingResult bindingResult,
             @RequestParam(required = false) String redirect,
             HttpServletRequest request,
-            HttpServletResponse response, // 3. 換成 HttpServletResponse 來塞 Cookie
+            HttpServletResponse response,
             Model model) {
 
         if (bindingResult.hasErrors()) {
@@ -86,35 +85,26 @@ public class AuthMvcController {
         if (userOpt.isPresent()) {
             User user = userOpt.get();
 
-            // 4. 關鍵核心：生成 JWT Token
-            // CSRF Token 防護——額外產生一組隨機值內嵌進 JWT，同時另外用一個可讀 Cookie 存起來，
-            // 所有以 Cookie 登入的寫入請求都要帶上這個值（見 CsrfInterceptor）。
-            String csrfToken = UUID.randomUUID().toString();
-            String token = jwtUtils.generateToken(user.getUsername(), user.getRole().name(), "WEB", csrfToken);
-
+            loginSessionWriter.start(response, user);
             operationLogService.log(user, "AUTH", "LOGIN", user.getUsername(), null);
 
-            // 5. 將 Token 包進 Cookie 中送給瀏覽器
-            // 用 CookieUtils 手動組 Set-Cookie 標頭，帶上 SameSite=Lax
-            // （jakarta.servlet.http.Cookie 不支援設定 SameSite）。
-            response.addHeader("Set-Cookie",
-                    CookieUtils.buildJwtCookieHeader(
-                            "JWT_TOKEN", token, 86400, cookieSecure));
-            // CSRF Token 用可讀 Cookie 存放（不能 HttpOnly，前端 JS 要讀得到），
-            // 有效期跟 JWT_TOKEN 一致。
-            response.addHeader("Set-Cookie",
-                    CookieUtils.buildReadableCookieHeader(
-                            "XSRF-TOKEN", csrfToken, 86400, cookieSecure));
-
-            if (redirect != null && !redirect.isBlank() && !redirect.startsWith("/auth")) {
+            if (isLocalPage(redirect)) {
                 return "redirect:" + redirect;
             }
             return "redirect:/dashboard";
 
         } else {
             return "redirect:/auth/login?error=true" +
-                    (redirect != null ? "&redirect=" + redirect : "");
+                    (isLocalPage(redirect) ? "&redirect=" + URLEncoder.encode(redirect, StandardCharsets.UTF_8) : "");
         }
+    }
+
+    /**
+     * 登入後只能回到本站頁面。redirect 來自網址參數，「//網域」「/\\網域」會被瀏覽器當成外部網址，
+     * 不擋的話可以做出「真的登入頁、登入後跳到釣魚網站」的連結。
+     */
+    private static boolean isLocalPage(String redirect) {
+        return redirect != null && LOCAL_PAGE.matcher(redirect).matches() && !redirect.startsWith("/auth");
     }
 
     @GetMapping("/register")
@@ -163,16 +153,7 @@ public class AuthMvcController {
         }
         operationLogService.logByUsername(username, "AUTH", "LOGOUT", username, null);
 
-        // 6. 登出的做法：弄一個同名、時效為 0 的 Cookie 覆蓋過去，瀏覽器就會自動刪除它
-        // 資安修正：比照登入時的做法，改用 CookieUtils 帶上 SameSite=Lax
-        // （屬性要跟登入時設定的一致，瀏覽器才能正確比對並清除）。
-        response.addHeader("Set-Cookie",
-                CookieUtils.buildJwtCookieHeader(
-                        "JWT_TOKEN", "", 0, cookieSecure));
-        // CSRF Token 的可讀 Cookie 一併清除
-        response.addHeader("Set-Cookie",
-                CookieUtils.buildReadableCookieHeader(
-                        "XSRF-TOKEN", "", 0, cookieSecure));
+        loginSessionWriter.clear(response);
 
         return "redirect:/auth/login";
     }

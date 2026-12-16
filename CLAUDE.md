@@ -19,12 +19,14 @@
 - **GitHub**：`david810213-boop/mulage-pet-system`，開發分支 **`redesign`**，正式部署分支 **`main`**（Railway 自動部署 `main`；`redesign` 開發完成、CI 通過後合併至 `main` 才會上線）。重構等較大的工作另開 `refactor/*` 分支，CI 通過後再合併回 `redesign`
 - **CI**：GitHub Actions（`.github/workflows/ci.yml`），push 到 `main`、`redesign`、`refactor/**`、`feature/**`、`perf/**` 時執行 `mvn verify`；測試以 Testcontainers 啟動 MySQL 8，本機跑測試需要 Docker。測試結果與失敗原因會以註記（annotation）顯示在 GitHub 的 Checks 頁
 - **靜態分析**：`mvn verify` 同時執行 Checkstyle（`config/checkstyle/checkstyle.xml`，Google Style 為基礎、縮排 4 格）與 SpotBugs（排除規則見 `config/spotbugs/exclude.xml`），Checks 頁會列出各規則件數。**SpotBugs 已清到 0 件，有新問題會讓建置失敗**；Checkstyle 目前只產生報告，新寫的程式不要增加件數，某條規則清到 0 件後把它的 severity 改成 error 鎖住
-- **API 文件**：springdoc-openapi，預設關閉；本機設定環境變數 `API_DOCS_ENABLED=true` 後登入，開 `/swagger-ui.html`。REST controller 用 `@Tag` 分組，請求 DTO 欄位用 `@Schema(description = ...)` 說明（取代欄位後面的行尾註解）
+- **資安掃描**：`security.yml`（Gitleaks 掃完整歷史、Semgrep、OWASP Dependency-Check）、`codeql.yml`（CodeQL）；Find Security Bugs 併在 SpotBugs 裡，有新問題會讓建置失敗。設定步驟、誤報處理、限流與 CSP 的緊急開關見 `docs/資安掃描與金鑰外洩處理.md`
+- **啟動測試**：`startup.yml` 用跟 Railway 相同的指令打包並啟動，確認能從上一版的資料庫升級、通過健康檢查；合併到 `main` 前一定要是綠色。`target/` 只能有一個 jar（Railway 執行 `java -jar target/*jar`），加 Maven 外掛時要確認沒有把 jar 複製進去
+- **API 文件**：springdoc-openapi，預設關閉；本機設定環境變數 `API_DOCS_ENABLED=true`，用 `mvn spring-boot:run -Papi-docs` 啟動後登入，開 `/swagger-ui.html`（畫面套件只在 `api-docs` profile，正式站不打包）。REST controller 用 `@Tag` 分組，請求 DTO 欄位用 `@Schema(description = ...)` 說明（取代欄位後面的行尾註解）
 - **正式環境**：Railway，`MySQL` 服務 + `mulage-pet-system`（App）服務，兩者已同區域（跨區延遲問題已解決，查詢效能現況見第六節）
 - **本機資料庫**：Docker 容器 `pet-mysql`，對外 **port 3307**（容器內部仍是 3306）；⚠️ 這台電腦另外還有一個**原生 MySQL（port 3306）**，連線前務必先確認 port
 - **連線正式環境資料庫**：`railway link` → `railway connect MySQL`（走 SSH tunnel，不用開 Public Networking）
 - **本機與正式環境資料庫完全獨立、不同步**
-- **環境變數**（`application.yml` 用 `${...}` 讀取，不寫死在檔案裡）：`DB_HOST/PORT/NAME/USERNAME/PASSWORD`、`JWT_SECRET`、`LINE_CHANNEL_ID`、`LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`、`CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET`、`GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON_BASE64`、`GOOGLE_CALENDAR_ID`（後兩個沒設定會自動停用該功能，不影響其他功能）；`INITIAL_ADMIN_PASSWORD`（只在資料庫還沒有任何管理員時用來建立 `admin@pet.com`，本機全新資料庫要設定；啟動時不會再建立其他預設帳號）；慕馬 AI 小助手：`ANTHROPIC_API_KEY`、`ASSISTANT_ENABLED`（預設關閉）、`ASSISTANT_TESTERS`（會員 id 清單，空白＝全部開放），設計見 `docs/adr/0010-muma-assistant.md`
+- **環境變數**（`application.yml` 用 `${...}` 讀取，不寫死在檔案裡）：`DB_HOST/PORT/NAME/USERNAME/PASSWORD`、`JWT_SECRET`、`LINE_CHANNEL_ID`、`LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`、`CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET`、`GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON_BASE64`、`GOOGLE_CALENDAR_ID`（後兩個沒設定會自動停用該功能，不影響其他功能）；`INITIAL_ADMIN_PASSWORD`（只在資料庫還沒有任何管理員時用來建立 `admin@pet.com`，至少 12 個字元，第一次登入會強制改密碼；本機全新資料庫要設定；啟動時不會再建立其他預設帳號）；慕馬 AI 小助手：`ANTHROPIC_API_KEY`、`ASSISTANT_ENABLED`（預設關閉）、`ASSISTANT_TESTERS`（會員 id 清單，空白＝全部開放），設計見 `docs/adr/0010-muma-assistant.md`
 
 ## 三、雙軌身分認證架構
 
@@ -32,6 +34,9 @@
 - **會員（顧客）**：透過 LINE LIFF 頁面，`liff.getIDToken()` 驗證後換發 JWT
 - **⚠️ 重要**：新增任何 `/api/**` 端點，如果是要給「未登入狀態」呼叫的（例如 LINE 登入/綁定），**一定要手動加進 `WebConfig` 攔截器的白名單**（踩過這個坑：`/api/line/bind` 一開始漏加）
 - **CSRF**：以 Cookie 登入的 POST／PUT／PATCH／DELETE 一律由 `CsrfInterceptor` 檢查 token，以 Bearer 登入（LIFF）與未登入的請求不檢查。員工頁面的 token 由共用 head 片段載入的 `/js/csrf.js` 自動補到表單與 fetch，**新頁面一定要用 `fragments/header :: common-head` 或 `m/fragments/app :: head`**，不用自己寫；確定無法帶 token 的端點才標 `@SkipCsrf`
+- **安全標頭（CSP）**：`SecurityHeadersFilter` 統一加。頁面要載入新的外部網域（腳本、圖片、API）時，一定要同步加進 CSP，否則瀏覽器會直接擋掉；能自己放的函式庫放 `static/js/vendor/`，不要用 CDN
+- **公開端點限流**：新增未登入就能呼叫的 POST 端點時，同步加進 `RateLimitInterceptor` 的對照表
+- **個資遮罩**：log、操作紀錄、Sentry 的電話與 LINE userId 由 `PiiMasker` 在輸出端統一遮罩；姓名、地址不會自動遮罩，不要寫進 log
 - **API 路徑規則**：資源名稱用複數（`/api/top-ups`）、登入者自己的資料放 `/api/me/**`、管理功能放 `/api/admin/**`（`RoleInterceptor` 另外以路徑限制員工角色，與 `@RequireRole` 雙重保護）、網址以數字 id 識別會員而非帳號、URL 不放動詞（用 HTTP 方法表達，狀態轉換如 `/confirm`、`/cancel` 除外）。改路徑時舊路徑先保留並登記在 `DeprecatedApiInterceptor`，log 不再出現「已淘汰的 API」後再移除
 - 老客戶用電話號碼＋毛孩名字自助認領既有匯入資料（見 `docs/既有會員資料匯入與LINE自助認領流程.md`，摘要在 `docs/功能總覽與測試手冊.md` 4-13、4-18）
 
@@ -57,7 +62,7 @@
 
 ## 六、效能：查詢次數與載入範圍
 
-- **N+1 查詢已解決**：後台預約清單（`AppointmentQueryService` 的 `getAllForAdmin()` 等）用 JOIN FETCH 一次查出預約、使用者、選擇項目，開單項目與交易紀錄批次查詢。`StaffPageQueryCountTest` 會檢查首頁、預約列表、手機版今日頁、預約明細、交易紀錄、現場單列表的 SQL 條數不會隨歷史資料增加，新增頁面或改查詢時跑這支測試確認沒有退化（Checks 頁的「量測」註記會列出各頁 SQL 條數與載入筆數）
+- **N+1 查詢已解決**：後台預約清單（`AppointmentQueryService` 的 `getAllForAdmin()` 等）用 JOIN FETCH 一次查出預約、使用者、選擇項目，開單項目與交易紀錄批次查詢。`StaffPageQueryCountTest` 會檢查首頁、預約列表、手機版今日頁、預約明細、交易紀錄、現場單列表、儲值管理的 SQL 條數不會隨歷史資料增加，新增頁面或改查詢時跑這支測試確認沒有退化（Checks 頁的「量測」註記會列出各頁 SQL 條數與載入筆數）
 - **只查需要的資料**：首頁與手機版今日頁只查「今天」與「待確認」的預約（`getForAdminBetween`、`getPendingConfirmForAdminFrom`），今日營收只查今天付款的交易與現場單，會員數用 COUNT；單筆預約用 `findForAdmin(id)`，不要撈全部再篩選
 - **尚未處理**：網頁版預約列表、手機版預約列表、財務報表、現場單列表仍會載入全部歷史資料（查詢條數固定，但資料量會隨時間變大），需要時再改成依篩選條件查詢或分頁
 - 效能問題排查流程見第七節，完整排查記錄見 `docs/疑難排解與環境設定指南.md` 第十四節
@@ -72,10 +77,12 @@
 - 涉及生僻 Unicode 裝飾符號的字串，一律先轉成 `\u` 逃逸序列，連解釋用的註解裡都不能出現「反斜線＋u」相連的文字
 - `fetch()` 呼叫一律預期後端可能回傳純文字錯誤，不要寫死用 `res.json()` 解析，先讀 `res.text()` 能解析成 JSON 才當 JSON 用
 - **API 錯誤一律丟業務例外，不要在 controller 自己組錯誤回應**：`throw new XxxException(ErrorCode.NOT_FOUND, "找不到…")`（不帶 ErrorCode 時預設 `BUSINESS_RULE`／400）。回應格式由 `GlobalApiExceptionHandler` 統一產生：`{ status, detail, code, message, errors? }`，前端讀 `message`、依 `code` 判斷。`BusinessException` 刻意繼承 `IllegalArgumentException`（網頁版 MVC controller 有上百處 `catch (IllegalArgumentException e)` 依賴它），不要改成 `RuntimeException`
-- **請求內容一律用 DTO（新寫的用 `record`）＋ Bean Validation 接收**，不要用 `@RequestBody Map`
+- **請求內容一律用 DTO（新寫的用 `record`）＋ Bean Validation 接收**，不要用 `@RequestBody Map`，也不要用實體接表單（`LayeringRulesTest` 會擋；`@CurrentUser User` 除外）
 - **命名規則**：查詢單筆找不到會丟例外用 `getXxx`，回傳 `Optional` 用 `findXxx`；DTO 命名為 `XxxRequest`（請求）、`XxxResponse`（API 回應）、`XxxView`（只給畫面用的輕量物件）
 - **分層規則（ArchUnit 測試強制）**：Controller 不得注入或呼叫 Repository，查詢一律寫成 Service 方法；Service 不得依賴 Controller。取得登入者用 `@CurrentUser String username` 或 `@CurrentUser User user`，不要讀 `request.getAttribute("tokenUsername")`
 - Service 方法若會讀取實體的延遲載入關聯（例如 `pet.getOwner()`），要加 `@Transactional(readOnly = true)`，不要依賴請求層級的資料庫連線；但方法內若會呼叫 `walletService.getWallet()`（顧客還沒有錢包時會順便建立）等會寫入的方法，改用一般的 `@Transactional`，唯讀交易會讓寫入失敗
+- **新增存有顧客個資的欄位或資料表時**，同步更新 `MemberPrivacyService`（會員匿名化要清掉）；全店匯出會自動包含新資料表，不能匯出的機密欄位要加進 `StoreDataExportService` 的排除清單
+- **新增簽名流程時**要呼叫 `SignatureRecordService` 留存，不要只存在單據上（見 `docs/adr/0013-signature-records.md`）
 - 合併 Git 分支衝突時，如果雙方版本內容差異很大，一定要問清楚使用者要保留哪一版，不要自己選
 - **系統效能問題排查，先用瀏覽器 Performance API 實測 TTFB，再看 Railway 即時 log 找實際 SQL 執行模式，不要只憑猜測**
 - **文件更新時，新版本要是完全獨立、自我完整的內容，不要寫「詳見前版本」「內容不變」這種依賴舊版才看得懂的引用**
@@ -87,6 +94,7 @@
 
 - **業務規則、折扣邏輯、預約篩選細節、完整測試流程** → 讀 `docs/功能總覽與測試手冊.md`
 - **遇到編譯錯誤、環境設定問題、想查過去踩過的坑的完整記錄** → 讀 `docs/疑難排解與環境設定指南.md`
+- **CI 資安掃描失敗、金鑰外洩、限流或 CSP 擋到正常使用** → 讀 `docs/資安掃描與金鑰外洩處理.md`
 - **上線前檢查、資安待辦事項** → 讀 `docs/正式上線前準備工作清單.md`
 - **想知道某個設計為什麼這樣做**（Flyway 執行時機、悲觀鎖、例外設計、折扣擇優、快照、列舉、CSV 編碼、金流防重複送出、預約訂金）→ 讀 `docs/adr/`
 - **既有會員 CSV 匯入、LINE 自助認領** → 讀 `docs/既有會員資料匯入與LINE自助認領流程.md`

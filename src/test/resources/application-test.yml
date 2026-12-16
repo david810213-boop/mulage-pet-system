@@ -18,3 +18,6 @@ logging:
 app:
   online-booking:
     default-enabled: true
+  # 正式環境預設由店員核對時確認首次資格；既有測試驗證的是自動套用，需要確認的情境由 FirstVisitConfirmTest 開啟
+  first-visit-confirm:
+    default-enabled: false

@@ -244,7 +244,7 @@ mvn spring-boot:run
 
 應用程式預設運行於 `http://localhost:8081`，員工手機版位於 `/m`，健康檢查位於 `/actuator/health`。
 
-API 文件預設關閉；本機開發時設定環境變數 `API_DOCS_ENABLED=true`，登入後可在 `/swagger-ui.html` 瀏覽（正式站不設定，不對外公開）。
+API 文件預設關閉；本機開發時設定環境變數 `API_DOCS_ENABLED=true`，並用 `mvn spring-boot:run -Papi-docs` 啟動，登入後可在 `/swagger-ui.html` 瀏覽（正式站不設定，不對外公開）。
 
 ```bash
 # 測試（需要 Docker，Testcontainers 會自動啟動 MySQL 8）＋靜態分析報告

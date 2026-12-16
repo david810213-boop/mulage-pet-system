@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Dependency-Check 的例外清單。每一筆都要寫明：為什麼是誤報或為什麼不受影響、什麼時候要重新檢查。
+  能升級版本就升級，不要用例外代替。
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress>
+        <notes><![CDATA[
+        誤報：CVE-2022-31691 是 Eclipse／VSCode 的編輯器外掛 Spring Tools，不是 spring-boot-devtools，
+        只因名稱相近被比對到（https://spring.io/security/cve-2022-31691）。
+        devtools 也不會打包進正式站的 jar。拿掉 devtools 時一併刪除這筆。
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-devtools@.*$</packageUrl>
+        <cve>CVE-2022-31691</cve>
+    </suppress>
+</suppressions>

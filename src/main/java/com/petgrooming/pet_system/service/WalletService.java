@@ -20,7 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -37,6 +40,20 @@ public class WalletService {
     public WalletResponse getWallet(String username) {
         Wallet wallet = getOrCreateWallet(username);
         return WalletResponse.from(wallet);
+    }
+
+    /** 一次查好多位會員的錢包（key 為會員帳號）；還沒有錢包的以餘額 0、無會員卡顯示，不在清單頁建立資料。 */
+    @Transactional(readOnly = true)
+    public Map<String, WalletResponse> getWallets(Collection<User> members) {
+        Map<String, WalletResponse> wallets = new HashMap<>();
+        for (User member : members) {
+            wallets.put(member.getUsername(), WalletResponse.from(Wallet.builder().build()));
+        }
+        if (!members.isEmpty()) {
+            walletRepository.findByUserIds(members.stream().map(User::getId).toList())
+                    .forEach(w -> wallets.put(w.getUser().getUsername(), WalletResponse.from(w)));
+        }
+        return wallets;
     }
 
     // ── 查詢異動紀錄 ────────────────────────────────────────────────────────

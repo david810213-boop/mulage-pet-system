@@ -68,7 +68,8 @@ public class OperationLog {
             Map.entry("SUPPLY", "店用洗劑"),
             Map.entry("PERFORMANCE", "績效"),
             Map.entry("CUSTOMER", "會員資料"),
-            Map.entry("AUTH", "帳號登入")
+            Map.entry("AUTH", "帳號登入"),
+            Map.entry("SETTING", "系統設定")
     );
 
     private static final Map<String, String> ACTION_LABELS = Map.ofEntries(
@@ -76,6 +77,9 @@ public class OperationLog {
             Map.entry("BOOK", "建立預約"),
             Map.entry("ONLINE_BOOKING_ON", "開放線上預約"),
             Map.entry("ONLINE_BOOKING_OFF", "暫停線上預約"),
+            Map.entry("UPDATE_NOTIFICATION", "更新 LINE 通知設定"),
+            Map.entry("FIRST_VISIT_CONFIRM_ON", "開啟首次體驗確認"),
+            Map.entry("FIRST_VISIT_CONFIRM_OFF", "關閉首次體驗確認"),
             Map.entry("CANCEL", "取消預約"),
             Map.entry("CANCEL_WALKIN", "取消現場單"),
             Map.entry("CONFIRM", "確認預約"),
@@ -123,9 +127,14 @@ public class OperationLog {
             Map.entry("DELETE_BONUS_TIER", "刪除獎勵金級距"),
             // 會員資料
             Map.entry("ADD_PET", "新增毛孩"),
+            Map.entry("FIRST_VISIT_CONFIRMED", "確認第一次來店"),
+            Map.entry("MARK_VISITED_BEFORE", "標記老客戶"),
+            Map.entry("UNMARK_VISITED_BEFORE", "取消老客戶標記"),
             Map.entry("SET_COAT_TYPE", "設定毛長"),
             Map.entry("SET_NOTE", "設定備註"),
             Map.entry("UPDATE_PROFILE", "更新個人資料"),
+            Map.entry("ANONYMIZE_MEMBER", "會員匿名化"),
+            Map.entry("EXPORT_ALL_DATA", "匯出全店資料"),
             Map.entry("UPLOAD_PET_PHOTO", "上傳毛孩照片"),
             Map.entry("UPLOAD_GROOMING_NOTE_PHOTO", "上傳美容紀錄照片"),
             // 會員錢包

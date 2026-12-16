@@ -1,0 +1,100 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('LINE 通知設定 | 慕沐村 Mulage pet')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 860px">
+        <style>
+          .ns-row { display: grid; grid-template-columns: 76px 1fr; gap: 6px 14px; padding: 14px 0; border-top: 1px solid var(--cream-300); }
+          .ns-row:first-of-type { border-top: none; }
+          .ns-switch { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; align-self: start; }
+          .ns-switch input { width: 20px; height: 20px; margin: 0; }
+          .ns-name { font-weight: 600; color: var(--brown-dark); }
+          .ns-desc, .ns-names { font-size: 13px; color: var(--brown-light); margin-top: 2px; }
+          .ns-lock { font-size: 12px; font-weight: 400; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; display: inline-block; }
+          .ns-to { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; }
+          .ns-to select { width: auto; min-width: 190px; }
+          .ns-people { display: flex; flex-wrap: wrap; gap: 6px 14px; width: 100%; }
+          .ns-people label { display: flex; align-items: center; gap: 5px; }
+          .ns-people input { width: 18px; height: 18px; margin: 0; }
+          .ns-nolink { font-size: 12px; color: #c62828; }
+          .ns-warn { grid-column: 2; font-size: 13px; color: #c62828; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h2 style="margin: 0">🔔 LINE 通知設定</h2>
+          <a href="/admin" class="btn">← 回後台</a>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
+
+        <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem;">
+          每發給一個人就算官方帳號一則訊息額度。員工要先到「帳號設定」綁定 LINE 才收得到。
+        </p>
+
+        <form method="post" th:action="@{/admin/notification-settings}">
+          <div class="card" style="margin-bottom: 1.25rem" th:each="forStaff : ${audiences}">
+            <h3 style="font-size: 16px; margin: 0 0 4px" th:text="${forStaff} ? '發給店內' : '發給顧客'">發給店內</h3>
+            <p class="ns-desc" style="margin: 0 0 6px"
+               th:text="${forStaff} ? 'LINE 訊息額度用到 90% 的提醒固定發給管理員，不在這裡設定。' : '只會發給該筆預約或現場單的會員本人。訂金通知關閉會讓顧客錯過付款期限，所以固定開啟。'"></p>
+
+            <div class="ns-row" th:each="s, st : ${settings}" th:if="${s.type.forStaff == forStaff}" data-ns-row>
+              <input type="hidden" th:name="|rows[${st.index}].type|" th:value="${s.type.name()}" />
+              <label class="ns-switch">
+                <input type="checkbox" value="true" th:name="|rows[${st.index}].enabled|" th:checked="${s.enabled}"
+                       th:disabled="${s.type.locked}" th:attr="aria-label=${s.type.label}" data-ns-enabled />
+                <span data-ns-state th:text="${s.enabled} ? '開' : '關'">開</span>
+              </label>
+              <div>
+                <div class="ns-name">
+                  <span th:text="${s.type.label}">新預約</span><span class="ns-lock" th:if="${s.type.locked}">固定開啟</span>
+                </div>
+                <div class="ns-desc" th:text="${s.type.description}"></div>
+              </div>
+
+              <div class="ns-to" th:if="${forStaff}" data-ns-to>
+                <select th:name="|rows[${st.index}].recipientMode|" th:attr="aria-label=${s.type.label + '的收件對象'}" data-ns-mode>
+                  <option th:each="m : ${modes}" th:value="${m.name()}" th:text="${m.label}"
+                          th:selected="${m == s.recipientMode}"></option>
+                </select>
+                <div class="ns-people" data-ns-people>
+                  <label th:each="p : ${staffOptions}">
+                    <input type="checkbox" th:name="|rows[${st.index}].recipientUserIds|" th:value="${p.id}"
+                           th:checked="${s.recipientUserIds.contains(p.id)}" />
+                    <span th:text="${p.name}">小芸</span>
+                    <span class="ns-nolink" th:unless="${p.lineLinked}">未綁定 LINE</span>
+                  </label>
+                </div>
+                <div class="ns-names" data-ns-saved th:if="${s.enabled and !s.unreachable}" th:text="${'目前會收到：' + s.reachableNames}"></div>
+              </div>
+              <div class="ns-warn" data-ns-saved th:if="${s.unreachable}">目前沒有人收得到，請先請收件人綁定 LINE，或改選其他對象。</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">儲存設定</button>
+        </form>
+      </div>
+    </div>
+    <script>
+      document.querySelectorAll("[data-ns-row]").forEach(function (row) {
+        var enabled = row.querySelector("[data-ns-enabled]");
+        var mode = row.querySelector("[data-ns-mode]");
+        function refresh() {
+          row.querySelector("[data-ns-state]").textContent = enabled.checked ? "開" : "關";
+          if (!mode) return;
+          row.querySelector("[data-ns-to]").style.display = enabled.checked ? "" : "none";
+          row.querySelector("[data-ns-people]").style.display = mode.value === "SELECTED" ? "" : "none";
+        }
+        // 「目前會收到」是已儲存的設定，改動後就不準了，先隱藏到儲存為止
+        row.addEventListener("change", function () {
+          row.querySelectorAll("[data-ns-saved]").forEach(function (el) { el.style.display = "none"; });
+        });
+        enabled.addEventListener("change", refresh);
+        if (mode) mode.addEventListener("change", refresh);
+        refresh();
+      });
+    </script>
+  </body>
+</html>

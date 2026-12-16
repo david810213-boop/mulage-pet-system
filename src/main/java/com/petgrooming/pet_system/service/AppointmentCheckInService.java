@@ -3,7 +3,9 @@ package com.petgrooming.pet_system.service;
 import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.FinalCheckRequest;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.exception.ErrorCode;
@@ -24,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +45,7 @@ public class AppointmentCheckInService {
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 進行中核對：毛孩美容狀況歷史
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
+    private final SignatureRecordService signatureRecordService;
     private final PerformanceService performanceService; // 進行中核對：接待送出積分
     private final AppointmentItemRepository appointmentItemRepository; // 現場開單（依預約編號）
     private final AppointmentItemService appointmentItemService; // 訂單項目、經手人與積分
@@ -49,6 +53,8 @@ public class AppointmentCheckInService {
     private final GroomingItemComponentRepository groomingItemComponentRepository; // 套餐組成
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
     private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
+    private final LineNotifier lineNotifier;
+    private final FirstVisitService firstVisitService;
 
     // ── 店員開始服務：CONFIRMED → IN_PROGRESS（寵物已到店開始施作）──────────
     @Transactional
@@ -122,7 +128,8 @@ public class AppointmentCheckInService {
                 appointment.getDate(),
                 "結束服務：預約 #" + appointment.getId());
 
-        // 不發 LINE 通知家長來接：店家改用人工通知，也省官方帳號的訊息額度
+        lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, saved.getUser(),
+                PickupNotice.text(saved.getPetName(), LocalTime.now()));
 
         return AppointmentResponse.from(saved);
     }
@@ -231,6 +238,12 @@ public class AppointmentCheckInService {
     // 並取得家長現場簽名確認；完成後才可進入結帳，且將該店員記為「接待送出」積分。
     @Transactional
     public AppointmentResponse finalCheck(Long appointmentId, FinalCheckRequest req, String username) {
+        return finalCheck(appointmentId, req, FirstVisitReply.NONE, username);
+    }
+
+    @Transactional
+    public AppointmentResponse finalCheck(Long appointmentId, FinalCheckRequest req, FirstVisitReply firstVisit,
+                                          String username) {
         User staff = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         if (!staff.isStaffOrAdmin()) {
@@ -263,6 +276,8 @@ public class AppointmentCheckInService {
         // 核對照片（選填，最多 5 張），先驗證再開始寫資料
         List<String[]> photos = groomingNotePhotoService.normalize(req.getPhotoUrls(), req.getPhotoPublicIds());
 
+        firstVisitService.confirm(appointment, firstVisit, staff);
+
         LocalDateTime now = LocalDateTime.now();
 
         // 1. 寫入本次核對紀錄到預約本身
@@ -272,6 +287,7 @@ public class AppointmentCheckInService {
         appointment.setFinalCheckSignatureImage(signatureData);
         appointment.setFinalCheckAt(now);
         Appointment saved = appointmentRepository.save(appointment);
+        signatureRecordService.recordFinalCheck(saved, staff);
         finalCheckDraftService.deleteForAppointment(appointment.getId());
 
         // 2. 同步存入毛孩美容狀況歷史，供店家日後查詢客製化美容參考

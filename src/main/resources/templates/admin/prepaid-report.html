@@ -1,0 +1,88 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head
+    th:replace="~{fragments/header :: common-head('預收款餘額報表 | 慕沐村 Mulage pet')}"
+  ></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+
+      <div class="content">
+        <div
+          class="page-header"
+          style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem"
+        >
+          <div>
+            <h2 style="margin: 0">預收款餘額報表</h2>
+            <p style="font-size: 13px; color: var(--brown-light); margin: 6px 0 0"
+              th:text="'已收、顧客還沒消費的錢・統計時間 ' + ${#temporals.format(report.generatedAt, 'yyyy/MM/dd HH:mm')}"
+            ></p>
+          </div>
+          <a href="/admin/prepaid-report/export.xlsx" class="btn btn-outline" style="text-decoration: none">匯出 Excel</a>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 1.5rem">
+          <div class="card" style="padding: 1.1rem 1.2rem">
+            <div style="font-size: 12.5px; color: var(--brown-light)">未消費總額</div>
+            <div style="font-size: 22px; font-weight: 700; margin-top: 4px"
+              th:text="'$' + ${#numbers.formatInteger(report.total(), 1, 'COMMA')}"></div>
+          </div>
+          <div class="card" style="padding: 1.1rem 1.2rem">
+            <div style="font-size: 12.5px; color: var(--brown-light)">儲值餘額</div>
+            <div style="font-size: 22px; font-weight: 700; margin-top: 4px"
+              th:text="'$' + ${#numbers.formatInteger(report.walletTotal, 1, 'COMMA')}"></div>
+            <div style="font-size: 12px; color: var(--brown-light); margin-top: 2px">含贈送金額</div>
+          </div>
+          <div class="card" style="padding: 1.1rem 1.2rem">
+            <div style="font-size: 12.5px; color: var(--brown-light)">已收訂金</div>
+            <div style="font-size: 22px; font-weight: 700; margin-top: 4px"
+              th:text="'$' + ${#numbers.formatInteger(report.depositTotal, 1, 'COMMA')}"></div>
+            <div style="font-size: 12px; color: var(--brown-light); margin-top: 2px">還沒在結帳時折抵</div>
+          </div>
+          <div class="card" style="padding: 1.1rem 1.2rem">
+            <div style="font-size: 12.5px; color: var(--brown-light)">待退訂金</div>
+            <div style="font-size: 22px; font-weight: 700; margin-top: 4px"
+              th:text="'$' + ${#numbers.formatInteger(report.pendingRefundTotal, 1, 'COMMA')}"></div>
+            <div style="font-size: 12px; color: var(--brown-light); margin-top: 2px">預約已取消、還沒退款</div>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 1.2rem; margin-bottom: 1.5rem; font-size: 13px; line-height: 1.9">
+          <b>履約保障參考</b><br />
+          未消費達 <span th:text="'$' + ${#numbers.formatInteger(report.guaranteeThreshold, 1, 'COMMA')}"></span> 的會員有
+          <b th:text="${report.membersOverThreshold}"></b> 位，合計
+          <b th:text="'$' + ${#numbers.formatInteger(report.amountOverThreshold, 1, 'COMMA')}"></b>，其 50% 為
+          <b th:text="'$' + ${#numbers.formatInteger(report.halfOfAmountOverThreshold(), 1, 'COMMA')}"></b>。<br />
+          <span style="color: var(--brown-light)">這是依會員合計估算的數字，是否需要提供履約保障、金額如何認定，請以主管機關的規定為準。</span>
+        </div>
+
+        <table data-tt>
+          <thead>
+            <tr>
+              <th>會員</th>
+              <th>儲值餘額</th>
+              <th>已收訂金</th>
+              <th>待退訂金</th>
+              <th>合計</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:if="${report.rows.isEmpty()}">
+              <td colspan="5" class="empty">目前沒有未消費的預收款</td>
+            </tr>
+            <tr th:each="r : ${report.rows}">
+              <td><a th:href="@{/admin/customers/{u}(u=${r.username})}" th:text="${r.name}"></a></td>
+              <td th:text="'$' + ${#numbers.formatInteger(r.wallet, 1, 'COMMA')}"></td>
+              <td th:text="'$' + ${#numbers.formatInteger(r.deposit, 1, 'COMMA')}"></td>
+              <td th:text="'$' + ${#numbers.formatInteger(r.pendingRefund, 1, 'COMMA')}"></td>
+              <td style="font-weight: 600">
+                <span th:text="'$' + ${#numbers.formatInteger(r.total(), 1, 'COMMA')}"></span>
+                <span th:if="${r.overThreshold}" class="badge">達門檻</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </body>
+</html>

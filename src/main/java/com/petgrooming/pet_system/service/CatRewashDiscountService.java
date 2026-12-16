@@ -107,7 +107,7 @@ public class CatRewashDiscountService implements SpecialDiscountPolicy {
     }
 
     /**
-     * 這隻貓「上一次完成洗澡服務」的日期，合併「預約」與「現場開單（有會員）」兩個來源取最大值。
+     * 這隻貓「上一次完成洗澡服務」的日期，合併「預約」「現場開單（有會員）」與店員補登的上線前洗澡日期取最大值。
      * excludeAppointmentId：正在結帳、尚未標記 paid 的這一筆本身理論上不會出現在
      * PaidTrue 查詢結果裡，這裡仍保留排除參數以防呆（例如日後改成先標記付款再算金額）。
      * 注意：這個 id 同時拿來比對 Appointment.id 與 WalkInOrder.id，兩者是不同表的自增主鍵，
@@ -133,6 +133,10 @@ public class CatRewashDiscountService implements SpecialDiscountPolicy {
                         && w.getItems().stream().anyMatch(item -> isCatBathCategory(item.getPerformanceCategory())))
                 .map(w -> w.getCreatedAt().toLocalDate())
                 .forEach(bathDates::add);
+
+        petRepository.findLastBathBeforeSystem(personId, petName)
+                .filter(d -> !d.isAfter(asOfDate))
+                .ifPresent(bathDates::add);
 
         return bathDates.stream().max(Comparator.naturalOrder());
     }

@@ -41,6 +41,7 @@ public class DataInitializer implements ApplicationRunner {
     private String initialAdminPassword;
 
     private static final String INITIAL_ADMIN_USERNAME = "admin@pet.com";
+    private static final int MIN_INITIAL_PASSWORD_LENGTH = 12;
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
@@ -105,13 +106,19 @@ public class DataInitializer implements ApplicationRunner {
                     + "會建立管理員 {}", INITIAL_ADMIN_USERNAME);
             return;
         }
+        if (initialAdminPassword.length() < MIN_INITIAL_PASSWORD_LENGTH) {
+            log.error("INITIAL_ADMIN_PASSWORD 至少要 {} 個字元，尚未建立管理員，請改長一點再重新啟動",
+                    MIN_INITIAL_PASSWORD_LENGTH);
+            return;
+        }
         userRepository.save(User.builder()
                 .username(INITIAL_ADMIN_USERNAME)
                 .password(passwordEncoder.encode(initialAdminPassword))
                 .name("系統管理員")
                 .role(UserRole.ADMIN)
                 .isActive(true)
+                .mustChangePassword(true)
                 .build());
-        log.info("已建立第一個管理員帳號 {}，登入後請到帳號設定改密碼", INITIAL_ADMIN_USERNAME);
+        log.info("已建立第一個管理員帳號 {}，第一次登入會要求改密碼", INITIAL_ADMIN_USERNAME);
     }
 }

@@ -716,10 +716,8 @@
               });
             });
         } catch (e) {
-          container.innerHTML =
-            '<div class="slots-empty" style="color:#c62828">載入時段失敗：' +
-            e.message +
-            "</div>";
+          container.innerHTML = '<div class="slots-empty" style="color:#c62828"></div>';
+          container.firstChild.textContent = "載入時段失敗：" + e.message;
         }
       }
 
