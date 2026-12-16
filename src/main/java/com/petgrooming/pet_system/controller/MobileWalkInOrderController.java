@@ -15,6 +15,7 @@ import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileViewHelper;
 import com.petgrooming.pet_system.service.MobileWalkInViews;
+import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
@@ -58,6 +59,7 @@ public class MobileWalkInOrderController {
     private final RetailProductService retailProductService;
     private final StoreSettingsService storeSettingsService;
     private final WalletService walletService;
+    private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
@@ -107,7 +109,8 @@ public class MobileWalkInOrderController {
     // ── 狀態變更 ────────────────────────────────────────────────────────
     @PostMapping("/{id}/end-service")
     public String endService(@PathVariable Long id, HttpServletRequest request, RedirectAttributes ra) {
-        return runAction(id, request, ra, "END_SERVICE", "已結束服務，已通知家長來接",
+        return runAction(id, request, ra, "END_SERVICE",
+                notificationSettingService.endServiceDoneText(),
                 u -> walkInOrderCheckService.endService(id, u.getUsername()), "/m/walk-in/" + id);
     }
 

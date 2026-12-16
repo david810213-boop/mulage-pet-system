@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.CheckoutPreviewService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
+import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.PendingOperatorMatrixService;
@@ -52,6 +53,7 @@ public class WalkInOrderMvcController {
     private final WalkInPaymentService walkInPaymentService;
     private final GroomingService groomingService;
     private final UserService userService;
+    private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
@@ -458,7 +460,7 @@ public class WalkInOrderMvcController {
         try {
             walkInOrderCheckService.endService(id, user.getUsername());
             operationLogService.log(user, "WALKIN", "END_SERVICE", "現場單 #" + id, null);
-            ra.addFlashAttribute("successMsg", "已結束服務，已通知家長來店接寵物");
+            ra.addFlashAttribute("successMsg", notificationSettingService.endServiceDoneText());
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("errorMsg", "操作失敗：" + e.getMessage());
         }

@@ -27,6 +27,7 @@ import com.petgrooming.pet_system.service.BookingDepositService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileAppointmentCards;
 import com.petgrooming.pet_system.service.MobileViewHelper;
+import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PaymentService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
@@ -68,6 +69,7 @@ public class MobileAppointmentController {
     private final AppointmentItemService appointmentItemService;
     private final UserService userService;
     private final RetailProductService retailProductService;
+    private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
@@ -159,7 +161,8 @@ public class MobileAppointmentController {
     @PostMapping("/appointments/{id}/end-service")
     public String endService(@PathVariable Long id, @RequestParam(required = false) String back,
             HttpServletRequest request, RedirectAttributes redirectAttributes) {
-        return runAction(id, back, request, redirectAttributes, "END_SERVICE", "已結束服務，已通知家長來接",
+        return runAction(id, back, request, redirectAttributes, "END_SERVICE",
+                notificationSettingService.endServiceDoneText(),
                 user -> appointmentCheckInService.endService(id, user.getUsername()));
     }
 

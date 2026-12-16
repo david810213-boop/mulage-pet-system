@@ -36,6 +36,11 @@ public class StoreSupply {
     @Builder.Default
     private int safetyStockThreshold = 0;
 
+    // 這次低於安全庫存已經通知過；庫存回到安全庫存以上時清掉
+    @Column(name = "low_stock_notified", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean lowStockNotified = false;
+
     // 進貨單價成本（供財務報表計算成本用，不是賣價，因為這東西根本不賣）
     @Column(name = "unit_cost", nullable = false)
     @Builder.Default

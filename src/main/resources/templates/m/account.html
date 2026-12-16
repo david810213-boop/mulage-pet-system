@@ -29,7 +29,7 @@
     <span class="pill" th:classappend="${lineBound} ? 'ok' : 'pending'" th:text="${lineBound} ? '已綁定' : '尚未綁定'">已綁定</span>
   </div>
   <section class="panel">
-    <p style="margin:12px 0 10px;font-size:14px">綁定後，新預約、低庫存等通知會直接傳到你的 LINE。</p>
+    <p style="margin:12px 0 10px;font-size:14px">綁定後，店內通知會直接傳到你的 LINE；會收到哪些由管理員在「LINE 通知設定」決定。</p>
     <form method="post" action="/m/account/bind-line" class="js-once" style="margin-bottom:12px">
       <button type="submit" class="btn sec" th:text="${lineBound} ? '重新綁定（產生新驗證碼）' : '產生驗證碼'">產生驗證碼</button>
     </form>

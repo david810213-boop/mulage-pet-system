@@ -20,6 +20,7 @@ import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
 import com.petgrooming.pet_system.service.AppointmentItemService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
+import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.RetailProductService;
 import com.petgrooming.pet_system.service.UserService;
@@ -54,6 +55,7 @@ public class AppointmentMvcController {
     private final AppointmentListService appointmentListService;
     private final GroomingService groomingItemService;
     private final UserService userService;
+    private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
@@ -294,7 +296,7 @@ public class AppointmentMvcController {
         try {
             appointmentCheckInService.endService(id, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "END_SERVICE", "預約 #" + id, null);
-            redirectAttributes.addFlashAttribute("successMsg", "已結束服務，已通知家長來店接寵物");
+            redirectAttributes.addFlashAttribute("successMsg", notificationSettingService.endServiceDoneText());
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("errorMsg", "操作失敗：" + e.getMessage());
         }

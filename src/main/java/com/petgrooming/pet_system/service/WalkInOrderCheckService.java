@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.*;
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PaymentException;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -34,6 +36,7 @@ public class WalkInOrderCheckService {
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 現場單核對也寫入美容紀錄
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
+    private final LineNotifier lineNotifier;
 
     // ── 結束服務：服務項目全部做完（比照預約單邏輯）─────────────────────
     // 狀態不影響 paid，只記錄「誰結束的」+ 完成積分，並強制之後的核對必須先做這一步。
@@ -68,7 +71,8 @@ public class WalkInOrderCheckService {
                 LocalDate.now(),
                 "結束服務：現場單 #" + order.getId());
 
-        // 不發 LINE 通知家長來接：店家改用人工通知，也省官方帳號的訊息額度
+        lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, saved.getMember(),
+                PickupNotice.text(saved.getPetName(), LocalTime.now()));
 
         return WalkInOrderResponse.from(saved);
     }
