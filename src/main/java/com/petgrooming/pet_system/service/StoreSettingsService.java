@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.dto.PricingSettingsRequest;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.model.BankAccountInfo;
 import com.petgrooming.pet_system.model.CompanySignature;
@@ -84,16 +85,16 @@ public class StoreSettingsService {
     }
 
     @Transactional
-    public void updatePricingSettings(PricingSettings updated) {
+    public void updatePricingSettings(PricingSettingsRequest updated) {
         PricingSettings settings = pricingSettingsRepository.findFirstByOrderByIdDesc()
                 .orElse(PricingSettings.builder().build());
-        settings.setCatBaseWeightLimit(updated.getCatBaseWeightLimit());
-        settings.setCatMidWeightLimit(updated.getCatMidWeightLimit());
-        settings.setCatMidSurcharge(updated.getCatMidSurcharge());
-        settings.setCatHighWeightLimit(updated.getCatHighWeightLimit());
-        settings.setCatHighSurcharge(updated.getCatHighSurcharge());
-        settings.setDogLongCoatWeightLimit(updated.getDogLongCoatWeightLimit());
-        settings.setDogShortCoatWeightLimit(updated.getDogShortCoatWeightLimit());
+        settings.setCatBaseWeightLimit(updated.catBaseWeightLimit());
+        settings.setCatMidWeightLimit(updated.catMidWeightLimit());
+        settings.setCatMidSurcharge(updated.catMidSurcharge());
+        settings.setCatHighWeightLimit(updated.catHighWeightLimit());
+        settings.setCatHighSurcharge(updated.catHighSurcharge());
+        settings.setDogLongCoatWeightLimit(updated.dogLongCoatWeightLimit());
+        settings.setDogShortCoatWeightLimit(updated.dogShortCoatWeightLimit());
         pricingSettingsRepository.save(settings);
     }
 }

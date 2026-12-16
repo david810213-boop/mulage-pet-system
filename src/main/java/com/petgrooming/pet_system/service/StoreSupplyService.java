@@ -1,11 +1,11 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.InventoryException;
 import com.petgrooming.pet_system.model.StoreSupply;
 import com.petgrooming.pet_system.model.SupplyUsageRecord;
 import com.petgrooming.pet_system.model.User;
-import com.petgrooming.pet_system.notification.LineMessagingService;
 import com.petgrooming.pet_system.repository.StoreSupplyRepository;
 import com.petgrooming.pet_system.repository.SupplyUsageRecordRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * 店用洗劑管理——領用登記扣庫存、低於安全庫存量自動發 LINE 通知全體人員。
+ * 店用洗劑管理——領用登記扣庫存、低於安全庫存量自動發 LINE 通知（對象見「LINE 通知設定」）。
  */
 @Slf4j
 @Service
@@ -26,7 +26,7 @@ public class StoreSupplyService {
     private final StoreSupplyRepository storeSupplyRepository;
     private final BarcodeService barcodeService; // 條碼
     private final UserService userService;
-    private final LineMessagingService lineMessagingService;
+    private final LineNotifier lineNotifier;
     private final SupplyUsageRecordRepository supplyUsageRecordRepository;
 
     public List<StoreSupply> listActive() {
@@ -82,6 +82,7 @@ public class StoreSupplyService {
         if (safetyStockThreshold < 0 || unitCost < 0) throw new InventoryException("數量/成本不可為負數");
         supply.setName(name.trim());
         supply.setSafetyStockThreshold(safetyStockThreshold);
+        resetLowStockIfRefilled(supply);
         supply.setUnitCost(unitCost);
         storeSupplyRepository.save(supply);
     }
@@ -92,11 +93,12 @@ public class StoreSupplyService {
         if (quantity <= 0) throw new InventoryException("進貨數量必須大於 0");
         StoreSupply supply = getById(id);
         supply.setStockQuantity(supply.getStockQuantity() + quantity);
+        resetLowStockIfRefilled(supply);
         storeSupplyRepository.save(supply);
         log.info("店用洗劑「{}」進貨 +{}，目前庫存 {}", supply.getName(), quantity, supply.getStockQuantity());
     }
 
-    // ── 員工領用登記，扣庫存；低於安全庫存量自動發 LINE 通知全體人員叫貨 ──
+    // ── 員工領用登記，扣庫存；低於安全庫存量自動發 LINE 通知叫貨 ──
     @Transactional
     public void recordUsage(Long id, int quantity, String staffUsername, String note) {
         if (quantity <= 0) throw new InventoryException("領用數量必須大於 0");
@@ -125,26 +127,25 @@ public class StoreSupplyService {
                 .note(note)
                 .build());
 
-        if (remaining <= supply.getSafetyStockThreshold()) {
-            notifyLowStock(supply);
-        }
+        checkLowStock(supply);
     }
 
-    // 低庫存通知：發給有綁定 LINE 的正職員工與管理員
-    // ⚠️ 前提：帳號要有綁定 LINE（lineUserId）——沒收到通知不代表功能沒動，可能是帳號還沒綁 LINE。
-    private void notifyLowStock(StoreSupply supply) {
+    /** 低於安全庫存只通知一次；庫存回到安全庫存以上才重新計算。沒有人收到時不算通知過，下次再試。 */
+    private void checkLowStock(StoreSupply supply) {
+        resetLowStockIfRefilled(supply);
+        if (supply.getStockQuantity() > supply.getSafetyStockThreshold() || supply.isLowStockNotified()) {
+            return;
+        }
         String text = String.format(
                 "\u26A0\uFE0F【庫存不足提醒】慕沐村店用洗劑「%s」剩餘 %d（安全庫存量 %d），請盡快叫貨補貨。",
                 supply.getName(), supply.getStockQuantity(), supply.getSafetyStockThreshold());
+        supply.setLowStockNotified(lineNotifier.toStaff(NotificationType.STAFF_LOW_STOCK, text) > 0);
+    }
 
-        int notified = 0;
-        for (User u : userService.activeStaffAndAdmins()) {
-            if (u.staffNotifyLineId() != null) {
-                lineMessagingService.pushText(u.staffNotifyLineId(), text);
-                notified++;
-            }
+    private static void resetLowStockIfRefilled(StoreSupply supply) {
+        if (supply.getStockQuantity() > supply.getSafetyStockThreshold()) {
+            supply.setLowStockNotified(false);
         }
-        log.info("店用洗劑「{}」低於安全庫存，已通知 {} 位有綁定 LINE 的員工/店家", supply.getName(), notified);
     }
 
     // ── 盤點——輸入實際數量，回傳差額 ──
@@ -154,10 +155,10 @@ public class StoreSupplyService {
         StoreSupply supply = getById(id);
         int diff = actual - supply.getStockQuantity();
         supply.setStockQuantity(actual);
-        storeSupplyRepository.save(supply);
-        if (diff < 0 && actual <= supply.getSafetyStockThreshold()) {
-            notifyLowStock(supply);
+        if (diff < 0 || actual > supply.getSafetyStockThreshold()) {
+            checkLowStock(supply);
         }
+        storeSupplyRepository.save(supply);
         return diff;
     }
 

@@ -277,6 +277,28 @@ public class BookingDepositService {
         return confirmed;
     }
 
+    /**
+     * 毛孩被標記為老客戶：還沒確認、也還沒付訂金的預約不再收首次大型犬訂金。已付的不動，照常在結帳時折抵。
+     */
+    @Transactional
+    public void onVisitedBefore(Long userId, String petName) {
+        List<LocalDate> dates = appointmentRepository
+                .findByUserIdAndPetNameAndDepositLargeFirstVisitTrueAndPaidFalse(userId, petName).stream()
+                .filter(a -> a.isAwaitingDeposit() || a.getStatus() == AppointmentStatus.PENDING_CONFIRM)
+                .filter(a -> a.getDepositPaid() == 0)
+                .map(Appointment::getDate).distinct().toList();
+        if (dates.isEmpty()) {
+            return;
+        }
+        userRepository.lockById(userId);
+        for (LocalDate date : dates) {
+            lockedGroup(userId, date).stream()
+                    .filter(a -> petName.equals(a.getPetName()) && a.getDepositPaid() == 0)
+                    .forEach(a -> a.setDepositLargeFirstVisit(false));
+            settleGroupAfterChange(userId, date);
+        }
+    }
+
     /** 店員匯款退還訂金給顧客後標記完成。 */
     @Transactional
     public Appointment markRefunded(Long appointmentId) {

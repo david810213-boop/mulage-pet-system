@@ -31,6 +31,8 @@
              th:classappend="${category == 'CUSTOMER'} ? ' btn-primary' : ' btn-outline'">會員資料</a>
           <a href="/admin/operation-logs?category=AUTH" class="btn"
              th:classappend="${category == 'AUTH'} ? ' btn-primary' : ' btn-outline'">帳號登入</a>
+          <a href="/admin/operation-logs?category=SETTING" class="btn"
+             th:classappend="${category == 'SETTING'} ? ' btn-primary' : ' btn-outline'">系統設定</a>
         </div>
 
         <table data-tt data-tt-quick="2" data-tt-limit="0">

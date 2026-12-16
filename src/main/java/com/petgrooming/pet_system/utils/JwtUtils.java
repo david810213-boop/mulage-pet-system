@@ -89,6 +89,27 @@ public class JwtUtils {
                 .compact();
     }
 
+    /** JWT 裡標記「必須先改密碼」的欄位名稱。 */
+    public static final String PASSWORD_CHANGE_CLAIM = "pwc";
+
+    /** 員工網頁登入用；passwordChangeRequired 為 true 時，這個 token 只能用來改密碼（見 PasswordChangeInterceptor）。 */
+    public String generateStaffToken(String username, String role, String csrfToken, boolean passwordChangeRequired) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("role", role);
+        claims.put("source", "WEB");
+        claims.put("csrf", csrfToken);
+        if (passwordChangeRequired) {
+            claims.put(PASSWORD_CHANGE_CLAIM, true);
+        }
+        return Jwts.builder()
+                .setClaims(claims)
+                .setSubject(username)
+                .setIssuedAt(new Date(System.currentTimeMillis()))
+                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
+    }
+
     /**
      * 解析並驗證 Token (給 Interceptor 攔截器檢查通行證時呼叫)
      * 

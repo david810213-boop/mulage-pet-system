@@ -380,7 +380,6 @@ public class AppointmentService {
 
         Appointment saved = appointmentRepository.save(appointment);
 
-        // 通知顧客預約已取消（目前為系統 log 模擬，之後可接真實推播）
         log.info("[預約取消] #{}（{} {}）取消人：{}", appointment.getId(),
                 appointment.getDate(), appointment.getStartTime(), appointment.getCancelledBy());
 
@@ -390,6 +389,8 @@ public class AppointmentService {
         bookingDepositService.onCancelled(saved, storeCause);
         if (isOwner && !isStaffOrAdmin) {
             appointmentNotificationService.notifyStaffCustomerCancelled(saved);
+        } else {
+            appointmentNotificationService.sendStoreCancelled(saved, storeCause);
         }
 
         return AppointmentResponse.from(saved);

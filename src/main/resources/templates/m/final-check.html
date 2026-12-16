@@ -97,6 +97,11 @@
       <small>非會員單沒有毛孩檔案，無法附上美容狀況照片</small>
     </div>
 
+    <th:block th:if="${firstVisitQuestion != null}">
+      <div class="section-h"><h2>第一次來店嗎？</h2><small>必選</small></div>
+      <div style="margin-bottom:16px"><th:block th:replace="~{fragments/first-visit :: question(${firstVisitQuestion})}"></th:block></div>
+    </th:block>
+
     <div class="section-h"><h2>家長簽名</h2></div>
     <div class="sign" id="signBox">
       <div class="base"></div>

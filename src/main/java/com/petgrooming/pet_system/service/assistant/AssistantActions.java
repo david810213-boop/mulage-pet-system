@@ -18,7 +18,7 @@ final class AssistantActions {
 
     static final String CONTACT = "contact";
 
-    private static final Pattern TAG = Pattern.compile("\\[\\[按鈕:([a-z_]+)(?::([0-9-]+))?]]");
+    private static final Pattern TAG = Pattern.compile("\\[\\[按鈕:([a-z_]{1,30}):?([0-9-]{0,20})]]");
     private static final int MAX_ACTIONS = 2;
 
     private AssistantActions() {
