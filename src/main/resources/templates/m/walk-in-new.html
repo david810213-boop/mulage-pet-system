@@ -111,7 +111,7 @@
       <div class="pick-wrap" th:each="item : ${mainItems}">
         <label class="pick">
           <input type="checkbox" name="itemCodes" th:value="${item.itemCode}"
-                 th:checked="${item.itemCode == suggestedCode}"
+                 th:checked="${item.itemCode == suggestedCode or comboCodes.contains(item.itemCode)}"
                  th:attr="data-price=${item.price != null ? item.price : 0},data-special=${item.performanceCategory == 'SPECIAL'}" />
           <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
           <span class="nm" th:text="${item.name}">精緻洗</span>
@@ -137,6 +137,7 @@
         <div class="pick-wrap" th:each="item : ${otherItems}">
           <label class="pick">
             <input type="checkbox" name="itemCodes" th:value="${item.itemCode}"
+                   th:checked="${comboCodes.contains(item.itemCode)}"
                    th:attr="data-price=${item.price != null ? item.price : 0}" />
             <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
             <span class="nm" th:text="${item.name}">加購</span>
@@ -231,6 +232,7 @@
       }
       boxes.forEach(function (b) {
         syncOperator(b);
+        if (b.checked && other && other.contains(b)) other.open = true;
         b.addEventListener("change", function () {
           syncOperator(b);
           if (b.checked && b.dataset.special === "true" && other) other.open = true;
@@ -253,7 +255,8 @@
       refresh();
 
       form.addEventListener("submit", function (e) {
-        if (refresh() === 0) { e.preventDefault(); err.hidden = false; return; }
+        // 已綁定固定組合的毛孩，沒勾項目也能送出，整組由後端自動帶入
+        if (refresh() === 0 && !document.querySelector(".lock-box")) { e.preventDefault(); err.hidden = false; return; }
         var btn = document.getElementById("submitBtn");
         btn.disabled = true;
         btn.textContent = "開單中…";

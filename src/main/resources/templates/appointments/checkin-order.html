@@ -103,6 +103,7 @@
                       name="itemCodes"
                       th:value="${item.itemCode}"
                       th:class="${item.performanceCategory == 'SPECIAL'} ? 'special-trigger' : ''"
+                      th:checked="${comboCodes.contains(item.itemCode)}"
                       style="width: 16px; height: 16px; accent-color: var(--brown-dark);"
                     />
                     <span th:text="${item.name}" style="font-weight: 500; color: var(--brown-dark)"></span>
@@ -163,6 +164,7 @@
                         type="checkbox"
                         name="itemCodes"
                         th:value="${item.itemCode}"
+                        th:checked="${comboCodes.contains(item.itemCode)}"
                         style="width: 16px; height: 16px; accent-color: var(--brown-dark);"
                       />
                       <span th:text="${item.name}" style="font-weight: 500; color: var(--brown-dark)"></span>
@@ -232,6 +234,12 @@
                 }
                 boxes.forEach(function (cb) {
                   syncAll(cb);
+                  // 固定組合預設勾好的項目在「其他加購」區塊時，區塊要展開才看得到
+                  var other = document.getElementById('otherItemsSection');
+                  if (cb.checked && other && other.contains(cb)) {
+                    other.style.display = 'block';
+                    document.getElementById('otherItemsToggle').style.display = 'none';
+                  }
                   cb.addEventListener('change', function () { syncAll(cb); });
                 });
                 document.getElementById('opAll').addEventListener('change', function () {

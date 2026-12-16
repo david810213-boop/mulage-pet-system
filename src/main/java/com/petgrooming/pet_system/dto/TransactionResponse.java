@@ -20,6 +20,7 @@ public class TransactionResponse {
     private boolean paid;
     private LocalDateTime paymentTime;
     private String handledBy;
+    private int walletPortion; // 儲值金＋其他付款時扣掉的儲值金
 
     public static TransactionResponse from(Transaction t) {
         TransactionResponse res = new TransactionResponse();
@@ -34,6 +35,17 @@ public class TransactionResponse {
         res.setPaid(t.isPaid());
         res.setPaymentTime(t.getPaymentTime());
         res.setHandledBy(t.getHandledBy());
+        res.setWalletPortion(t.getWalletPortion());
         return res;
+    }
+
+    /** 付款方式顯示文字；儲值金＋其他付款時寫成「儲值金 $X＋現金」。 */
+    public String paymentLabel() {
+        if (paymentMethod == null) {
+            return null;
+        }
+        return walletPortion > 0
+                ? "儲值金 $" + walletPortion + "＋" + paymentMethod.getDisplayName()
+                : paymentMethod.getDisplayName();
     }
 }

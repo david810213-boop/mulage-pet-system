@@ -124,7 +124,8 @@ public class MobileWalkInController {
         // 跟網頁版開單頁一致：有選到毛孩才依物種＋體型篩選；沒選毛孩（非會員、
         // 或會員沒指定毛孩）顯示全部項目，讓店員自己判斷
         List<GroomingItemResponse> menu = selectedPet != null
-                ? groomingMenuFilter.filterForPetShape(all, true, selectedPet.getPetType().name(), selectedPet)
+                ? groomingMenuFilter.withLockedCombo(groomingMenuFilter.filterForPetShape(
+                        all, true, selectedPet.getPetType().name(), selectedPet), all, selectedPet)
                 : all;
         model.addAttribute("weightMissing", selectedPet != null
                 && groomingMenuFilter.needsWeight(selectedPet.getPetType().name(), selectedPet));
@@ -141,6 +142,7 @@ public class MobileWalkInController {
         model.addAttribute("mainItems", menu.stream().filter(i -> !GroomingMenuFilter.isOtherAddon(i)).toList());
         model.addAttribute("otherItems", menu.stream().filter(GroomingMenuFilter::isOtherAddon).toList());
         model.addAttribute("suggestedCode", walkInViews.suggestItemCode(selectedPet, all, menu));
+        model.addAttribute("comboCodes", groomingMenuFilter.lockedComboCodes(selectedPet)); // 固定組合預設勾好
         model.addAttribute("staffOptions", view.staffOptions());
         model.addAttribute("meId", user.getId());
         model.addAttribute("retailProducts", retailProductService.listActive().stream()
@@ -175,7 +177,7 @@ public class MobileWalkInController {
         req.setRetailItems(retailItems);
 
         String backToForm = "redirect:/m/walk-in/new" + safeQuery(backQuery);
-        if (items.isEmpty() && retailItems.isEmpty()) {
+        if (items.isEmpty() && retailItems.isEmpty() && !hasLockedCombo(req.getMemberUsername(), req.getPetName())) {
             ra.addFlashAttribute("toastError", "請至少選一個服務項目或零售商品");
             return backToForm;
         }
@@ -190,6 +192,13 @@ public class MobileWalkInController {
             ra.addFlashAttribute("toastError", "開單失敗：" + e.getMessage());
             return backToForm;
         }
+    }
+
+    // 綁定固定組合的毛孩，沒勾項目也能開單，整組由 WalkInOrderService 自動帶入
+    private boolean hasLockedCombo(String member, String petName) {
+        if (member == null) return false;
+        PetResponse pet = findPet(member, petName);
+        return pet != null && pet.getLockedGroomingItemId() != null;
     }
 
     /** 會員指定的毛孩（依名字比對）；沒指定或找不到時是 null。 */

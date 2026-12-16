@@ -368,7 +368,8 @@ public class MobileWalkInOrderController {
 
     @PostMapping("/{id}/checkout")
     public String checkoutSubmit(@PathVariable Long id,
-            @RequestParam(required = false) PaymentMethod paymentMethod, RedirectAttributes ra,
+            @RequestParam(required = false) PaymentMethod paymentMethod,
+            @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes ra,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -378,7 +379,7 @@ public class MobileWalkInOrderController {
             return "redirect:/m/walk-in/" + id + "/checkout";
         }
         try {
-            var result = walkInPaymentService.checkout(id, paymentMethod, user.getUsername());
+            var result = walkInPaymentService.checkout(id, paymentMethod, useWalletBalance, user.getUsername());
             operationLogService.log(user, "WALKIN", "CHECKOUT", "現場單 #" + id,
                     result.getPaymentMethodLabel() + "（手機版）");
 

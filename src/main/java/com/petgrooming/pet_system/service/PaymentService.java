@@ -65,12 +65,20 @@ public class PaymentService {
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         boolean isOwner = appointment.getUser().getId().equals(user.getId());
         ensureCheckoutAllowed(appointment, paid, user, isOwner);
+        PaymentMethod method = req.getPaymentMethod();
+        if (req.isUseWalletBalance()) {
+            ensureWalletSplitAllowed(method, user.isStaffOrAdmin());
+        }
 
         deductRetailStock(appointmentId);
-        PaymentMethod method = req.getPaymentMethod();
         int depositBefore = appointment.getDepositApplied();
         int finalAmount = chargeAmount(appointment, method, user.isStaffOrAdmin());
         int depositApplied = appointment.getDepositApplied() - depositBefore;
+        int walletPortion = req.isUseWalletBalance()
+                ? walletService.deductRemainingBalance(appointment.getUser().getUsername(),
+                        finalAmount - depositApplied, appointment.getId(),
+                        "預約 #" + appointment.getId() + " 消費扣款（儲值金＋" + method.getDisplayName() + "）")
+                : 0;
 
         Transaction transaction = transactionRepository.save(Transaction.builder()
                 .appointment(appointment)
@@ -79,6 +87,7 @@ public class PaymentService {
                 .baseAmount(appointment.getTotalAmount())
                 .finalAmount(finalAmount)
                 .depositApplied(depositApplied)
+                .walletPortion(walletPortion)
                 .paid(method != PaymentMethod.WIRE_TRANSFER)
                 .paymentTime(method == PaymentMethod.WIRE_TRANSFER ? null : LocalDateTime.now())
                 .handledBy(isOwner ? "會員自助（" + user.getName() + "）" : "員工：" + user.getName())
@@ -100,6 +109,19 @@ public class PaymentService {
     private boolean lockPaid(Long appointmentId) {
         return appointmentRepository.lockPaidById(appointmentId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到該預約"));
+    }
+
+    /**
+     * 儲值金＋其他付款：只有員工能操作，差額只收現金或 LINE Pay（匯款要等對帳，儲值金卻當下就扣，不搭配）。
+     * 店家規定（2026-12-14）：會員不續儲、用完餘額補差額時照原價收，不打會員卡折扣。
+     */
+    static void ensureWalletSplitAllowed(PaymentMethod method, boolean byStaff) {
+        if (!byStaff) {
+            throw new PaymentException("儲值金＋其他付款僅限店家/員工操作");
+        }
+        if (method != PaymentMethod.CASH && method != PaymentMethod.LINE_PAY) {
+            throw new PaymentException("儲值金＋其他付款只能搭配現金或 LINE Pay");
+        }
     }
 
     /** 只有預約本人或員工能結帳；必須尚未付款、已完成現場核對（美容狀況備註＋家長簽名），且沒有交易紀錄。 */
@@ -273,15 +295,16 @@ public class PaymentService {
         Transaction transaction = transactionRepository.findByAppointmentId(appointmentId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到此預約的交易紀錄"));
 
-        // 1. 若原本用儲值金付款，退回儲值餘額
-        if (transaction.getPaymentMethod() == PaymentMethod.WALLET) {
-            if (transaction.collectedAmount() > 0) {
-                walletService.refund(
-                        appointment.getUser().getUsername(),
-                        transaction.collectedAmount(),
-                        appointmentId,
-                        "預約 #" + appointmentId + " 退款");
-            }
+        // 1. 若原本用儲值金付款，退回儲值餘額；儲值金＋其他付款只退扣掉的儲值金，其餘由店家退現金
+        int walletRefund = transaction.getPaymentMethod() == PaymentMethod.WALLET
+                ? transaction.collectedAmount()
+                : transaction.getWalletPortion();
+        if (walletRefund > 0) {
+            walletService.refund(
+                    appointment.getUser().getUsername(),
+                    walletRefund,
+                    appointmentId,
+                    "預約 #" + appointmentId + " 退款");
         }
         // 結帳時折抵的訂金回到預約上，重新結帳時再折抵一次
         appointment.setDepositApplied(Math.max(0, appointment.getDepositApplied() - transaction.getDepositApplied()));

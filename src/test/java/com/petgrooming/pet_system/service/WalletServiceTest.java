@@ -60,6 +60,28 @@ class WalletServiceTest extends IntegrationTestBase {
     }
 
     @Test
+    void villageDepositGivesNoBonusWhileDiscountCardIsActive() {
+        User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(15000));
+
+        walletService.deposit(customer.getUsername(), deposit(5000));
+
+        Wallet wallet = walletOf(customer);
+        assertThat(wallet.getBalance()).isEqualTo(20000);
+        assertThat(wallet.getCardTier()).isEqualTo(MemberCardTier.GOLD);
+    }
+
+    @Test
+    void villageMemberStillGetsBonusOnEveryVillageDeposit() {
+        User customer = testData.customer();
+        walletService.deposit(customer.getUsername(), deposit(5000));
+
+        walletService.deposit(customer.getUsername(), deposit(5000));
+
+        assertThat(walletOf(customer).getBalance()).isEqualTo(10400);
+    }
+
+    @Test
     void cardTierExpiresOneYearMinusOneDayAfterActivation() {
         User customer = testData.customer();
 
@@ -122,8 +144,8 @@ class WalletServiceTest extends IntegrationTestBase {
         });
 
         assertThat(result.failures()).isEmpty();
-        // 5 筆儲值各 5000 ＋ 村民方案贈點 200，5 筆扣款各 1000
-        assertThat(balanceOf(customer)).isEqualTo(30000 + 5 * 5200 - 5 * 1000);
+        // 5 筆儲值各 5000（鑽石卡有效期內不贈村民點數），5 筆扣款各 1000
+        assertThat(balanceOf(customer)).isEqualTo(30000 + 5 * 5000 - 5 * 1000);
     }
 
     /** 同一交易內對同一錢包先後加鎖兩次（例如儲值後立刻扣款），兩次的異動都必須保留。 */

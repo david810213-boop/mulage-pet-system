@@ -115,6 +115,40 @@ class GroomingMenuFilterTest {
         assertThat(GroomingMenuFilter.isOtherAddon(partialTrim)).isTrue();
     }
 
+    @Test
+    void lockedComboItemsAreAlwaysListedAtTheirFixedPrice() {
+        GroomingItemResponse adMedium = addon(10L, "MEDIUM", "LONG");
+        adMedium.setItemCode("AD-M");
+        dogSmall.setItemCode("BATH-S");
+        dogSmall.setPrice(1000.0);
+        List<GroomingItemResponse> all = List.of(nails, dogSmall, dogMedium, adMedium);
+        PetResponse dog = dog(4.0, CoatType.SHORT);
+        dog.setLockedGroomingItemId(dogSmall.getId());
+        dog.applyLockedCombo(List.of(
+                new PetResponse.LockedItemView(dogSmall.getId(), "BATH-S", "精緻洗", 900),
+                new PetResponse.LockedItemView(adMedium.getId(), "AD-M", "調理", 300)));
+
+        List<GroomingItemResponse> shown =
+                filter.withLockedCombo(filter.filterForPetShape(all, true, "DOG", dog), all, dog);
+
+        assertThat(shown).extracting(GroomingItemResponse::getId).containsExactly(1L, 2L, 10L);
+        assertThat(shown).filteredOn(i -> i.getId() == 2L).extracting(GroomingItemResponse::getPrice)
+                .containsExactly(900.0);
+        assertThat(shown).filteredOn(i -> i.getId() == 10L).extracting(GroomingItemResponse::getPrice)
+                .containsExactly(300.0);
+        assertThat(dogSmall.getPrice()).isEqualTo(1000.0);
+        assertThat(filter.lockedComboCodes(dog)).containsExactlyInAnyOrder("BATH-S", "AD-M");
+    }
+
+    @Test
+    void menuIsUnchangedWithoutCombo() {
+        PetResponse dog = dog(4.0, CoatType.SHORT);
+
+        assertThat(filter.withLockedCombo(menu, menu, dog)).isSameAs(menu);
+        assertThat(filter.lockedComboCodes(dog)).isEmpty();
+        assertThat(filter.lockedComboCodes(null)).isEmpty();
+    }
+
     private static PetResponse dog(Double weight, CoatType coat) {
         PetResponse dog = new PetResponse();
         dog.setWeight(weight);
