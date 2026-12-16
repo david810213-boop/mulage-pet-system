@@ -74,6 +74,11 @@ public class User {
     @Column(name = "is_part_time", nullable = false, columnDefinition = "boolean default false")
     private boolean partTime = false;
 
+    // 用環境變數的初始密碼建立的管理員為 true，登入後只能先改密碼（見 PasswordChangeInterceptor）
+    @Builder.Default
+    @Column(name = "must_change_password", nullable = false, columnDefinition = "boolean default false")
+    private boolean mustChangePassword = false;
+
     // ── 登入暴力破解防護 ─────────────────────────
     // 只用在帳密登入（LoginController.login），LINE 顧客端用 idToken 驗證，
     // 不是猜密碼，不受這個機制影響。
@@ -122,6 +127,10 @@ public class User {
     @Column(name = "admin_note", columnDefinition = "TEXT")
     private String adminNote;
 
+    // 應當事人要求匿名化的時間；有值代表個資已清除、無法復原，只保留編號讓帳務紀錄對得起來
+    @Column(name = "anonymized_at")
+    private LocalDateTime anonymizedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -149,6 +158,8 @@ public class User {
     public String staffNotifyLineId() {
         return notifyLineUserId == null || notifyLineUserId.isBlank() ? null : notifyLineUserId;
     }
+    public boolean isAnonymized()    { return anonymizedAt != null; }
+
     /** 舊資料的 is_active 可能是 null，視為啟用。 */
     public boolean isActiveAccount() { return !Boolean.FALSE.equals(isActive); }
 

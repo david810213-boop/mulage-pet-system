@@ -3,8 +3,11 @@ package com.petgrooming.pet_system.repository;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.Pet;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +20,9 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     List<Pet> findByOwnerIdIn(java.util.Collection<Long> ownerIds);
 
+    @Query("SELECT p FROM Pet p JOIN FETCH p.owner WHERE p.owner.id IN :ownerIds AND p.isDeleted = false ORDER BY p.id")
+    List<Pet> findActiveWithOwnerByOwnerIds(@Param("ownerIds") java.util.Collection<Long> ownerIds);
+
     List<Pet> findAllByOwnerUsernameAndNameOrderByIdAsc(String username, String petName);
 
     /**
@@ -28,6 +34,12 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
         return pets.stream().filter(p -> !p.isDeleted()).findFirst()
                 .or(() -> pets.stream().findFirst());
     }
+
+    /** 這位飼主同名的毛孩有沒有被標記為老客戶；含已刪除的，跟消費紀錄一樣用名字認。 */
+    boolean existsByOwnerIdAndNameAndVisitedBeforeSystemTrue(Long ownerId, String name);
+
+    @Query("SELECT MAX(p.lastBathBeforeSystem) FROM Pet p WHERE p.owner.id = :ownerId AND p.name = :name")
+    Optional<LocalDate> findLastBathBeforeSystem(@Param("ownerId") Long ownerId, @Param("name") String name);
 
     // 依寵物名稱模糊搜尋（現場開單/預約用，自動對應家長）
     List<Pet> findByNameContainingIgnoreCase(String namePart);

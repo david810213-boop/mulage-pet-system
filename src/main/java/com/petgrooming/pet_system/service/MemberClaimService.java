@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalletRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.repository.DepositPaymentRepository;
+import com.petgrooming.pet_system.repository.SignatureRecordRepository;
 import com.petgrooming.pet_system.repository.TopUpRequestRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.model.TopUpRequest;
@@ -40,6 +41,7 @@ import java.util.Map;
 public class MemberClaimService {
 
     private final UserRepository userRepository;
+    private final SignatureRecordRepository signatureRecordRepository;
     private final PetRepository petRepository;
     private final WalletRepository walletRepository;
     private final WalkInOrderRepository walkInOrderRepository;
@@ -274,6 +276,8 @@ public class MemberClaimService {
             t.setUser(target);
         }
         transactionRepository.saveAll(transactions);
+
+        signatureRecordRepository.reassignMember(imported.getId(), target.getId());
 
         // 儲值餘額加總到目標會員的錢包，不是覆蓋；沒有餘額也要把來源帳號的
         // 空錢包刪掉，不然會卡外鍵讓下面刪除來源帳號失敗。

@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
@@ -134,6 +135,20 @@ public class GoogleCalendarService {
     }
 
     /** 取消預約時，把對應的日曆事件一併刪除。找不到/已經刪過也不當錯誤處理。 */
+    /** 依事件 ID 刪除，回傳是否成功；預約上的事件 ID 已清掉之後（會員匿名化）用這支。 */
+    public boolean deleteEventById(String eventId) {
+        if (!ensureInitialized()) {
+            return false;
+        }
+        try {
+            calendarClient.events().delete(calendarId, eventId).execute();
+            return true;
+        } catch (IOException | RuntimeException e) {
+            log.warn("[Google日曆] 刪除事件失敗：{}", e.getMessage());
+            return false;
+        }
+    }
+
     public void deleteEvent(Appointment appointment) {
         if (!ensureInitialized()) return;
         if (appointment.getGoogleCalendarEventId() == null) return;

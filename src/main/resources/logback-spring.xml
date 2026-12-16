@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  沿用 Spring Boot 預設的主控台格式，只把訊息（%m）與例外（%wEx）換成會遮罩電話的版本。
+  CONSOLE_LOG_PATTERN 要寫在 include 前面，defaults.xml 才不會用預設值。
+-->
+<configuration>
+    <conversionRule conversionWord="maskedMsg" class="com.petgrooming.pet_system.utils.MaskingMessageConverter"/>
+    <conversionRule conversionWord="maskedEx" class="com.petgrooming.pet_system.utils.MaskingThrowableConverter"/>
+    <property name="CONSOLE_LOG_PATTERN"
+              value="%clr(%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX}){faint} %clr(%5p) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %maskedMsg%n%maskedEx"/>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

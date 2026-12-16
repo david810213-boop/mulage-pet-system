@@ -1,0 +1,91 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head
+    th:replace="~{fragments/header :: common-head('會員匿名化 | 慕沐村 Mulage pet')}"
+  ></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+
+      <div class="content" style="max-width: 720px">
+        <div class="page-header" style="margin-bottom: 1.5rem">
+          <h2 style="margin: 0">會員匿名化</h2>
+          <p style="font-size: 13px; color: var(--brown-light); margin: 6px 0 0">
+            顧客要求刪除個人資料時使用。執行後<b>無法復原</b>。
+          </p>
+        </div>
+
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
+
+        <div class="card" style="padding: 1.4rem; margin-bottom: 1.2rem">
+          <div class="section-title" style="margin-top: 0">
+            會員：<span th:text="${preview.name}"></span>
+          </div>
+          <p style="font-size: 13px; margin: 0 0 1rem"
+            th:text="${preview.petCount} + ' 隻毛孩・' + ${preview.appointmentCount} + ' 筆預約・' + ${preview.walkInOrderCount} + ' 張現場單・' + ${preview.signatureCount} + ' 張簽名'"
+          ></p>
+          <table>
+            <thead>
+              <tr>
+                <th>會清除</th>
+                <th>會保留</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="vertical-align: top; font-size: 13px; line-height: 1.9">
+                  姓名、電話、地址、緊急聯絡人<br />
+                  LINE 綁定（之後用 LINE 登入會是全新會員）<br />
+                  毛孩照片、晶片號碼、指定獸醫、注意事項<br />
+                  美容紀錄的文字與照片<br />
+                  預約與現場單的備註、匯款後五碼<br />
+                  慕馬對話紀錄、Google 日曆事件
+                </td>
+                <td style="vertical-align: top; font-size: 13px; line-height: 1.9">
+                  交易日期、服務項目、金額（帳務需要）<br />
+                  毛孩名字、品種、體重<br />
+                  契約版本與簽署時間<br />
+                  操作紀錄的文字說明，最久 60 天後自動清除<br />
+                  加密備份檔裡的舊資料，會在備份保留期滿後消失
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="alert alert-error" th:unless="${preview.blockers.isEmpty()}">
+          <b>還不能匿名化，請先處理：</b>
+          <ul style="margin: 6px 0 0; padding-left: 1.2em">
+            <li th:each="b : ${preview.blockers}" th:text="${b}"></li>
+          </ul>
+        </div>
+
+        <form
+          class="card"
+          style="padding: 1.4rem"
+          method="post"
+          th:if="${preview.blockers.isEmpty()}"
+          th:action="@{/admin/customers/{u}/anonymize(u=${preview.username})}"
+        >
+          <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px">契約與核對簽名圖片</div>
+          <label style="display: block; font-size: 13px; margin-bottom: 6px">
+            <input type="radio" name="keepSignatures" value="true" required />
+            保留（有消費爭議，或仍需要留存契約證據；「簽名紀錄」會保留簽名與簽名人姓名）
+          </label>
+          <label style="display: block; font-size: 13px; margin-bottom: 1rem">
+            <input type="radio" name="keepSignatures" value="false" required />
+            一併刪除
+          </label>
+          <label style="display: block; font-size: 13px; margin-bottom: 6px" for="confirmName"
+            >輸入會員姓名「<b th:text="${preview.name}"></b>」確認</label
+          >
+          <input id="confirmName" type="text" name="confirmName" required autocomplete="off"
+            style="width: 100%; padding: 10px 12px; font-size: 14px; margin-bottom: 1rem" />
+          <button type="submit" class="btn">永久匿名化</button>
+          <a class="btn btn-outline" style="text-decoration: none"
+            th:href="@{/admin/customers/{u}(u=${preview.username})}">取消</a>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

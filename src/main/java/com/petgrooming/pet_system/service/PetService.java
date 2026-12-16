@@ -23,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -166,6 +168,20 @@ public class PetService {
                 .orElseThrow(() -> new PetException(ErrorCode.NOT_FOUND, "找不到寵物 #" + petId));
         pet.setDeleted(true);
         petRepository.save(pet);
+    }
+
+    /** 一次查好多位會員的毛孩名字（key 為會員帳號，沒有毛孩的為空清單），清單頁用，避免逐位查詢。 */
+    @Transactional(readOnly = true)
+    public Map<String, List<String>> petNamesByOwner(Collection<User> owners) {
+        Map<String, List<String>> names = new HashMap<>();
+        for (User owner : owners) {
+            names.put(owner.getUsername(), new ArrayList<>());
+        }
+        if (!owners.isEmpty()) {
+            petRepository.findActiveWithOwnerByOwnerIds(owners.stream().map(User::getId).toList())
+                    .forEach(pet -> names.get(pet.getOwner().getUsername()).add(pet.getName()));
+        }
+        return names;
     }
 
     // ── 2. 查詢自己的所有寵物 ────────────────────────────────────────────

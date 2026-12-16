@@ -11,6 +11,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 /**
  * 登入驗證攔截器（JWT 版）
  * 從 Cookie 獲取 JWT_TOKEN 並驗證
@@ -64,6 +67,8 @@ public class LoginInterceptor implements HandlerInterceptor {
                 // CSRF Token 防護，供 CsrfInterceptor 核對用
                 request.setAttribute("tokenCsrf", claims.get("csrf", String.class));
                 request.setAttribute(CsrfInterceptor.TOKEN_FROM_COOKIE, fromCookie);
+                request.setAttribute(PasswordChangeInterceptor.REQUIRED_ATTRIBUTE,
+                        Boolean.TRUE.equals(claims.get(JwtUtils.PASSWORD_CHANGE_CLAIM, Boolean.class)));
                 return true; // 放行
             }
         }
@@ -82,7 +87,7 @@ public class LoginInterceptor implements HandlerInterceptor {
         }
 
         // 一般網頁路徑（店家後台）：導回登入頁
-        response.sendRedirect("/auth/login?redirect=" + uri);
+        response.sendRedirect("/auth/login?redirect=" + URLEncoder.encode(uri, StandardCharsets.UTF_8));
         return false;
     }
 }

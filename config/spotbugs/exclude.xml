@@ -4,9 +4,37 @@
   - EI_EXPOSE_REP／EI_EXPOSE_REP2：JPA 實體與 Lombok DTO 的 getter／setter 直接傳遞可變物件（List、Date）是框架慣例
   - CT_CONSTRUCTOR_THROW：Spring 元件建構子丟例外由容器處理，不會留下半初始化的物件
   - VA_FORMAT_STRING_USES_NEWLINE：LINE 推播訊息的換行必須是 \n，不能隨作業系統變成 %n
+  Find Security Bugs：
+  - ENTITY_MASS_ASSIGNMENT：Controller 的實體參數只有「@CurrentUser User」，由 CurrentUserArgumentResolver 依登入者
+    查資料庫取得，不會用請求參數填欄位；LayeringRulesTest 會擋下沒有標 @CurrentUser 的實體參數
+  - CRLF_INJECTION_LOGS：換行由 MaskingMessageConverter 在輸出端統一移除
+  - 單一類別的例外見下方說明
 -->
 <FindBugsFilter>
     <Match>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2,CT_CONSTRUCTOR_THROW,VA_FORMAT_STRING_USES_NEWLINE"/>
+    </Match>
+    <Match>
+        <Bug pattern="ENTITY_MASS_ASSIGNMENT,CRLF_INJECTION_LOGS"/>
+    </Match>
+    <!-- 導向目標來自程式內固定的對照表，只有路徑中的編號取自目前網址，一定是站內的 /m/ 頁面 -->
+    <Match>
+        <Class name="com.petgrooming.pet_system.interceptor.MobileRedirectInterceptor"/>
+        <Bug pattern="UNVALIDATED_REDIRECT"/>
+    </Match>
+    <!-- 未登入時導向固定的登入頁，原網址經 URL 編碼放在參數；登入後是否為站內網址由 AuthMvcController 檢查 -->
+    <Match>
+        <Class name="com.petgrooming.pet_system.interceptor.LoginInterceptor"/>
+        <Bug pattern="UNVALIDATED_REDIRECT"/>
+    </Match>
+    <!-- 資料表與欄位名稱不能用參數綁定，只能組字串；名稱來自 information_schema，且限制英數字與底線 -->
+    <Match>
+        <Class name="com.petgrooming.pet_system.service.StoreDataExportService"/>
+        <Bug pattern="SQL_INJECTION_SPRING_JDBC"/>
+    </Match>
+    <!-- 回應是程式內固定文字組成的 JSON，沒有使用者輸入 -->
+    <Match>
+        <Class name="com.petgrooming.pet_system.interceptor.RoleInterceptor"/>
+        <Bug pattern="XSS_SERVLET"/>
     </Match>
 </FindBugsFilter>

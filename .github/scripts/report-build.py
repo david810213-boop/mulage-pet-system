@@ -5,7 +5,7 @@
 import glob
 import re
 import sys
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # 只讀同一次建置自己產生的報告，不是外部輸入
 
 MAX_ERRORS = 10
 
@@ -23,7 +23,7 @@ def report_tests() -> int:
     total = failures = errors = skipped = 0
     emitted = 0
     for path in sorted(glob.glob("target/surefire-reports/TEST-*.xml")):
-        suite = ET.parse(path).getroot()
+        suite = ET.parse(path).getroot()  # nosemgrep: python.lang.security.use-defused-xml-parse.use-defused-xml-parse
         total += int(suite.get("tests", 0))
         failures += int(suite.get("failures", 0))
         errors += int(suite.get("errors", 0))
@@ -75,7 +75,7 @@ def report_static_analysis() -> None:
         pass
 
     try:
-        root = ET.parse("target/spotbugsXml.xml").getroot()
+        root = ET.parse("target/spotbugs/spotbugsXml.xml").getroot()
         bugs = list(root.iter("BugInstance"))
         patterns = Counter(bug.get("type") for bug in bugs)
         top = "、".join(f"{name} {count}" for name, count in patterns.most_common(8))

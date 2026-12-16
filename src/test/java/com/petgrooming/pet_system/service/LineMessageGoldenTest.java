@@ -7,16 +7,22 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 
 import com.petgrooming.pet_system.dto.AppointmentRequest;
+import com.petgrooming.pet_system.dto.CreateTopUpRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.DepositPayment;
+import com.petgrooming.pet_system.model.NotificationSetting;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.StoreSupply;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.notification.LineMessagingService;
 import com.petgrooming.pet_system.notification.LineMessagingService.QuotaUsage;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.repository.NotificationSettingRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
+import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import java.io.IOException;
@@ -28,6 +34,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,6 +57,11 @@ class LineMessageGoldenTest extends IntegrationTestBase {
 
     @Autowired private AppointmentNotificationService notifications;
     @Autowired private StoreSupplyService supplyService;
+    @Autowired private AppointmentCheckInService checkInService;
+    @Autowired private WalkInOrderCheckService walkInOrderCheckService;
+    @Autowired private TopUpService topUpService;
+    @Autowired private NotificationSettingRepository settingRepository;
+    @Autowired private WalkInOrderRepository walkInOrderRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private UserService userService;
@@ -60,6 +72,7 @@ class LineMessageGoldenTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUp() {
+        settingRepository.deleteAll();
         admin = testData.admin();
         admin.setNotifyLineUserId("S" + UUID.randomUUID());
         admin = userRepository.save(admin);
@@ -67,6 +80,11 @@ class LineMessageGoldenTest extends IntegrationTestBase {
         customer.setName("王小明");
         customer.setLineUserId("C" + UUID.randomUUID());
         customer = userRepository.save(customer);
+    }
+
+    @AfterEach
+    void resetSettings() {
+        settingRepository.deleteAll();
     }
 
     // ── 發給顧客 ─────────────────────────────────────────────────────────
@@ -89,6 +107,44 @@ class LineMessageGoldenTest extends IntegrationTestBase {
     void rescheduled() throws IOException {
         notifications.sendRescheduled(appointment(DAY, AppointmentStatus.CONFIRMED));
         assertThat(toCustomer()).isEqualTo(golden("rescheduled"));
+    }
+
+    @Test
+    void storeCancelled() throws IOException {
+        Appointment a = appointment(DAY, AppointmentStatus.CANCELLED);
+        notifications.sendStoreCancelled(a, false);
+        assertThat(toCustomer()).isEqualTo(golden("store-cancelled"));
+
+        clearInvocations(line);
+        notifications.sendStoreCancelled(a, true);
+        assertThat(toCustomer()).isEqualTo(golden("store-cancelled-store-cause"));
+    }
+
+    @Test
+    void serviceCompletedTextByFinishTime() throws IOException {
+        assertThat(pickupNotice(LocalTime.of(14, 0))).isEqualTo(serviceCompleted("2 小時內"));
+        assertThat(pickupNotice(LocalTime.of(18, 55))).isEqualTo(serviceCompleted("今天 19:30 前"));
+        assertThat(pickupNotice(LocalTime.of(19, 30))).isEqualTo(serviceCompleted("收到通知後盡快"));
+    }
+
+    @Test
+    void serviceCompletedFromAppointmentAndWalkInOrder() throws IOException {
+        // 這則通知預設關閉，要開啟才會發
+        NotificationSetting setting = new NotificationSetting();
+        setting.setType(NotificationType.SERVICE_COMPLETED);
+        setting.setEnabled(true);
+        settingRepository.save(setting);
+
+        LocalTime before = LocalTime.now();
+        checkInService.endService(appointment(DAY, AppointmentStatus.IN_PROGRESS).getId(), admin.getUsername());
+        assertServiceCompletedSince(before);
+
+        clearInvocations(line);
+        WalkInOrder order = walkInOrderRepository.save(WalkInOrder.builder()
+                .member(customer).petName("豆豆").totalAmount(1500).build());
+        before = LocalTime.now();
+        walkInOrderCheckService.endService(order.getId(), admin.getUsername());
+        assertServiceCompletedSince(before);
     }
 
     @Test
@@ -171,6 +227,16 @@ class LineMessageGoldenTest extends IntegrationTestBase {
     }
 
     @Test
+    void topUpSubmitted() throws IOException {
+        submitTopUp("12345");
+        assertThat(toStaff()).isEqualTo(golden("staff-top-up-submitted"));
+
+        clearInvocations(line);
+        submitTopUp(null);
+        assertThat(toStaff()).isEqualTo(golden("staff-top-up-submitted").replace("12345", "未填寫"));
+    }
+
+    @Test
     void lowStock() throws IOException {
         String name = "對照洗劑" + UUID.randomUUID().toString().substring(0, 6);
         StoreSupply supply = supplyService.create(name, 6, 5, 100);
@@ -202,6 +268,28 @@ class LineMessageGoldenTest extends IntegrationTestBase {
         Pet pet = new Pet();
         pet.setName(a.getPetName());
         notifications.notifyBooked(a, customer, pet, req, depositDue);
+    }
+
+    private void submitTopUp(String lastFiveDigits) {
+        CreateTopUpRequest req = new CreateTopUpRequest();
+        req.setAmount(8000);
+        req.setLastFiveDigits(lastFiveDigits);
+        topUpService.submit(customer.getUsername(), req);
+    }
+
+    private static String pickupNotice(LocalTime finishedAt) {
+        return PickupNotice.text("豆豆", finishedAt).replace("\r\n", "\n");
+    }
+
+    private static String serviceCompleted(String deadline) throws IOException {
+        return golden("service-completed").replace("{deadline}", deadline);
+    }
+
+    /** 接回期限依「現在時間」決定，執行時剛好跨過分界的話，前後兩種期限都算對。 */
+    private void assertServiceCompletedSince(LocalTime before) throws IOException {
+        assertThat(toCustomer()).isIn(
+                serviceCompleted(PickupNotice.deadlinePhrase(before)),
+                serviceCompleted(PickupNotice.deadlinePhrase(LocalTime.now())));
     }
 
     private DepositPayment payment() {

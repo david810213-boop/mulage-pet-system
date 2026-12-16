@@ -11,5 +11,7 @@ COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY backup.sh /usr/local/bin/backup.sh
 RUN chmod +x /usr/local/bin/backup.sh
 
-# 覆蓋 mysql 映像檔原本會啟動資料庫伺服器的進入點
+# 覆蓋 mysql 映像檔原本會啟動資料庫伺服器的進入點。
+# 以 root 執行：這是跑完就結束的排程容器，不開任何連接埠、也不處理外部輸入
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
 ENTRYPOINT ["/usr/local/bin/backup.sh"]

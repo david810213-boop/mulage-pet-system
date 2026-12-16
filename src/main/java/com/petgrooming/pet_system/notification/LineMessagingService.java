@@ -44,7 +44,8 @@ public class LineMessagingService {
             return;
         }
         if (channelAccessToken == null || channelAccessToken.isBlank()) {
-            log.warn("[LINE推播] 尚未設定 LINE_MESSAGING_CHANNEL_ACCESS_TOKEN，訊息未送出。內容：{}", text);
+            // 不印訊息內容：裡面有顧客與毛孩姓名、預約時間
+            log.warn("[LINE推播] 尚未設定 LINE_MESSAGING_CHANNEL_ACCESS_TOKEN，訊息未送出（{} 字）", text.length());
             return;
         }
 

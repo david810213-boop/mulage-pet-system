@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.CancelAppointmentRequest;
 import com.petgrooming.pet_system.dto.FinalCheckDraftView;
@@ -20,6 +21,8 @@ import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
 import com.petgrooming.pet_system.service.AppointmentItemService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
+import com.petgrooming.pet_system.service.FirstVisitService;
+import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.RetailProductService;
 import com.petgrooming.pet_system.service.UserService;
@@ -54,6 +57,8 @@ public class AppointmentMvcController {
     private final AppointmentListService appointmentListService;
     private final GroomingService groomingItemService;
     private final UserService userService;
+    private final FirstVisitService firstVisitService;
+    private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
@@ -294,7 +299,7 @@ public class AppointmentMvcController {
         try {
             appointmentCheckInService.endService(id, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "END_SERVICE", "預約 #" + id, null);
-            redirectAttributes.addFlashAttribute("successMsg", "已結束服務，已通知家長來店接寵物");
+            redirectAttributes.addFlashAttribute("successMsg", notificationSettingService.endServiceDoneText());
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("errorMsg", "操作失敗：" + e.getMessage());
         }
@@ -322,6 +327,7 @@ public class AppointmentMvcController {
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
+        firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
         finalCheckDraftService.findForAppointment(id).ifPresent(d -> addDraft(model, d));
         shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "appointments/final-check";
@@ -361,7 +367,8 @@ public class AppointmentMvcController {
     @PostMapping("/{id}/final-check")
     public String finalCheckSubmit(@PathVariable Long id,
                                    @Valid @ModelAttribute FinalCheckRequest req,
-                                   BindingResult bindingResult, Model model,
+                                   BindingResult bindingResult,
+                                   @ModelAttribute FirstVisitReply firstVisitReply, Model model,
                                    RedirectAttributes redirectAttributes,
                                    @CurrentUser User user) {
 
@@ -375,6 +382,7 @@ public class AppointmentMvcController {
             model.addAttribute("retailProducts", retailProductService.listActive());
             model.addAttribute("performanceCategories", PerformanceCategory.values());
             model.addAttribute("errorMsg", "請完整填寫備注並完成簽名");
+            firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
             model.addAttribute("staffList", userService.operatorOptions());
             model.addAttribute("draftNote", req.getNote());
             model.addAttribute("draftShampoo", req.getShampooFormula());
@@ -384,7 +392,7 @@ public class AppointmentMvcController {
 
         try {
             shampooFormulaService.setForAppointment(id, req.getShampooFormula());
-            appointmentCheckInService.finalCheck(id, req, user.getUsername());
+            appointmentCheckInService.finalCheck(id, req, firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id, req.getNote());
             redirectAttributes.addFlashAttribute("successMsg", "核對完成，已可進行結帳");
             return "redirect:/appointments?status=IN_PROGRESS";
@@ -399,6 +407,9 @@ public class AppointmentMvcController {
             model.addAttribute("errorMsg", e.getMessage());
             model.addAttribute("performanceCategories", PerformanceCategory.values());
             model.addAttribute("staffList", userService.operatorOptions());
+            model.addAttribute("draftNote", req.getNote());
+            model.addAttribute("draftShampoo", req.getShampooFormula());
+            firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
             return "appointments/final-check";
         }
     }

@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
+import com.petgrooming.pet_system.service.FirstVisitService;
 import com.petgrooming.pet_system.service.GroomingNotePhotoService;
 import com.petgrooming.pet_system.service.MemberConsumptionService;
 import com.petgrooming.pet_system.service.MobileViewHelper;
@@ -17,12 +18,15 @@ import com.petgrooming.pet_system.service.PetService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -57,6 +61,7 @@ public class MobileMemberController {
 
     private final UserService userService;
     private final PetService petService;
+    private final FirstVisitService firstVisitService;
     private final GroomingNotePhotoService groomingNotePhotoService;
     private final AppointmentQueryService appointmentQueryService;
     private final MemberConsumptionService memberConsumptionService;
@@ -138,6 +143,7 @@ public class MobileMemberController {
 
         model.addAttribute("user", user);
         model.addAttribute("pet", pet);
+        model.addAttribute("visitedBefore", firstVisitService.viewFor(id));
         model.addAttribute("species", view.speciesKey(pet.getPetType() != null ? pet.getPetType().name() : null));
         model.addAttribute("initial", view.initial(pet.getName(), "?"));
         model.addAttribute("ownerUsername", owner);
@@ -149,6 +155,24 @@ public class MobileMemberController {
         model.addAttribute("upcoming", upcoming);
         model.addAttribute("activeTab", "pets");
         return "m/pet";
+    }
+
+    /** 標記或取消老客戶（系統上線前就來過，不算首次體驗）。 */
+    @PostMapping("/pets/{id}/visited-before")
+    public String updateVisitedBefore(@PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean visitedBefore,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastBathDate,
+            RedirectAttributes ra, @CurrentUser User user) {
+        if (user == null) {
+            return "redirect:/auth/login";
+        }
+        try {
+            firstVisitService.update(id, visitedBefore, lastBathDate, user);
+            ra.addFlashAttribute("toast", visitedBefore ? "已標記為老客戶" : "已取消老客戶標記");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("toastError", e.getMessage());
+        }
+        return "redirect:/m/pets/" + id;
     }
 
     // ── 會員列表 ────────────────────────────────────────────────────────

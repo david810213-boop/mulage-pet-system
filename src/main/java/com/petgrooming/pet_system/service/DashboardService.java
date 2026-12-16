@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,7 +70,7 @@ public class DashboardService {
                 topUpService.pending(),
                 (int) userService.countCustomers(),
                 recentCustomers,
-                walletsOf(recentCustomers),
+                walletService.getWallets(recentCustomers),
                 activeRetailProducts.stream().limit(PREVIEW_SIZE).toList(),
                 activeRetailProducts.size(),
                 activeRetailProducts.stream().filter(p -> p.getStockQuantity() <= StoreRules.LOW_STOCK_THRESHOLD).count());
@@ -91,13 +90,5 @@ public class DashboardService {
                 .mapToInt(w -> w.getChargedAmount() != null ? w.getChargedAmount() : w.getTotalAmount())
                 .sum();
         return appointmentRevenue + walkInRevenue + appointmentQueryService.cancellationIncomeBetween(from, to);
-    }
-
-    private Map<String, WalletResponse> walletsOf(List<User> customers) {
-        Map<String, WalletResponse> wallets = new HashMap<>();
-        for (User customer : customers) {
-            wallets.put(customer.getUsername(), walletService.getWallet(customer.getUsername()));
-        }
-        return wallets;
     }
 }

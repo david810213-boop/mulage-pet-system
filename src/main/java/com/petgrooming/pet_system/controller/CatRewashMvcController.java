@@ -6,6 +6,7 @@ import com.petgrooming.pet_system.dto.CatRewashCandidateResponse;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.export.CatRewashExcel;
+import com.petgrooming.pet_system.export.CsvSupport;
 import com.petgrooming.pet_system.export.ExcelSupport;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CatRewashDiscountService;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.io.IOException;
-import java.io.PrintWriter;
+import java.io.Writer;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -75,30 +77,12 @@ public class CatRewashMvcController {
 
         ExcelSupport.setAttachment(response, "text/csv; charset=UTF-8", "貓咪回洗名單.csv");
 
-        // UTF-8 BOM，避免 Excel 開啟 CSV 時中文亂碼
-        response.getOutputStream().write(0xEF);
-        response.getOutputStream().write(0xBB);
-        response.getOutputStream().write(0xBF);
-
-        try (PrintWriter writer = response.getWriter()) {
-            writer.println(String.join(",", CatRewashExcel.HEADERS));
+        try (Writer writer = CsvSupport.open(response.getOutputStream())) {
+            CsvSupport.writeRow(writer, CatRewashExcel.HEADERS);
             for (CatRewashCandidateResponse c : candidates) {
-                writer.printf("%s,%s,%s,%s,%d,%s%n",
-                        csvEscape(c.getPetName()),
-                        csvEscape(c.getOwnerName()),
-                        csvEscape(c.getOwnerPhone()),
-                        c.getLastBathDate(),
-                        c.getDaysSinceLastBath(),
-                        CatRewashExcel.withinWindowLabel(c));
+                CsvSupport.writeRow(writer, Arrays.asList(c.getPetName(), c.getOwnerName(), c.getOwnerPhone(),
+                        c.getLastBathDate(), c.getDaysSinceLastBath(), CatRewashExcel.withinWindowLabel(c)));
             }
         }
-    }
-
-    private String csvEscape(String value) {
-        if (value == null) return "";
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
-        }
-        return value;
     }
 }

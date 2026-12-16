@@ -6,13 +6,16 @@ import com.petgrooming.pet_system.dto.PetRequest;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.FirstVisitService;
 import com.petgrooming.pet_system.service.PetService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
@@ -27,6 +30,7 @@ import java.util.List;
 public class PetEditMvcController {
 
     private final PetService petService;
+    private final FirstVisitService firstVisitService;
 
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @GetMapping("/{id}/edit")
@@ -39,6 +43,7 @@ public class PetEditMvcController {
         }
         var petResponse = PetResponse.from(pet);
         model.addAttribute("pet", petResponse);
+        model.addAttribute("visitedBefore", firstVisitService.viewFor(id));
         model.addAttribute("catBreeds", petService.listCatBreedOptions());
         // 個性/病史選項，跟 LIFF add-pet.html 用同一份清單，維持兩邊一致
         model.addAttribute("personalityOptions", List.of(
@@ -75,6 +80,22 @@ public class PetEditMvcController {
             ra.addFlashAttribute("errorMsg", "更新失敗：" + e.getMessage());
         }
         return "redirect:" + (returnTo != null && !returnTo.isBlank() ? returnTo : "/admin/pets/" + id + "/edit");
+    }
+
+    /** 標記或取消老客戶（系統上線前就來過，不算首次體驗）。 */
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/{id}/visited-before")
+    public String updateVisitedBefore(@PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean visitedBefore,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate lastBathDate,
+            RedirectAttributes ra, @CurrentUser User user) {
+        try {
+            firstVisitService.update(id, visitedBefore, lastBathDate, user);
+            ra.addFlashAttribute("successMsg", visitedBefore ? "已標記為老客戶" : "已取消老客戶標記");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("errorMsg", "儲存失敗：" + e.getMessage());
+        }
+        return "redirect:/admin/pets/" + id + "/edit";
     }
 
     // 把逗號分隔字串轉成 List<String>，null/空字串

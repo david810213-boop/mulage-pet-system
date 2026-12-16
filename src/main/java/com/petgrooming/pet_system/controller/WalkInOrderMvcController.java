@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
 import com.petgrooming.pet_system.dto.WalkInOrderResponse;
@@ -14,6 +15,8 @@ import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.CheckoutPreviewService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
+import com.petgrooming.pet_system.service.FirstVisitService;
+import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.PendingOperatorMatrixService;
@@ -52,6 +55,8 @@ public class WalkInOrderMvcController {
     private final WalkInPaymentService walkInPaymentService;
     private final GroomingService groomingService;
     private final UserService userService;
+    private final FirstVisitService firstVisitService;
+    private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
@@ -419,6 +424,7 @@ public class WalkInOrderMvcController {
             model.addAttribute("errorMsg", e.getMessage());
         }
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
+        firstVisitService.questionForWalkIn(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
         finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
             model.addAttribute("draftNote", d.note());
             model.addAttribute("draftShampoo", d.shampooFormula());
@@ -458,7 +464,7 @@ public class WalkInOrderMvcController {
         try {
             walkInOrderCheckService.endService(id, user.getUsername());
             operationLogService.log(user, "WALKIN", "END_SERVICE", "現場單 #" + id, null);
-            ra.addFlashAttribute("successMsg", "已結束服務，已通知家長來店接寵物");
+            ra.addFlashAttribute("successMsg", notificationSettingService.endServiceDoneText());
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("errorMsg", "操作失敗：" + e.getMessage());
         }
@@ -473,11 +479,13 @@ public class WalkInOrderMvcController {
                              @RequestParam(required = false) String shampooFormula,
                              @RequestParam(name = "signatureData") String signatureData,
                              @RequestParam(required = false) List<String> photoUrls,
-                             @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
+                             @RequestParam(required = false) List<String> photoPublicIds,
+                             @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes ra,
                              @CurrentUser User user) {
         try {
             shampooFormulaService.setForWalkIn(id, shampooFormula);
-            walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds);
+            walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds,
+                    firstVisitReply);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id, note);
             ra.addFlashAttribute("successMsg", "核對完成，已可進行結帳");
         } catch (IllegalArgumentException e) {

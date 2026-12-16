@@ -52,6 +52,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     // 同一隻毛孩是否已經有一筆還沒完成的「初次・現場評估」預約
     List<Appointment> findByUserIdAndPetNameAndFirstVisitAssessmentTrueAndPaidFalse(Long userId, String petName);
 
+    List<Appointment> findByUserIdAndPetNameAndDepositLargeFirstVisitTrueAndPaidFalse(Long userId, String petName);
+
     // 用 JOIN FETCH 把 user、selectedItems 併進同一條查詢（避免 N+1）。selectedItems 是多對多，
     // JOIN 之後同一筆預約會重複出現，用 DISTINCT 讓 Hibernate 合併回一筆。
     @Query(
@@ -124,4 +126,24 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("select a from Appointment a where a.user.username = :username "
             + "and a.shampooFormula is not null and a.shampooFormula <> '' order by a.date desc, a.id desc")
     List<Appointment> findWithShampooFormulaByUsername(@Param("username") String username);
+
+    /** 各會員還保留著、尚未折抵或退還的訂金，算法同 {@link Appointment#depositCredit()}。 */
+    @Query("""
+            select a.user.id as userId, a.user.username as username, a.user.name as name,
+                   sum(a.depositPaid - a.depositApplied - a.depositRefundAmount - a.depositForfeitedAmount) as amount
+            from Appointment a
+            where a.depositPaid - a.depositApplied - a.depositRefundAmount - a.depositForfeitedAmount > 0
+            group by a.user.id, a.user.username, a.user.name
+            """)
+    List<MemberAmount> sumDepositCreditByMember();
+
+    /** 各會員已取消、店家還沒退的訂金。 */
+    @Query("""
+            select a.user.id as userId, a.user.username as username, a.user.name as name,
+                   sum(a.depositRefundAmount) as amount
+            from Appointment a
+            where a.depositRefundStatus = com.petgrooming.pet_system.enums.DepositRefundStatus.PENDING
+            group by a.user.id, a.user.username, a.user.name
+            """)
+    List<MemberAmount> sumPendingRefundByMember();
 }

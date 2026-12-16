@@ -23,6 +23,7 @@ public class PetDiscountStatusService {
     private final PetService petService;
     private final PetConsumptionHistoryService petConsumptionHistoryService;
     private final CatRewashDiscountService catRewashDiscountService;
+    private final FirstVisitConfirmService firstVisitConfirmService;
     private final WalletService walletService;
 
     /**
@@ -52,13 +53,19 @@ public class PetDiscountStatusService {
         }
 
         double memberDiscountRate = walletService.getWallet(owner.getUsername()).getDiscount();
-        SpecialOffer offer = specialOffer(isCat, isDog, firstVisitEligible, rewashEligible);
+        SpecialOffer offer = firstVisitEligible && (isCat || isDog) && firstVisitConfirmService.isRequired()
+                ? SpecialOffer.FIRST_VISIT_TO_CONFIRM
+                : specialOffer(isCat, isDog, firstVisitEligible, rewashEligible);
         return new PetDiscountStatusResponse(petType, firstVisitEligible, rewashEligible, lastBathDaysAgo,
                 memberDiscountRate, offer.label(), offer.rate(), offer.categories(), offer.tierAddons());
     }
 
     private record SpecialOffer(String label, Double rate, List<String> categories, boolean tierAddons) {
         static final SpecialOffer NONE = new SpecialOffer(null, null, List.of(), false);
+
+        /** 資格要到店由店員確認：只提示有這個優惠，不給折扣率，避免顧客先看到 9 折價、到店卻不適用。 */
+        static final SpecialOffer FIRST_VISIT_TO_CONFIRM =
+                new SpecialOffer("首次來店享 9 折，到店確認資格後套用", null, List.of(), false);
     }
 
     /**
