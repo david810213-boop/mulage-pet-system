@@ -300,6 +300,9 @@
 					<!-- 已清到 0 件，新增的問題會讓建置失敗 -->
 					<failOnError>true</failOnError>
 					<excludeFilterFile>config/spotbugs/exclude.xml</excludeFilterFile>
+					<!-- 外掛的 jar 會被複製到輸出資料夾。不能放在 target/：Railway 用 java -jar target/*jar 啟動，
+					     多一個 jar 就會啟動到外掛而不是系統 -->
+					<spotbugsXmlOutputDirectory>${project.build.directory}/spotbugs</spotbugsXmlOutputDirectory>
 					<!-- Find Security Bugs：SpotBugs 的資安規則外掛，有新問題同樣讓建置失敗 -->
 					<plugins>
 						<plugin>

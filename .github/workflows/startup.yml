@@ -1,0 +1,63 @@
+name: Startup
+
+# 照正式站的方式啟動打包好的 jar，確認能從上一版的資料庫升級、通過健康檢查。
+# 單元與整合測試用的是全新資料庫、也不跑 jar，抓不到「升級既有資料庫」與「打包後才出現」的問題。
+on:
+  push:
+    branches: [redesign, "feature/startup-*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: 從上一版升級並啟動
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:9
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: petdb
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -uroot -proot" --health-interval 5s --health-retries 30
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      JWT_SECRET: startup-smoke-test-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: 打包（新版的指令跟 Railway 相同）
+        run: |
+          # Maven Central 偶爾限流，失敗時等一下再試
+          retry() { for wait in 30 60 0; do "$@" && return 0; echo "::warning::打包失敗，${wait} 秒後重試"; sleep "$wait"; done; return 1; }
+          git worktree add ../previous "${PREVIOUS_REF}"
+          retry mvn -B -ntp -q -f ../previous/pom.xml -DskipTests package
+          retry mvn -B -ntp -q -DskipTests clean install
+          ls -l target/*jar
+        env:
+          PREVIOUS_REF: origin/main
+      - name: 啟動上一版，保持執行（正式站部署時新舊版會同時連資料庫）
+        run: |
+          SERVER_PORT=8081 nohup java -jar ../previous/target/pet-system-*.jar > previous.log 2>&1 &
+          bash .github/scripts/wait-healthy.sh 8081 previous.log
+      - name: 啟動新版
+        run: |
+          # 萬用字元要照 Railway 的寫法：target 裡多一個 jar 就會啟動到別的檔案
+          SERVER_PORT=8082 nohup java -jar target/*jar > current.log 2>&1 &
+          bash .github/scripts/wait-healthy.sh 8082 current.log
+      - name: Log
+        if: always()
+        run: grep -nE 'ERROR|WARN|Started|Caused by|FAILED' current.log | cut -c1-300 | tail -60; echo ------; tail -60 current.log | cut -c1-300
