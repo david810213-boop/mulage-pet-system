@@ -4,11 +4,11 @@
 店家有三種折扣：會員儲值折扣（依卡別）、首次體驗優惠（狗狗洗吹套餐、貓咪洗澡）、貓咪 90 天回洗優惠。店家規定**只能擇一、取對顧客較優惠者，不疊加**，而且是逐項目判斷（加購項目、零售商品不打折）。這套規則曾經在結帳、預覽、明細標籤等地方各寫一份，容易不一致。
 
 ## 決策
-- 服務促銷實作 `SpecialDiscountPolicy`（資格判斷、適用的積分分類、折扣率）；`DiscountCalculator` 是唯一的擇優規則：
+- 服務促銷是店家設定的 `DiscountRule`（原本每種促銷是一個類別，後來改成設定，見 0021）；`DiscountCalculator` 與 `EligibleOffers` 是唯一的擇優規則：
   - 促銷優先順序：狗狗首次體驗 → 貓咪首次體驗 → 回洗 → 多貓優惠。前三者實際上互斥；多貓優惠（同一天兩位以上貓咪大美容，2026-11-18 店家確認擇優不疊加）可能跟首次體驗或回洗同時符合，四者都是 9 折，排在前面的只決定明細標示。
   - 與會員折扣取價格較低者；同價時以促銷計。
 - 服務促銷不限付款方式；會員折扣只限儲值金付款，且項目本身可享會員折扣（`GroomingItem.discountEligible`；零售商品、自訂項目不打折）。
 - 結帳扣款、結帳頁預覽（`CheckoutPreviewService`）、消費明細標籤都走同一個計算器，保證三者一致。
 
 ## 後果
-- 新增一種促銷：寫一個 `SpecialDiscountPolicy` 實作，加進 `DiscountCalculator` 的優先順序清單，並在 `DiscountCheckoutTest` 補案例。
+- 新增同一類的促銷由店家在後台設定。新增一種資格條件時，在 `DiscountType` 加一種、在 `PromotionEligibility` 寫判斷、在 `DiscountRuleService` 排優先順序，並在 `DiscountRuleTest` 補案例。

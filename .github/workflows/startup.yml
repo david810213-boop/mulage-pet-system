@@ -80,6 +80,9 @@ jobs:
           if [ "$tiers" != 5 ]; then echo "::error::既有店家的會員卡等級應該有 5 個，實際 $tiers 個"; exit 1; fi
           deposit=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT deposit_per_pet FROM booking_policy')
           if [ "$deposit" != 500 ]; then echo "::error::既有店家的訂金規則沒有寫入"; exit 1; fi
+          offers=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM discount_rule')
+          groom=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM grooming_items WHERE full_groom')
+          if [ "$offers" != 4 ] || [ "$groom" = 0 ]; then echo "::error::既有店家的優惠不對（優惠 $offers 種，大美容 $groom 項）"; exit 1; fi
       - name: 啟動新店（全新資料庫）
         run: |
           mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE petdb_new'
@@ -98,6 +101,8 @@ jobs:
           if [ "$tiers" != 0 ]; then echo "::error::新店被寫入其他店家的會員卡等級"; exit 1; fi
           rules=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne 'SELECT COUNT(*) FROM booking_policy')
           if [ "$rules" != 0 ]; then echo "::error::新店被寫入其他店家的預約與訂金規則"; exit 1; fi
+          offers=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne 'SELECT COUNT(*) FROM discount_rule')
+          if [ "$offers" != 0 ]; then echo "::error::新店被寫入其他店家的優惠"; exit 1; fi
       - name: 新店升級（已經有管理員帳號）
         run: |
           # 新店部署後就有管理員帳號，之後的遷移檔仍然不能寫入既有店家的規則；把 V101 之後的紀錄刪掉，重跑一次
