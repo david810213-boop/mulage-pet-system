@@ -49,6 +49,19 @@ logging:
 server:
   port: 8081
 
+app:
+  # CSP 只回報不阻擋的緊急開關（見 SecurityHeadersFilter）
+  csp-report-only: ${CSP_REPORT_ONLY:false}
+  # 公開端點依 IP 限流（見 RateLimitInterceptor），每 10 分鐘的上限
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # 代理層提供的真實來源 IP 標頭；沒有經過代理的環境留空
+    client-ip-header: ${CLIENT_IP_HEADER:X-Real-IP}
+    # 登入、註冊、員工綁定碼、新客電話查詢、老客認領
+    sensitive-per-10-min: ${RATE_LIMIT_SENSITIVE:30}
+    # LIFF 每開一頁就會換一次登入，且同一電信業者的顧客可能共用 IP
+    line-login-per-10-min: ${RATE_LIMIT_LINE_LOGIN:600}
+
 # API 文件（Swagger UI：/swagger-ui.html）：預設關閉，開發時設定 API_DOCS_ENABLED=true 才開放，正式站不設定
 springdoc:
   api-docs:
@@ -130,6 +143,9 @@ sentry:
   dsn: ${SENTRY_DSN:}
   environment: ${SENTRY_ENVIRONMENT:production}
   traces-sample-rate: 0.1
+  # 不送使用者個資（IP、Cookie、登入帳號）與請求內容；文字裡的電話另由 SentryPrivacyConfig 遮罩
+  send-default-pii: false
+  max-request-body-size: none
 
 # 需求（追加，2026-09-17）：健康檢查路徑，供 Railway 部署健康檢查（設定路徑
 # 見 Railway 服務設定的 Healthcheck Path 欄位，填 /actuator/health）跟外部

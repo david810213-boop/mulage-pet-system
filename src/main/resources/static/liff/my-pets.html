@@ -249,7 +249,7 @@
           // 印出具體錯誤訊息，方便 debug
           document.getElementById("app").innerHTML =
             '<div class="loading" style="color:#8B0000">初始化失敗：' +
-            e.message +
+            escapeHtml(e.message) +
             "</div>";
         }
       }
@@ -326,7 +326,7 @@
         } catch (e) {
           document.getElementById("app").innerHTML =
             '<div class="loading" style="color:#8B0000">載入毛孩失敗：' +
-            e.message +
+            escapeHtml(e.message) +
             "</div>";
         }
       }

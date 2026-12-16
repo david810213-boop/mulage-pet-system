@@ -74,6 +74,11 @@ public class User {
     @Column(name = "is_part_time", nullable = false, columnDefinition = "boolean default false")
     private boolean partTime = false;
 
+    // 用環境變數的初始密碼建立的管理員為 true，登入後只能先改密碼（見 PasswordChangeInterceptor）
+    @Builder.Default
+    @Column(name = "must_change_password", nullable = false, columnDefinition = "boolean default false")
+    private boolean mustChangePassword = false;
+
     // ── 登入暴力破解防護 ─────────────────────────
     // 只用在帳密登入（LoginController.login），LINE 顧客端用 idToken 驗證，
     // 不是猜密碼，不受這個機制影響。

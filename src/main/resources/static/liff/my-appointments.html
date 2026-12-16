@@ -645,7 +645,7 @@
         } catch (e) {
           document.getElementById("app").innerHTML =
             '<div class="loading" style="color:#8B0000">初始化失敗：' +
-            e.message +
+            escapeHtml(e.message) +
             "</div>";
         }
       }
@@ -667,7 +667,7 @@
         } catch (e) {
           document.getElementById("app").innerHTML =
             '<div class="loading" style="color:#8B0000">載入預約失敗：' +
-            e.message +
+            escapeHtml(e.message) +
             "</div>";
         }
       }

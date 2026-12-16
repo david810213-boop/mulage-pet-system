@@ -6,6 +6,7 @@ import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.LineBindService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
@@ -25,6 +26,7 @@ public class AccountMvcController {
     private final UserService userService;
     private final OperationLogService operationLogService;
     private final LineBindService lineBindService;
+    private final LoginSessionWriter loginSessionWriter;
 
     /** 店員綁定 LINE 用的 LIFF 網址（application.yml 的 line.liff.bind-url） */
     @Value("${line.liff.bind-url}")
@@ -44,9 +46,12 @@ public class AccountMvcController {
                                  @RequestParam String newPassword,
                                  @RequestParam String confirmPassword,
                                  Model model,
+                                 HttpServletResponse response,
+                                 RedirectAttributes ra,
                                  @CurrentUser User user) {
         if (user == null || user.isCustomer()) return "redirect:/dashboard";
 
+        boolean replacingInitialPassword = user.isMustChangePassword();
         model.addAttribute("user", user);
 
         if (!newPassword.equals(confirmPassword)) {
@@ -60,6 +65,12 @@ public class AccountMvcController {
             req.setNewPassword(newPassword);
             userService.changePassword(user.getUsername(), req);
             operationLogService.log(user, "AUTH", "CHANGE_PASSWORD", user.getUsername(), null);
+            if (replacingInitialPassword) {
+                // 目前的 token 標記了「只能改密碼」，換一個正常的，不用重新登入
+                loginSessionWriter.start(response, userService.getUserEntityByUsername(user.getUsername()));
+                ra.addFlashAttribute("successMsg", "密碼修改成功，可以開始使用系統");
+                return "redirect:/dashboard";
+            }
             model.addAttribute("successMsg", "密碼修改成功，下次登入請使用新密碼");
         } catch (IllegalArgumentException e) {
             model.addAttribute("errorMsg", e.getMessage());
