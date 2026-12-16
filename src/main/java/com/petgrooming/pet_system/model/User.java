@@ -127,6 +127,10 @@ public class User {
     @Column(name = "admin_note", columnDefinition = "TEXT")
     private String adminNote;
 
+    // 應當事人要求匿名化的時間；有值代表個資已清除、無法復原，只保留編號讓帳務紀錄對得起來
+    @Column(name = "anonymized_at")
+    private LocalDateTime anonymizedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -154,6 +158,8 @@ public class User {
     public String staffNotifyLineId() {
         return notifyLineUserId == null || notifyLineUserId.isBlank() ? null : notifyLineUserId;
     }
+    public boolean isAnonymized()    { return anonymizedAt != null; }
+
     /** 舊資料的 is_active 可能是 null，視為啟用。 */
     public boolean isActiveAccount() { return !Boolean.FALSE.equals(isActive); }
 
