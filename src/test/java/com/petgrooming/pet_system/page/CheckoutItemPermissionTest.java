@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
@@ -67,16 +68,18 @@ class CheckoutItemPermissionTest extends IntegrationTestBase {
         Appointment appointment = checkedAppointment(testData.customer());
         String base = "/payments/checkout/" + appointment.getId();
 
-        mvc.perform(WebLogin.as(jwtUtils, staff, post(base + "/add-custom-item"))
-                        .param("itemName", "厚毛加價").param("price", "200"))
-                .andExpect(redirectedUrl(base));
+        for (String price : List.of("200", "300")) {
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(base + "/add-custom-item"))
+                            .param("itemName", "厚毛加價").param("price", price))
+                    .andExpect(redirectedUrl(base));
+        }
         var items = appointmentItemRepository.findByAppointmentId(appointment.getId());
-        assertThat(items).singleElement().satisfies(item -> assertThat(item.getPrice()).isEqualTo(200));
+        assertThat(items).extracting(AppointmentItem::getPrice).containsExactlyInAnyOrder(200, 300);
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post(base + "/remove-item"))
                         .param("itemId", items.get(0).getId().toString()))
                 .andExpect(redirectedUrl(base));
-        assertThat(appointmentItemRepository.findByAppointmentId(appointment.getId())).isEmpty();
+        assertThat(appointmentItemRepository.findByAppointmentId(appointment.getId())).hasSize(1);
     }
 
     @Test
