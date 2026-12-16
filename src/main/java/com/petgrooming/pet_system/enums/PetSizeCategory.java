@@ -3,9 +3,7 @@ package com.petgrooming.pet_system.enums;
 import lombok.Getter;
 
 /**
- * 寵物體型分類（影響浴吹積分與服務項目自動選擇）
- * 狗：體重 ≤ 15kg → 小型；> 15kg → 大型
- * 貓：體重未滿 5.9kg → 小貓；5.9kg 以上 → 大貓（與貓咪超重加價的起算點相同）
+ * 寵物體型分類（影響浴吹積分與服務項目自動選擇）。幾公斤算大型由店家設定，見 SizeThresholds。
  */
 @Getter
 public enum PetSizeCategory {
@@ -29,17 +27,5 @@ public enum PetSizeCategory {
         this.blowCategory = blowCategory;
         this.bathItemCode = bathItemCode;
         this.blowItemCode = blowItemCode;
-    }
-
-    /**
-     * 依寵物類型與體重自動判斷體型分類
-     */
-    public static PetSizeCategory determine(PetType petType, double weight) {
-        if (petType == PetType.DOG) {
-            return weight < 16.0 ? SMALL_DOG : LARGE_DOG;
-        } else if (petType == PetType.CAT) {
-            return weight < 5.9 ? SMALL_CAT : LARGE_CAT;
-        }
-        return OTHER;
     }
 }

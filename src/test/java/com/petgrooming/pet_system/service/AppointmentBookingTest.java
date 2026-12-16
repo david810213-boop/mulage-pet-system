@@ -36,6 +36,9 @@ class AppointmentBookingTest extends IntegrationTestBase {
     private ClosedDateService closedDateService;
 
     @Autowired
+    private BookingPolicyService bookingPolicyService;
+
+    @Autowired
     private TestData testData;
 
     @Test
@@ -111,7 +114,7 @@ class AppointmentBookingTest extends IntegrationTestBase {
                 bookingRequest(dog.getId(), LocalDate.now().plusDays(2), NOON), customer.getUsername()))
                 .isInstanceOf(AppointmentException.class)
                 .hasMessageContaining("三日內");
-        assertThat(AppointmentService.earliestOnlineBookingDate()).isEqualTo(LocalDate.now().plusDays(3));
+        assertThat(bookingPolicyService.earliestOnlineDate()).isEqualTo(LocalDate.now().plusDays(3));
     }
 
     @Test

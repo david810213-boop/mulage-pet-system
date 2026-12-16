@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.PetSizeCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.Pet;
+import com.petgrooming.pet_system.model.SizeThresholds;
 
 import java.util.Map;
 
@@ -32,12 +33,13 @@ public final class CatSizeCategories {
      * 依貓咪體重換成大貓／小貓的分類；換了分類時積分改用新分類的預設積分。
      * 不是貓、找不到毛孩或沒填體重時維持項目原本的設定。
      */
-    public static Adjusted adjust(PerformanceCategory category, double points, Pet pet) {
+    public static Adjusted adjust(PerformanceCategory category, double points, Pet pet,
+                                  SizeThresholds sizes) {
         if (category == null || pet == null || pet.getPetType() != PetType.CAT
                 || pet.getWeight() == null || pet.getWeight() <= 0) {
             return new Adjusted(category, points);
         }
-        PetSizeCategory size = PetSizeCategory.determine(PetType.CAT, pet.getWeight());
+        PetSizeCategory size = sizes.categoryOf(PetType.CAT, pet.getWeight());
         Map<PerformanceCategory, PerformanceCategory> mapping = size == PetSizeCategory.LARGE_CAT ? TO_LARGE : TO_SMALL;
         PerformanceCategory adjusted = mapping.get(category);
         return adjusted == null ? new Adjusted(category, points) : new Adjusted(adjusted, adjusted.getDefaultPoints());

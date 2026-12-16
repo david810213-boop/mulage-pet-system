@@ -72,6 +72,14 @@
     </div>
   </section>
 
+  <section class="panel" th:if="${noShows > 0}">
+    <div class="kv"><span class="k">未到紀錄</span><span class="v" th:text="${noShows} + ' 次'">1 次</span></div>
+    <form method="post" th:action="@{/m/members/{u}/clear-no-shows(u=${c.username})}" class="btn-row js-once" style="margin-top:10px"
+          data-confirm="清除後，這位會員之後的預約不再因為未到紀錄收訂金。確定要清除嗎？">
+      <button type="submit" class="btn sec">清除未到紀錄</button>
+    </form>
+  </section>
+
   <section class="panel" th:if="${sourceLabel != null}">
     <div class="kv"><span class="k">得知本店的管道</span><span class="v" th:text="${sourceLabel}">親友介紹</span></div>
   </section>

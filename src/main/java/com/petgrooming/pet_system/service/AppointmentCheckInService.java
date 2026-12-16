@@ -52,6 +52,7 @@ public class AppointmentCheckInService {
     private final GroomingItemComponentRepository groomingItemComponentRepository; // 套餐組成
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
     private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
+    private final BookingPolicyService bookingPolicyService; // 大貓、小貓的體重分界
     private final PickupNotice pickupNotice;
     private final FirstVisitService firstVisitService;
 
@@ -203,7 +204,7 @@ public class AppointmentCheckInService {
             // 主項目本身掛的積分分類（例如 BATH_CAT_S）如果有副組成，名稱後面比照副組成加上分類標籤
             // （例如「（洗（小貓））」），店家在待補經手人矩陣才看得出這行就是洗澡的積分。
             var itemComponents = groomingItemComponentRepository.findByGroomingItemId(gi.getId());
-            var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet);
+            var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet, bookingPolicyService.sizes());
             String mainItemName = itemComponents.isEmpty()
                     ? gi.getName()
                     : gi.getName() + "（" + main.category().getLabel() + "）";

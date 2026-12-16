@@ -40,6 +40,7 @@ public class AppointmentItemService {
     private final PetConsumptionHistoryService petConsumptionHistoryService; // 僅限既有客戶項目判斷
     private final RetailProductService retailProductService; // 結帳頁加購零售商品
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
+    private final BookingPolicyService bookingPolicyService; // 大貓、小貓的體重分界
 
     // ── 預約結帳頁加購零售商品 ────────────────────────────
     // 結帳前都可以加購（不受核對/checkinOrderConfirmed 限制，零售商品不是美容服務，
@@ -128,7 +129,7 @@ public class AppointmentItemService {
         boolean hasCustomPrice = customPrice != null && customPrice >= 0;
         Pet pet = petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null);
         Map<Long, Integer> locked = hasCustomPrice ? Map.of() : petComboLockService.lockedPrices(pet);
-        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet);
+        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet, bookingPolicyService.sizes());
         String baseName = itemComponents.isEmpty() ? gi.getName()
                 : gi.getName() + "（" + main.category().getLabel() + "）";
         String mainItemName = hasCustomPrice ? baseName + "（自訂價格）"
@@ -222,7 +223,8 @@ public class AppointmentItemService {
     void expandPackageComponents(Appointment appointment, GroomingItem gi,
             List<GroomingItemComponent> components, Pet pet) {
         for (var component : components) {
-            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet);
+            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet,
+                    bookingPolicyService.sizes());
             AppointmentItem sub = AppointmentItem
                     .builder()
                     .appointment(appointment)

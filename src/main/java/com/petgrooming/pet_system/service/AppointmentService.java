@@ -12,6 +12,7 @@ import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.BookingPolicy;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
@@ -65,6 +66,7 @@ public class AppointmentService {
     private final OnlineBookingService onlineBookingService; // 顧客線上預約開關
     private final SignatureRecordService signatureRecordService; // 契約簽名留存
     private final StoreProfileService storeProfileService; // 營業時間與聯絡方式
+    private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
 
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username) {
@@ -126,31 +128,28 @@ public class AppointmentService {
     }
 
     /**
-     * 任何人都不能預約過去的日期；顧客線上只能預約三日後的時段（店家公告《預約須知》），
+     * 任何人都不能預約過去的日期；顧客線上只能預約幾天後的時段由店家設定，
      * 更近的時段請聯繫官方 LINE，由店員代客預約。
      */
     private void validateBookingDate(LocalDate date, boolean staffAssisted) {
         if (date == null || date.isBefore(LocalDate.now())) {
             throw new AppointmentException("不能預約已經過去的日期，請重新選擇");
         }
-        if (!staffAssisted && date.isBefore(earliestOnlineBookingDate())) {
-            throw new AppointmentException("線上預約開放" + StoreRules.ONLINE_BOOKING_MIN_DAYS_AHEAD
-                    + "日後的時段，如需預約三日內的時段，請" + storeProfileService.current().getContactText() + "，由專人協助安排");
+        if (!staffAssisted && date.isBefore(bookingPolicyService.earliestOnlineDate())) {
+            throw new AppointmentException(
+                    bookingPolicyService.text().tooEarly(storeProfileService.current().getContactText()));
         }
     }
 
-    /** 顧客線上可以預約的最早日期。 */
-    public static LocalDate earliestOnlineBookingDate() {
-        return LocalDate.now().plusDays(StoreRules.ONLINE_BOOKING_MIN_DAYS_AHEAD);
-    }
-
-    /** 寵物必須存在且屬於預約人；不屬於時回同樣的訊息，不透露寵物是否存在。 */
     /**
      * 同一位會員同一天的預約裡，只要有一方是中大型犬以上的中長毛／長毛，兩筆的開始時間就要相隔
-     * {@link StoreRules#LARGE_COATED_DOG_MIN_GAP_MINUTES} 分鐘以上（店家人力安排）。只限顧客線上預約，
-     * 店員代客預約可以彈性安排。
+     * 店家設定的時間以上（店家人力安排）。只限顧客線上預約，店員代客預約可以彈性安排。
      */
     private void requireGapForLargeCoatedDog(User user, Pet pet, LocalDate date, LocalTime start) {
+        int minGap = bookingPolicyService.current().getLargeCoatedGapMinutes();
+        if (minGap <= 0) {
+            return;
+        }
         List<Appointment> sameDay = appointmentRepository.findByUserIdAndDateAndStatusNotOrderByIdAsc(
                 user.getId(), date, AppointmentStatus.CANCELLED);
         if (sameDay.isEmpty()) {
@@ -166,9 +165,9 @@ public class AppointmentService {
                 continue;
             }
             long gap = Math.abs(Duration.between(other.getStartTime(), start).toMinutes());
-            if (gap < StoreRules.LARGE_COATED_DOG_MIN_GAP_MINUTES) {
+            if (gap < minGap) {
                 throw new AppointmentException("同一天預約 17 公斤以上中長毛或長毛的狗狗，跟其他毛孩的時段需間隔 "
-                        + StoreRules.LARGE_COATED_DOG_MIN_GAP_MINUTES / 60 + " 小時以上（您已預約 "
+                        + bookingPolicyService.text().gap() + "以上（您已預約 "
                         + other.getPetName() + " " + other.getStartTime() + "）。"
                         + "請改選其他時段，或聯繫官方 LINE 客服協助預約");
             }
@@ -182,6 +181,7 @@ public class AppointmentService {
                 && (pet.getCoatType() == CoatType.MEDIUM || pet.getCoatType() == CoatType.LONG);
     }
 
+    /** 寵物必須存在且屬於預約人；不屬於時回同樣的訊息，不透露寵物是否存在。 */
     private Pet findOwnedPet(Long petId, User user) {
         Pet pet = petRepository.findById(petId)
                 .orElseThrow(() -> new AppointmentException("找不到寵物，請先至「我的寵物」新增後再預約"));
@@ -237,12 +237,12 @@ public class AppointmentService {
     }
 
     /**
-     * 初次預約（這隻毛孩沒有已付款紀錄）只選時段，由店家到店評估報價：
-     * 顧客自己預約一律如此；店員代客預約若沒選項目也是，有選項目則照一般流程。
+     * 初次預約（這隻毛孩沒有已付款紀錄）只選時段，由店家到店評估報價：顧客自己預約時依店家設定；
+     * 店員代客預約若沒選項目也是，有選項目則照一般流程。
      */
-    private static boolean isFirstVisitAssessment(AppointmentRequest req, boolean returningPet, boolean staffAssisted) {
+    private boolean isFirstVisitAssessment(AppointmentRequest req, boolean returningPet, boolean staffAssisted) {
         boolean noItems = req.getSelectedItems() == null || req.getSelectedItems().isEmpty();
-        return !returningPet && (!staffAssisted || noItems);
+        return !returningPet && (staffAssisted ? noItems : bookingPolicyService.current().isFirstVisitAssessment());
     }
 
     /** 同一隻毛孩的初次預約還沒完成前，不能再送出另一筆初次預約。 */
@@ -376,17 +376,25 @@ public class AppointmentService {
         if (lateCancelCharge > 0 && storeCause) {
             throw new AppointmentException("店家因素取消不扣儲值金");
         }
-        // 店家規範：儲值金會員（免付訂金）24 小時內取消或未到店，從儲值金扣精緻洗（或大美容）費用的三成。
+        boolean noShow = isStaffOrAdmin && req != null && Boolean.TRUE.equals(req.getNoShow());
+        if (noShow && storeCause) {
+            throw new AppointmentException("店家因素取消不能標記為顧客未到");
+        }
+        // 儲值金會員（免付訂金）臨時取消或未到店，從儲值金扣主要服務的一定比例。
         // 扣多少由店員確認（取消表單會帶入建議金額，見 AppointmentQueryService.suggestedLateCancelCharge），
-        // 所以 24 小時內的取消改由店員處理
-        if (!isStaffOrAdmin && isWithinLateCancelWindow(appointment)
+        // 所以臨時取消改由店員處理
+        BookingPolicy policy = bookingPolicyService.current();
+        if (!isStaffOrAdmin && policy.isLateCancelChargeEnabled()
+                && isWithinLateCancelWindow(appointment, policy.getLateCancelHours())
                 && hasWalletBalance(appointment.getUser().getUsername())) {
-            throw new AppointmentException("預約前 24 小時內取消，儲值金會員請聯繫官方 LINE 客服，由店家協助辦理");
+            throw new AppointmentException("預約前 " + policy.getLateCancelHours()
+                    + " 小時內取消，儲值金會員請聯繫官方 LINE 客服，由店家協助辦理");
         }
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
         appointment.setCancelledAt(LocalDateTime.now());
         appointment.setCancelReason(req != null ? req.getReason() : null);
+        appointment.setNoShow(noShow);
         appointment.setCancelledBy(isOwner
                 ? "會員自行取消（" + user.getName() + "）"
                 : "員工取消：" + user.getName());
@@ -424,10 +432,19 @@ public class AppointmentService {
         return balance != null && balance > 0;
     }
 
-    /** 預約開始前 24 小時內（含已過預約時間、未到店）。 */
-    static boolean isWithinLateCancelWindow(Appointment appointment) {
+    /** 已經進入預約開始前的臨時取消時間（含已過預約時間、未到店）。 */
+    static boolean isWithinLateCancelWindow(Appointment appointment, int hours) {
         LocalDateTime start = LocalDateTime.of(appointment.getDate(), appointment.getStartTime());
-        return !LocalDateTime.now().isBefore(start.minusHours(24));
+        return !LocalDateTime.now().isBefore(start.minusHours(hours));
+    }
+
+    /** 清除這位會員的未到紀錄，之後的預約不再因此收訂金。@return 清除的筆數 */
+    @Transactional
+    public int clearNoShows(Long userId) {
+        List<Appointment> marked = appointmentRepository.findByUserIdAndNoShowTrue(userId);
+        marked.forEach(a -> a.setNoShow(false));
+        appointmentRepository.saveAll(marked);
+        return marked.size();
     }
 
     // ── 店家設定預約備注（雙可見性）────────────────────────────────
@@ -494,7 +511,7 @@ public class AppointmentService {
     }
 
     // ── 改期（店家操作）────────────────────────────────────────────────
-    // 已付訂金的預約依公告只能在預約前 72 小時以上改期一次，訂金跟著轉到新日期；沒有訂金的預約不限。
+    // 已付訂金的預約，改期的期限與次數由店家設定，訂金跟著轉到新日期；沒有訂金的預約不限。
     @Transactional
     public AppointmentResponse reschedule(Long appointmentId, LocalDate newDate, LocalTime newStart, String username) {
         User staff = userRepository.findByUsername(username)
@@ -518,11 +535,8 @@ public class AppointmentService {
             throw new AppointmentException("新的時段和原本相同");
         }
         boolean hasDeposit = appointment.depositCredit() > 0;
-        if (hasDeposit && !DepositPolicy.canRescheduleWithDeposit(
-                oldDate.atTime(oldStart), LocalDateTime.now(), appointment.getRescheduleCount())) {
-            throw new AppointmentException(appointment.getRescheduleCount() >= StoreRules.DEPOSIT_MAX_RESCHEDULES
-                    ? "已付訂金的預約只能改期一次，這筆已經改期過了；如需取消請依退款規則辦理"
-                    : "已付訂金的預約須在預約前 72 小時以上才能改期；如需取消請依退款規則辦理");
+        if (hasDeposit) {
+            requireReschedulable(appointment);
         }
 
         LocalTime newEnd = newStart.plusMinutes(
@@ -562,5 +576,23 @@ public class AppointmentService {
         }
         appointmentNotificationService.sendRescheduled(saved);
         return AppointmentResponse.from(saved);
+    }
+
+    private void requireReschedulable(Appointment appointment) {
+        BookingPolicy policy = bookingPolicyService.current();
+        DepositPolicy rules = new DepositPolicy(policy);
+        if (rules.reschedulesUsedUp(appointment.getRescheduleCount())) {
+            String reason = switch (policy.getMaxReschedules()) {
+                case 0 -> "不能改期";
+                case 1 -> "只能改期一次，這筆已經改期過了";
+                default -> "最多改期 " + policy.getMaxReschedules() + " 次，這筆的次數已經用完";
+            };
+            throw new AppointmentException("已付訂金的預約" + reason + "；如需取消請依退款規則辦理");
+        }
+        LocalDateTime start = appointment.getDate().atTime(appointment.getStartTime());
+        if (!rules.canRescheduleWithDeposit(start, LocalDateTime.now(), appointment.getRescheduleCount())) {
+            throw new AppointmentException("已付訂金的預約須在預約前 " + policy.getFullRefundHours()
+                    + " 小時以上才能改期；如需取消請依退款規則辦理");
+        }
     }
 }

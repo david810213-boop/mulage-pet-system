@@ -7,7 +7,6 @@ import com.petgrooming.pet_system.dto.SimpleImportResult;
 import com.petgrooming.pet_system.dto.WalletImportRow;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
-import com.petgrooming.pet_system.enums.PetSizeCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.MemberTier;
@@ -63,6 +62,7 @@ public class MemberImportService {
     private final MemberTierService memberTierService; // 會員卡等級對照
     private final WalletTransactionRepository walletTransactionRepository; // 匯入餘額留一筆異動，日後查得到匯入金額
     private final WalkInOrderRepository walkInOrderRepository; // 消費紀錄匯入
+    private final BookingPolicyService bookingPolicyService; // 體型分界
 
     private static final Set<String> CAT_LABELS = Set.of("貓", "CAT", "cat");
     private static final Set<String> DOG_LABELS = Set.of("狗", "DOG", "dog");
@@ -128,7 +128,7 @@ public class MemberImportService {
                         .breed(row.getBreed().trim())
                         .weight(weight)
                         .age(age)
-                        .sizeCategory(PetSizeCategory.determine(petType, weight))
+                        .sizeCategory(bookingPolicyService.sizes().categoryOf(petType, weight))
                         .catCoatCategory(petService.resolveCatCoatCategory(petType, row.getBreed().trim()))
                         .hasSeparationAnxiety(anxiety)
                         .notes(row.getNotes())

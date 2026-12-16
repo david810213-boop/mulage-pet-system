@@ -11,8 +11,8 @@ import com.petgrooming.pet_system.model.ClosedDate;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WeeklyClosureSetting;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
-import com.petgrooming.pet_system.service.AppointmentService;
 import com.petgrooming.pet_system.service.BookingDepositService;
+import com.petgrooming.pet_system.service.BookingPolicyService;
 import com.petgrooming.pet_system.service.ClosedDateService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.PetConsumptionHistoryService;
@@ -54,6 +54,7 @@ public class AssistantTools {
     private final GroomingService groomingService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final PetConsumptionHistoryService petConsumptionHistoryService;
+    private final BookingPolicyService bookingPolicyService;
 
     /** 給模型的工具定義（Claude Messages API 格式）。 */
     public List<Map<String, Object>> definitions() {
@@ -201,7 +202,7 @@ public class AssistantTools {
     private String slots(LocalDate start, Integer days, String petType) {
         int n = days == null ? 3 : Math.max(1, Math.min(MAX_SLOT_DAYS, days));
         PetType type = parsePetType(petType);
-        LocalDate earliest = AppointmentService.earliestOnlineBookingDate();
+        LocalDate earliest = bookingPolicyService.earliestOnlineDate();
         List<String> lines = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             LocalDate d = start.plusDays(i);
@@ -218,7 +219,7 @@ public class AssistantTools {
             String times = slots.stream().filter(TimeSlotResponse::isAvailable)
                     .map(s -> s.getStartTime().format(HM)).collect(Collectors.joining("、"));
             lines.add(label + "：" + (times.isEmpty() ? "已額滿" : times)
-                    + (d.isBefore(earliest) ? "（三日內，線上不能預約，請聯繫店家）" : ""));
+                    + (d.isBefore(earliest) ? "（" + bookingPolicyService.text().tooSoon() + "，線上不能預約，請聯繫店家）" : ""));
         }
         return "查詢範圍 " + day(start) + " 起 " + n + " 天（這是查詢的天數，不是預約期限；線上最早可約 "
                 + day(earliest) + "，之後的日期都能約）：\n" + String.join("\n", lines);
@@ -232,12 +233,12 @@ public class AssistantTools {
             return "找不到這隻毛孩，請先用 get_my_pets 確認名字";
         }
         boolean existing = petConsumptionHistoryService.hasPriorPaidService(user.getId(), pet.getName(), null);
-        if (!existing) {
+        if (!existing && bookingPolicyService.current().isFirstVisitAssessment()) {
             return pet.getName() + " 是第一次來：線上只選時段，到店後依狀況現場報價";
         }
         String type = pet.getPetType() == null ? null : pet.getPetType().name();
         List<GroomingItemResponse> items = groomingMenuFilter.filterForPetShape(
-                groomingService.getBookableItems(), true, type, pet);
+                groomingService.getBookableItems(), existing, type, pet);
         StringBuilder sb = new StringBuilder(pet.getName()).append(" 線上可預約（原價，折扣結帳時自動計算）：");
         if (groomingMenuFilter.needsWeight(type, pet)) {
             sb.append("\n（還沒填體重，請先到毛孩檔案補上體重才看得到套餐）");

@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.config.BusinessHours;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
+import com.petgrooming.pet_system.dto.LateCancelView;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.dto.TimeSlotResponse;
 import com.petgrooming.pet_system.enums.PaymentMethod;
@@ -12,6 +13,7 @@ import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.AppointmentItem;
+import com.petgrooming.pet_system.model.BookingPolicy;
 import com.petgrooming.pet_system.model.CompanySignature;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.Pet;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -57,6 +60,8 @@ public class AppointmentQueryService {
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
 
     private final StoreProfileService storeProfileService; // 營業時間
+    private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
+    private final GroomingItemRepository groomingItemRepository; // 開單項目是不是主要服務
 
     // ── 查詢自己的預約 ────────────────────────────────────────────────────
     public List<AppointmentResponse> getMyAppointments(String username) {
@@ -108,14 +113,16 @@ public class AppointmentQueryService {
     }
 
     // ── LIFF 預約頁選好毛孩後，判斷是不是初次預約 ──
-    // 初次＝這隻毛孩沒有已付款紀錄；另外回傳是否已經有一筆未完成的初次預約。
+    // firstVisit＝這隻毛孩沒有已付款紀錄，而且店家設定第一次來只選時段；
+    // pendingAssessment＝已經有一筆未完成的初次預約。
     public Map<String, Object> firstVisitStatus(String username, Long petId) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         Pet pet = petRepository.findById(petId)
                 .filter(p -> p.getOwner() != null && p.getOwner().getId().equals(user.getId()))
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到寵物"));
-        boolean firstVisit = !petConsumptionHistoryService.hasPriorPaidService(user.getId(), pet.getName(), null);
+        boolean firstVisit = bookingPolicyService.current().isFirstVisitAssessment()
+                && !petConsumptionHistoryService.hasPriorPaidService(user.getId(), pet.getName(), null);
         boolean pending = firstVisit && appointmentRepository
                 .findByUserIdAndPetNameAndFirstVisitAssessmentTrueAndPaidFalse(user.getId(), pet.getName())
                 .stream().anyMatch(a -> !a.isCancelled());
@@ -294,9 +301,30 @@ public class AppointmentQueryService {
                 .sum();
     }
 
+    /** 這位會員被標記為未到的次數。 */
+    public long countNoShows(Long userId) {
+        return appointmentRepository.countByUserIdAndNoShowTrue(userId);
+    }
+
     /**
-     * 儲值金會員臨時取消的建議扣款：原價精緻洗的三成（店家規定，四捨五入到元）。
-     * 已開單的用開單項目，還沒開單的用預約時選的項目；沒有精緻洗（例如初次體驗只選時段）回傳 0，由店員自己填。
+     * 取消畫面的臨時取消扣款：說明文字與建議金額（不超過餘額）。店家沒有這個規則、或會員沒有儲值金時是空值。
+     */
+    @Transactional(readOnly = true)
+    public Optional<LateCancelView> lateCancelView(Long appointmentId, int walletBalance) {
+        BookingPolicy policy = bookingPolicyService.current();
+        Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
+        if (a == null || walletBalance <= 0 || !policy.isLateCancelChargeEnabled()) {
+            return Optional.empty();
+        }
+        boolean late = AppointmentService.isWithinLateCancelWindow(a, policy.getLateCancelHours());
+        int suggested = late ? Math.min(walletBalance, suggestedLateCancelCharge(appointmentId)) : 0;
+        return Optional.of(new LateCancelView(walletBalance, suggested,
+                new BookingRuleText(policy).lateCancelHint(late, walletBalance)));
+    }
+
+    /**
+     * 儲值金會員臨時取消的建議扣款：主要服務原價的一定比例（店家設定，四捨五入到元），加購不算。
+     * 已開單的用開單項目，還沒開單的用預約時選的項目；沒有主要服務（例如初次體驗只選時段）回傳 0，由店員自己填。
      */
     @Transactional(readOnly = true)
     public int suggestedLateCancelCharge(Long appointmentId) {
@@ -307,20 +335,24 @@ public class AppointmentQueryService {
         List<AppointmentItem> opened = appointmentItemRepository.findByAppointmentId(appointmentId);
         double base;
         if (!opened.isEmpty()) {
+            Map<Long, GroomingItem> sources = groomingItemRepository.findAllById(opened.stream()
+                            .map(AppointmentItem::getGroomingItemId).filter(Objects::nonNull).distinct().toList()).stream()
+                    .collect(Collectors.toMap(GroomingItem::getId, item -> item));
             base = opened.stream()
-                    .filter(it -> it.getRetailProductId() == null && isFineBath(it.getItemName()))
+                    .filter(it -> it.getRetailProductId() == null
+                            && isMainService(it.getItemName(), sources.get(it.getGroomingItemId())))
                     .mapToDouble(AppointmentItem::getPrice).sum();
         } else {
             base = a.getSelectedItems() == null ? 0 : a.getSelectedItems().stream()
-                    .filter(it -> it.getPrice() != null && isFineBath(it.getName()))
+                    .filter(it -> it.getPrice() != null && isMainService(it.getName(), it))
                     .mapToDouble(GroomingItem::getPrice).sum();
         }
-        return (int) Math.round(base * LATE_CANCEL_RATE);
+        return (int) Math.round(base * bookingPolicyService.current().getLateCancelPercent() / 100);
     }
 
-    private static final double LATE_CANCEL_RATE = 0.3;
-
-    private static boolean isFineBath(String name) {
-        return name != null && name.contains("精緻洗");
+    /** 主要服務：名稱有「精緻洗」的項目，或品種價目表裡不是加購的項目。 */
+    private static boolean isMainService(String name, GroomingItem source) {
+        return (name != null && name.contains("精緻洗"))
+                || (source != null && source.isPetSpecific() && !source.isTierAddon());
     }
 }

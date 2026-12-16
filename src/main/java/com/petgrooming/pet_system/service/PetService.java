@@ -44,6 +44,7 @@ public class PetService {
     private final CatBreedCoatMappingRepository catBreedCoatMappingRepository; // 菜單簡化
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
     private final GroomingNotePhotoService groomingNotePhotoService; // 美容紀錄照片
+    private final BookingPolicyService bookingPolicyService; // 體型分界
 
     // ── 1. 新增寵物 ───────────────────────────────────────────────────────
     // 改用 X-Username 識別飼主，與 AppointmentService.book() 相同做法
@@ -53,7 +54,7 @@ public class PetService {
                 .orElseThrow(() -> new PetException(ErrorCode.NOT_FOUND, "找不到該使用者：" + username));
 
         // 自動依 petType + weight 判斷體型分類
-        PetSizeCategory sizeCategory = PetSizeCategory.determine(req.getPetType(), req.getWeight());
+        PetSizeCategory sizeCategory = bookingPolicyService.sizes().categoryOf(req.getPetType(), req.getWeight());
 
         // 菜單簡化——貓咪依品種自動判斷毛髮分類（單層毛/雙層毛/長毛），
         // LIFF 預約頁靠這個欄位篩選菜單。狗/其他物種、或品種不在對照表裡的特殊貓種，
@@ -122,7 +123,7 @@ public class PetService {
         Pet pet = petRepository.findById(petId)
                 .orElseThrow(() -> new PetException(ErrorCode.NOT_FOUND, "找不到寵物 #" + petId));
 
-        PetSizeCategory sizeCategory = PetSizeCategory.determine(pet.getPetType(), req.getWeight());
+        PetSizeCategory sizeCategory = bookingPolicyService.sizes().categoryOf(pet.getPetType(), req.getWeight());
         CatCoatCategory catCoatCategory =
                 resolveCatCoatCategory(pet.getPetType(), req.getBreed());
 
@@ -250,7 +251,7 @@ public class PetService {
         pet.setWeight(weight);
         // 體重變了，體型分類（PetSizeCategory，影響貓咪 90 天回洗優惠等其他既有
         // 邏輯）也要跟著重新算一次，維持資料一致。
-        pet.setSizeCategory(PetSizeCategory.determine(pet.getPetType(), weight));
+        pet.setSizeCategory(bookingPolicyService.sizes().categoryOf(pet.getPetType(), weight));
         petRepository.save(pet);
         return petComboLockService.toResponse(pet);
     }

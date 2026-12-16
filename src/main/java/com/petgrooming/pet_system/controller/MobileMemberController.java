@@ -10,10 +10,12 @@ import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
+import com.petgrooming.pet_system.service.AppointmentService;
 import com.petgrooming.pet_system.service.FirstVisitService;
 import com.petgrooming.pet_system.service.GroomingNotePhotoService;
 import com.petgrooming.pet_system.service.MemberConsumptionService;
 import com.petgrooming.pet_system.service.MobileViewHelper;
+import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PetService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalletService;
@@ -27,6 +29,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriUtils;
+import java.nio.charset.StandardCharsets;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -66,6 +70,8 @@ public class MobileMemberController {
     private final AppointmentQueryService appointmentQueryService;
     private final MemberConsumptionService memberConsumptionService;
     private final WalletService walletService;
+    private final AppointmentService appointmentService;
+    private final OperationLogService operationLogService;
     private final MobileViewHelper view;
 
     // ── 毛孩列表 ────────────────────────────────────────────────────────
@@ -248,8 +254,22 @@ public class MobileMemberController {
         model.addAttribute("pets", pets);
         model.addAttribute("upcoming", upcomingAppointments(username, null));
         model.addAttribute("adminNote", customer.getAdminNote() == null ? "" : customer.getAdminNote());
+        model.addAttribute("noShows", appointmentQueryService.countNoShows(customer.getId()));
         model.addAttribute("activeTab", "more");
         return "m/member";
+    }
+
+    @PostMapping("/members/{username}/clear-no-shows")
+    public String clearNoShows(@PathVariable String username, RedirectAttributes ra, @CurrentUser User user) {
+        User customer = userService.findByUsername(username).orElse(null);
+        if (customer == null || !customer.isCustomer()) {
+            return "redirect:/m/members";
+        }
+        int cleared = appointmentService.clearNoShows(customer.getId());
+        operationLogService.log(user, "CUSTOMER", "CLEAR_NO_SHOWS", "會員 #" + customer.getId(),
+                "清除 " + cleared + " 筆未到紀錄");
+        ra.addFlashAttribute("successMsg", "已清除未到紀錄，之後的預約不再因此收訂金");
+        return "redirect:/m/members/" + UriUtils.encodePathSegment(username, StandardCharsets.UTF_8);
     }
 
     // ────────────────────────────────────────────────────────────────────

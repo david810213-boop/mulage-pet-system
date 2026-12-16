@@ -740,6 +740,9 @@
                       th:data-code="${a.appointmentCode}"
                     >
                       <input type="hidden" name="reason" value="店家後台取消" />
+                      <label th:if="${user.staffOrAdmin and noShowDeposit > 0}" style="font-size: 12px; display: flex; gap: 4px; align-items: center; margin: 0; white-space: nowrap">
+                        <input type="checkbox" name="noShow" value="true" style="width: auto; margin: 0" />顧客未到
+                      </label>
                       <button
                         type="submit"
                         style="

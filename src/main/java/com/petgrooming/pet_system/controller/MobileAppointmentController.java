@@ -17,6 +17,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.BookingPolicyService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -86,6 +87,7 @@ public class MobileAppointmentController {
     private final MobileViewHelper view;
     private final MobileAppointmentCards cards; // 預約卡片、流程階段與日期標籤
     private final BookingDepositService bookingDepositService; // 預約訂金
+    private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
 
     private User getLoginUser(HttpServletRequest request) {
         String username = (String) request.getAttribute("tokenUsername");
@@ -132,14 +134,11 @@ public class MobileAppointmentController {
             model.addAttribute("cancelRefund", bookingDepositService.quoteCancel(id, false).refund());
         }
         if (!a.isCancelled() && !a.isPaid()) {
-            // 儲值金會員臨時取消扣款：取消表單顯示餘額與規範，預約前 24 小時內特別標示
-            model.addAttribute("walletBalance", walletService.getWallet(a.getOwnerEmail()).getBalance());
-            boolean lateWindow = a.getDate() != null && a.getStartTime() != null
-                    && !java.time.LocalDateTime.now().isBefore(
-                            java.time.LocalDateTime.of(a.getDate(), a.getStartTime()).minusHours(24));
-            model.addAttribute("lateCancelWindow", lateWindow);
-            model.addAttribute("lateCancelSuggested", lateWindow
-                    ? appointmentQueryService.suggestedLateCancelCharge(id) : 0);
+            Integer balance = walletService.getWallet(a.getOwnerEmail()).getBalance();
+            model.addAttribute("lateCancel",
+                    appointmentQueryService.lateCancelView(id, balance == null ? 0 : balance).orElse(null));
+            model.addAttribute("bookingPolicy", bookingPolicyService.current());
+            model.addAttribute("rescheduleHint", bookingPolicyService.text().rescheduleHint());
         }
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("checkDraftSaved", finalCheckDraftService.findForAppointment(id).isPresent());
@@ -177,6 +176,7 @@ public class MobileAppointmentController {
     public String cancel(@PathVariable Long id, @RequestParam(required = false) String reason,
             @RequestParam(required = false) Boolean storeCause,
             @RequestParam(required = false) Integer lateCancelCharge,
+            @RequestParam(required = false) Boolean noShow,
             HttpServletRequest request, RedirectAttributes redirectAttributes) {
         String finalReason = (reason == null || reason.isBlank()) ? "店家手機版取消" : reason.trim();
         return runAction(id, null, request, redirectAttributes, "CANCEL", "預約已取消",
@@ -185,11 +185,12 @@ public class MobileAppointmentController {
                     req.setReason(finalReason);
                     req.setStoreCause(Boolean.TRUE.equals(storeCause));
                     req.setLateCancelCharge(lateCancelCharge);
+                    req.setNoShow(noShow);
                     appointmentService.cancel(id, req, user.getUsername());
                 });
     }
 
-    // ── 改期：已付訂金的預約限預約前 72 小時以上、一次 ─────────────────────
+    // ── 改期：已付訂金的預約有期限與次數限制（店家設定）─────────────────────
     @PostMapping("/appointments/{id}/reschedule")
     public String reschedule(@PathVariable Long id,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,

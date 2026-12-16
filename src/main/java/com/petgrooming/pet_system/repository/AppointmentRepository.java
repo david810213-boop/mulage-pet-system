@@ -35,6 +35,13 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByUserUsernameAndPaidFalse(String username);
 
     // 確認時段是否已被預約（避免重疊）
+    /** 這位會員被標記為未到的預約。 */
+    List<Appointment> findByUserIdAndNoShowTrue(Long userId);
+
+    boolean existsByUserIdAndNoShowTrue(Long userId);
+
+    long countByUserIdAndNoShowTrue(Long userId);
+
     boolean existsByDateAndStartTimeLessThanAndEndTimeGreaterThan(
         LocalDate date, LocalTime endTime, LocalTime startTime
     );
