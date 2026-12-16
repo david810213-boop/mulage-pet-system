@@ -239,6 +239,37 @@ class StaffPagesSmokeTest extends IntegrationTestBase {
         return retailProductService.create("冒煙測試商品-" + UUID.randomUUID().toString().substring(0, 6), 100, 5, null, 50).getId();
     }
 
+    @Test
+    void petDatabaseShowsFullStaffMenu() throws Exception {
+        User staff = testData.staff();
+        String html = mvc.perform(as(staff, get("/admin/pet-database"))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("href=\"/admin/customers\" class=\"nav", "href=\"/admin/walk-in-orders\"",
+                "href=\"/auth/switch-user\"");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void walletListShowsBalancePetsAndSearch() throws Exception {
+        User staff = testData.staff();
+        User member = testData.customer();
+        var dog = testData.dog(member);
+        User noPet = testData.customer();
+        walletService.adjustBalance(member.getUsername(), 1234, "測試");
+
+        Map<String, Object> model = page(staff, get("/admin/wallets"), "admin/wallets");
+        var wallets = (Map<String, com.petgrooming.pet_system.dto.WalletResponse>) model.get("walletsByUsername");
+        var pets = (Map<String, List<String>>) model.get("petsByUsername");
+        assertThat(wallets.get(member.getUsername()).getBalance()).isEqualTo(1234);
+        assertThat(wallets.get(noPet.getUsername()).getBalance()).isZero();
+        assertThat(pets.get(member.getUsername())).containsExactly(dog.getName());
+        assertThat(pets.get(noPet.getUsername())).isEmpty();
+
+        Map<String, Object> found = page(staff, get("/admin/wallets").param("keyword", dog.getName()), "admin/wallets");
+        assertThat((List<User>) found.get("customers")).extracting(User::getUsername).contains(member.getUsername())
+                .doesNotContain(noPet.getUsername());
+    }
+
     private Map<String, Object> page(User user, MockHttpServletRequestBuilder request, String viewName) throws Exception {
         return mvc.perform(as(user, request))
                 .andExpect(status().isOk())

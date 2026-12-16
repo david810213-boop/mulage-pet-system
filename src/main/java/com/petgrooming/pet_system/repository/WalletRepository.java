@@ -8,12 +8,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface WalletRepository extends JpaRepository<Wallet, Long> {
     Optional<Wallet> findByUserId(Long userId);
+
+    @Query("select w from Wallet w join fetch w.user where w.user.id in :userIds")
+    List<Wallet> findByUserIds(@Param("userIds") Collection<Long> userIds);
 
     // 加鎖讀取（SELECT ... FOR UPDATE）。呼叫端須先移除快取中的同一實體，見 WalletService.lockWallet
     @Lock(LockModeType.PESSIMISTIC_WRITE)

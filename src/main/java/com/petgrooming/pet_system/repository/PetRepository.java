@@ -20,6 +20,9 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     List<Pet> findByOwnerIdIn(java.util.Collection<Long> ownerIds);
 
+    @Query("SELECT p FROM Pet p JOIN FETCH p.owner WHERE p.owner.id IN :ownerIds AND p.isDeleted = false ORDER BY p.id")
+    List<Pet> findActiveWithOwnerByOwnerIds(@Param("ownerIds") java.util.Collection<Long> ownerIds);
+
     List<Pet> findAllByOwnerUsernameAndNameOrderByIdAsc(String username, String petName);
 
     /**
