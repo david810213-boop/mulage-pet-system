@@ -30,7 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 店家設定。每個頁面與每則訊息都會用到，所以設定過的內容會留在記憶體，存檔後才重新讀取。
- * 還沒設定的新店用中性的預設值，不會出現其他店家的資料，見 docs/adr/0015-store-profile.md。
+ * 還沒設定的新店用中性的預設值，不會出現其他店家的資料，見 docs/adr/0016-store-profile.md。
  */
 @Service
 public class StoreProfileService {

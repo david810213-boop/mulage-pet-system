@@ -1,6 +1,6 @@
 -- 店家設定的初始內容。
 -- 全新資料庫在執行到這裡時還沒有任何帳號（第一個管理員在遷移之後才建立），所以新店不會寫入，
--- 由管理員到後台「店家設定」自己填；已經在營運的店家維持原本畫面上的內容。見 docs/adr/0015-store-profile.md
+-- 由管理員到後台「店家設定」自己填；已經在營運的店家維持原本畫面上的內容。見 docs/adr/0016-store-profile.md
 INSERT INTO store_profile (id, short_name, display_name, english_name, legal_name, phone, address,
                            line_official_id, website_url, opening_time, closing_time, last_pickup_time,
                            logo_url, icon_url, updated_at, updated_by)

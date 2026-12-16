@@ -23,7 +23,7 @@ import lombok.Setter;
 
 /**
  * 店家設定：店名、聯絡方式、營業時間、LINE 與品牌外觀。整個系統只有一筆（id 固定為 {@link #SINGLE_ID}）。
- * 沒有這一筆代表是還沒設定的新店，見 docs/adr/0015-store-profile.md。
+ * 沒有這一筆代表是還沒設定的新店，見 docs/adr/0016-store-profile.md。
  */
 @Entity
 @Table(name = "store_profile")
