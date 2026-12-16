@@ -13,6 +13,7 @@ import com.petgrooming.pet_system.export.ExcelSupport;
 import com.petgrooming.pet_system.export.FinancialReportExcel;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinancialReportService;
+import com.petgrooming.pet_system.service.FirstVisitConfirmService;
 import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
@@ -48,6 +49,7 @@ public class AdminMvcController {
     private static final String STAFF_SECTION = "redirect:/admin#staff";
     private static final String ITEMS_SECTION = "redirect:/admin#items";
     private static final String BOOKING_SECTION = "redirect:/admin#online-booking";
+    private static final String FIRST_VISIT_SECTION = "redirect:/admin#first-visit";
     private static final List<Integer> POINT_OPTIONS = List.of(0, 5, 10, 15, 20, 25, 30, 35);
 
 
@@ -55,6 +57,7 @@ public class AdminMvcController {
     private final FinancialReportService financialReportService;
     private final GroomingService groomingService;
     private final OnlineBookingService onlineBookingService;
+    private final FirstVisitConfirmService firstVisitConfirmService;
     private final OperationLogService operationLogService;
 
     /**
@@ -101,6 +104,22 @@ public class AdminMvcController {
         redirectAttributes.addFlashAttribute("successMsg",
                 enabled ? "已開放顧客線上預約" : "已暫停顧客線上預約，顧客會看到請聯繫官方 LINE 的提示");
         return BOOKING_SECTION;
+    }
+
+    /** 首次體驗優惠是否由店員在核對時確認資格（紙本轉電子的過渡期用）。 */
+    @PostMapping("/first-visit-confirm")
+    public String setFirstVisitConfirm(@RequestParam boolean enabled, HttpServletRequest request,
+                                       RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        if (!isAdmin(request)) {
+            return "redirect:/dashboard";
+        }
+        firstVisitConfirmService.setRequired(enabled, user.getUsername());
+        operationLogService.log(user, "SETTING", enabled ? "FIRST_VISIT_CONFIRM_ON" : "FIRST_VISIT_CONFIRM_OFF",
+                "首次體驗資格確認", null);
+        redirectAttributes.addFlashAttribute("successMsg", enabled
+                ? "已開啟：核對時由店員確認是不是第一次來店"
+                : "已關閉：沒有消費紀錄的毛孩會自動套用首次體驗 9 折");
+        return FIRST_VISIT_SECTION;
     }
 
     // 處理新增員工表單提交
@@ -348,6 +367,7 @@ public class AdminMvcController {
     private void addHomeModel(Model model, User user) {
         model.addAttribute("user", user);
         model.addAttribute("onlineBookingEnabled", onlineBookingService.isEnabled());
+        model.addAttribute("firstVisitConfirmRequired", firstVisitConfirmService.isRequired());
         model.addAttribute("allUsers", userService.getAllUsers());
         model.addAttribute("allStaff", userService.getStaffAndAdmins());
         if (!model.containsAttribute("createStaffRequest")) {
