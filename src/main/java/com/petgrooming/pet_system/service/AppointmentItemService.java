@@ -56,9 +56,9 @@ public class AppointmentItemService {
         }
 
         var product = retailProductService.getById(retailProductId);
-        boolean member = retailProductService.memberPriceApplies(product, appointment.getUser());
-        int unitPrice = member ? product.getMemberPrice() : product.getPrice();
-        String itemName = member ? product.getName() + "（會員價）" : product.getName();
+        var price = retailProductService.priceFor(product, appointment.getUser());
+        int unitPrice = price.amount();
+        String itemName = price.member() ? product.getName() + "（會員價）" : product.getName();
 
         int addedTotal = 0;
         for (int i = 0; i < quantity; i++) {

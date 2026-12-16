@@ -1,9 +1,11 @@
 package com.petgrooming.pet_system.service;
 
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.model.MemberTier;
+import com.petgrooming.pet_system.model.MemberTiers;
+import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
 import com.petgrooming.pet_system.service.discount.SpecialDiscountPolicy;
@@ -49,7 +51,7 @@ class DiscountRulesTest {
 
     @Test
     void firstVisitWinsWhenMemberDiscountIsSmaller() {
-        var result = DiscountCalculator.resolve(1000, dogFirstVisit, true, MemberCardTier.NORMAL.getDiscount());
+        var result = DiscountCalculator.resolve(1000, dogFirstVisit, true, 0.95);
 
         assertThat(result.price()).isCloseTo(900, within(0.001));
         assertThat(result.type()).isEqualTo(DiscountType.FIRST_VISIT);
@@ -57,7 +59,7 @@ class DiscountRulesTest {
 
     @Test
     void memberDiscountWinsWhenLarger() {
-        var result = DiscountCalculator.resolve(1000, dogFirstVisit, true, MemberCardTier.VIP.getDiscount());
+        var result = DiscountCalculator.resolve(1000, dogFirstVisit, true, 0.85);
 
         assertThat(result.price()).isCloseTo(850, within(0.001));
         assertThat(result.type()).isEqualTo(DiscountType.MEMBER);
@@ -65,7 +67,7 @@ class DiscountRulesTest {
 
     @Test
     void specialOfferWinsATie() {
-        var result = DiscountCalculator.resolve(1000, catRewash, true, MemberCardTier.GOLD.getDiscount());
+        var result = DiscountCalculator.resolve(1000, catRewash, true, 0.90);
 
         assertThat(result.type()).isEqualTo(DiscountType.REWASH);
         assertThat(result.price()).isCloseTo(900, within(0.001));
@@ -73,7 +75,7 @@ class DiscountRulesTest {
 
     @Test
     void discountsAreNeverStacked() {
-        double vip = MemberCardTier.VIP.getDiscount();
+        double vip = 0.85;
 
         for (SpecialDiscountPolicy policy : List.of(dogFirstVisit, catFirstVisit, catRewash)) {
             assertThat(DiscountCalculator.resolve(1000, policy, true, vip).price())
@@ -83,7 +85,7 @@ class DiscountRulesTest {
 
     @Test
     void itemsNotEligibleForAnyDiscountKeepFullPrice() {
-        var result = DiscountCalculator.resolve(1000, null, false, MemberCardTier.VIP.getDiscount());
+        var result = DiscountCalculator.resolve(1000, null, false, 0.85);
 
         assertThat(result.price()).isCloseTo(1000, within(0.001));
         assertThat(result.type()).isEqualTo(DiscountType.NONE);
@@ -131,14 +133,21 @@ class DiscountRulesTest {
             "30000, DIAMOND", "49999, DIAMOND",
             "50000, VIP", "100000, VIP"
     })
-    void cardTierIsDecidedBySingleDepositAmount(int amount, MemberCardTier expected) {
-        assertThat(MemberCardTier.fromAmount(amount)).isEqualTo(expected);
+    void cardTierIsDecidedBySingleDepositAmount(int amount, String expected) {
+        MemberTiers tiers = new MemberTiers(List.of(tier("VILLAGE", 5000), tier("NORMAL", 8000), tier("GOLD", 15000),
+                tier("DIAMOND", 30000), tier("VIP", 50000)));
+
+        assertThat(tiers.forAmount(amount).map(MemberTier::getCode).orElse(Wallet.NO_CARD)).isEqualTo(expected);
+    }
+
+    private static MemberTier tier(String code, int minAmount) {
+        return MemberTier.builder().code(code).name(code).minAmount(minAmount).build();
     }
 
     @Test
     void cardExpiresOneYearMinusOneDayAfterStart() {
-        assertThat(WalletService.cardExpiryFrom(LocalDate.of(2026, 10, 24))).isEqualTo(LocalDate.of(2027, 10, 23));
-        assertThat(WalletService.cardExpiryFrom(LocalDate.of(2026, 1, 1))).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(WalletService.cardExpiryFrom(LocalDate.of(2026, 10, 24), 12)).isEqualTo(LocalDate.of(2027, 10, 23));
+        assertThat(WalletService.cardExpiryFrom(LocalDate.of(2026, 1, 1), 12)).isEqualTo(LocalDate.of(2026, 12, 31));
     }
 
     @Test

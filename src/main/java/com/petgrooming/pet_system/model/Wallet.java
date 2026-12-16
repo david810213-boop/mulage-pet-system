@@ -1,6 +1,5 @@
 package com.petgrooming.pet_system.model;
 
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -21,6 +20,9 @@ import java.time.LocalDateTime;
 @Builder
 public class Wallet {
 
+    /** 沒有會員卡時的等級代碼。 */
+    public static final String NO_CARD = "NONE";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -36,17 +38,16 @@ public class Wallet {
     @Builder.Default
     private Integer balance = 0;
 
-    // 會員卡等級（依歷史最高單筆儲值金額決定）
-    @Enumerated(EnumType.STRING)
-    @Column(name = "card_tier", nullable = false)
+    /** 會員卡等級代碼（MemberTier.code）；折扣與是否有效由 MemberTiers 依店家設定判斷。 */
+    @Column(name = "card_tier", nullable = false, length = 20)
     @Builder.Default
-    private MemberCardTier cardTier = MemberCardTier.NONE;
+    private String cardTier = NO_CARD;
 
-    // 開卡日期（第一次達到 VILLAGE 以上等級時記錄）
+    // 開卡日期（取得或續用目前等級的那一天）
     @Column(name = "card_activated_at")
     private LocalDate cardActivatedAt;
 
-    // 會員資格到期日（開卡後 365 天）
+    // 會員資格到期日；沒有期限的等級是 null
     @Column(name = "card_expires_at")
     private LocalDate cardExpiresAt;
 
@@ -60,23 +61,7 @@ public class Wallet {
         updatedAt = LocalDateTime.now();
     }
 
-    /**
-     * 判斷會員資格是否仍在有效期內
-     */
-    public boolean isCardActive() {
-        if (cardTier == MemberCardTier.NONE) return false;
-        // 村民優惠方案沒有折扣也沒有期限（2026-10-02 店家確認），一律視為有效
-        if (cardTier == MemberCardTier.VILLAGE) return true;
-        if (cardExpiresAt == null) return false;
-        return !LocalDate.now().isAfter(cardExpiresAt);
-    }
-
-    /**
-     * 取得目前有效的折扣率
-     * 若會員資格已過期，折扣無效（回傳 1.0）
-     */
-    public double getEffectiveDiscount() {
-        if (!isCardActive()) return 1.0;
-        return cardTier.getDiscount();
+    public boolean hasCard() {
+        return cardTier != null && !NO_CARD.equals(cardTier);
     }
 }

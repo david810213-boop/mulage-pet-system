@@ -32,4 +32,6 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
     @Query("select coalesce(sum(w.balance), 0) from Wallet w")
     long sumBalance();
+
+    long countByCardTier(String cardTier);
 }

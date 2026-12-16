@@ -4,16 +4,18 @@ import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.InventoryException;
 import com.petgrooming.pet_system.model.RetailProduct;
 import com.petgrooming.pet_system.model.User;
-import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.repository.RetailProductRepository;
 import com.petgrooming.pet_system.repository.WalletRepository;
 import jakarta.persistence.EntityManager;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 零售商品管理。
@@ -25,6 +27,7 @@ public class RetailProductService {
     private final RetailProductRepository retailProductRepository;
     private final BarcodeService barcodeService; // 條碼
     private final WalletRepository walletRepository;
+    private final MemberTierService memberTierService;
     private final EntityManager entityManager;
 
     public List<RetailProduct> listActive() {
@@ -119,12 +122,31 @@ public class RetailProductService {
         retailProductRepository.save(product);
     }
 
-    /** 這位顧客買這項商品是否適用會員價：商品有會員價，且顧客的會員卡在有效期內。 */
-    public boolean memberPriceApplies(RetailProduct product, User customer) {
-        if (product.getMemberPrice() == null || customer == null || customer.getId() == null) {
-            return false;
+    /** 這位顧客買這項商品的單價；member 代表適用會員優惠。 */
+    public record RetailPrice(int amount, boolean member) {
+    }
+
+    /** 會員卡在有效期內時，依等級設定用商品的會員價或商品折扣，兩種都有就取便宜的。 */
+    public RetailPrice priceFor(RetailProduct product, User customer) {
+        RetailPrice regular = new RetailPrice(product.getPrice(), false);
+        if (customer == null || customer.getId() == null) {
+            return regular;
         }
-        return walletRepository.findByUserId(customer.getId()).map(Wallet::isCardActive).orElse(false);
+        return walletRepository.findByUserId(customer.getId())
+                .flatMap(wallet -> memberTierService.tiers().activeTier(wallet))
+                .flatMap(tier -> Stream.of(tier.isMemberPrice() ? product.getMemberPrice() : null,
+                                percentOf(product.getPrice(), tier.getRetailPercent()))
+                        .filter(Objects::nonNull).min(Comparator.naturalOrder()))
+                .map(price -> new RetailPrice(price, true)).orElse(regular);
+    }
+
+    private static Integer percentOf(int price, Integer percent) {
+        return percent == null ? null : (int) Math.round(price * percent / 100.0);
+    }
+
+    /** 這位顧客買這項商品是否適用會員優惠。 */
+    public boolean memberPriceApplies(RetailProduct product, User customer) {
+        return priceFor(product, customer).member();
     }
 
     @Transactional

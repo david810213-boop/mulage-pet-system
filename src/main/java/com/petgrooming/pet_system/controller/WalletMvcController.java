@@ -12,6 +12,7 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.GroomingNotePhotoService;
+import com.petgrooming.pet_system.service.MemberTierService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PetService;
 import com.petgrooming.pet_system.service.TopUpService;
@@ -35,6 +36,7 @@ import java.util.List;
 public class WalletMvcController {
 
     private final WalletService walletService;
+    private final MemberTierService memberTierService;
     private final UserService userService;
     private final PetService petService;
     private final TopUpService topUpService;
@@ -87,6 +89,7 @@ public class WalletMvcController {
         model.addAttribute("customer", userService.getUserEntityByUsername(username));
         model.addAttribute("wallet", walletService.getWallet(username));
         model.addAttribute("transactions", walletService.getTransactions(username));
+        model.addAttribute("topUpRules", memberTierService.topUpRules());
         model.addAttribute("depositRequest", new DepositRequest());
         // 每次載入頁面產生新的識別碼，同一份表單重複送出只會儲值一次
         model.addAttribute("depositKey", UUID.randomUUID().toString());

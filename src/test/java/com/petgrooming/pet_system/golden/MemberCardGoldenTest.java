@@ -45,7 +45,7 @@ class MemberCardGoldenTest extends IntegrationTestBase {
         "49999, DIAMOND, 鑽石卡, 0.88, 49999, true",
         "50000, VIP, 慕沐村VIP, 0.85, 50000, true",
     })
-    void depositDecidesTier(int amount, MemberCardTier tier, String label, double discount, int balance,
+    void depositDecidesTier(int amount, String tier, String label, double discount, int balance,
                             boolean hasExpiry) {
         User user = testData.customer();
 
@@ -56,7 +56,7 @@ class MemberCardGoldenTest extends IntegrationTestBase {
         assertThat(wallet.getDiscount()).isEqualTo(discount);
         assertThat(wallet.getBalance()).isEqualTo(balance);
         LocalDate today = LocalDate.now();
-        assertThat(wallet.getCardActivatedAt()).isEqualTo(tier == MemberCardTier.NONE ? null : today);
+        assertThat(wallet.getCardActivatedAt()).isEqualTo(tier.equals(MemberCardTier.NONE) ? null : today);
         assertThat(wallet.getCardExpiresAt()).isEqualTo(hasExpiry ? today.plusYears(1).minusDays(1) : null);
     }
 
@@ -71,7 +71,7 @@ class MemberCardGoldenTest extends IntegrationTestBase {
         "VIP, false, 8000, NORMAL, true, 8000",
         "VIP, false, 100, VIP, false, 100",
     })
-    void laterDeposits(MemberCardTier current, boolean active, int amount, MemberCardTier expected,
+    void laterDeposits(String current, boolean active, int amount, String expected,
                        boolean renewed, int balance) {
         User user = testData.customer();
         LocalDate today = LocalDate.now();
@@ -100,9 +100,9 @@ class MemberCardGoldenTest extends IntegrationTestBase {
         "NORMAL, false, false",
         "VIP, false, false",
     })
-    void retailMemberPrice(MemberCardTier tier, boolean active, boolean applies) {
+    void retailMemberPrice(String tier, boolean active, boolean applies) {
         User user = testData.customer();
-        boolean hasExpiry = tier != MemberCardTier.NONE && tier != MemberCardTier.VILLAGE;
+        boolean hasExpiry = !tier.equals(MemberCardTier.NONE) && !tier.equals(MemberCardTier.VILLAGE);
         LocalDate today = LocalDate.now();
         saveWallet(user, tier, hasExpiry ? (active ? today : today.minusDays(1)) : null);
         RetailProduct product = retailProductService.create("對照商品" + UUID.randomUUID().toString().substring(0, 8),
@@ -111,7 +111,7 @@ class MemberCardGoldenTest extends IntegrationTestBase {
         assertThat(retailProductService.memberPriceApplies(product, user)).isEqualTo(applies);
     }
 
-    private void saveWallet(User user, MemberCardTier tier, LocalDate expiresAt) {
+    private void saveWallet(User user, String tier, LocalDate expiresAt) {
         walletRepository.save(Wallet.builder().user(user).balance(0).cardTier(tier)
                 .cardActivatedAt(expiresAt == null ? null : expiresAt.minusYears(1).plusDays(1))
                 .cardExpiresAt(expiresAt).build());

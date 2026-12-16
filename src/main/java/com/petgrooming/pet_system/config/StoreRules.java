@@ -9,12 +9,6 @@ public final class StoreRules {
     private StoreRules() {
     }
 
-    /** 單筆儲值下限。DTO 的 @Min 與錯誤訊息文字也要跟著改。 */
-    public static final int MIN_DEPOSIT = 5000;
-
-    /** 單筆儲值落在村民級距時，每次加贈的金額（店家確認不限第一次）。 */
-    public static final int VILLAGE_DEPOSIT_BONUS = 200;
-
     /** 錢包餘額低於此值時，結帳預覽與後台會提醒店員。後台錢包頁的模板也寫了同一個數值。 */
     public static final int WALLET_LOW_BALANCE_THRESHOLD = 2000;
 

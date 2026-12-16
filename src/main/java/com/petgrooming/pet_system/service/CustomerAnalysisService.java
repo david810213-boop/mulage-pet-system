@@ -3,9 +3,8 @@ package com.petgrooming.pet_system.service;
 import com.petgrooming.pet_system.dto.CustomerAnalysisResponse;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.UserRole;
-import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.MemberTiers;
 import com.petgrooming.pet_system.model.User;
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.model.WalkInOrder;
@@ -38,6 +37,7 @@ public class CustomerAnalysisService {
     private final AppointmentRepository appointmentRepository;
     private final WalkInOrderRepository walkInOrderRepository;
     private final WalletRepository walletRepository;
+    private final MemberTierService memberTierService;
     private final PetRepository petRepository;
 
     // 關懷名單條件（店家 2026-12-07 確認，之後要改再調）
@@ -127,14 +127,15 @@ public class CustomerAnalysisService {
 
     private Map<String, Long> cardTierBreakdown() {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Taipei"));
+        MemberTiers tiers = memberTierService.tiers();
         Map<String, Long> counted = walletRepository.findAll().stream()
-                .filter(w -> w.getCardTier() != null && w.getCardTier() != MemberCardTier.NONE)
+                .filter(Wallet::hasCard)
                 .collect(Collectors.groupingBy(w -> w.getCardExpiresAt() != null && w.getCardExpiresAt().isBefore(today)
-                        ? "已過期" : w.getCardTier().getLabel(), Collectors.counting()));
+                        ? "已過期" : tiers.nameOf(w.getCardTier()), Collectors.counting()));
         // 依卡別高到低，已過期放最後
         Map<String, Long> ordered = new LinkedHashMap<>();
-        for (int i = MemberCardTier.values().length - 1; i >= 0; i--) {
-            String label = MemberCardTier.values()[i].getLabel();
+        for (int i = tiers.all().size() - 1; i >= 0; i--) {
+            String label = tiers.all().get(i).getName();
             if (counted.containsKey(label)) ordered.put(label, counted.get(label));
         }
         if (counted.containsKey("已過期")) ordered.put("已過期", counted.get("已過期"));
@@ -182,13 +183,14 @@ public class CustomerAnalysisService {
     private List<CustomerAnalysisResponse.ExpiringCard> expiringCards() {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Taipei"));
         LocalDate until = today.plusDays(EXPIRING_DAYS);
+        MemberTiers tiers = memberTierService.tiers();
         return walletRepository.findAll().stream()
-                .filter(w -> w.getUser() != null && w.getCardTier() != null && w.getCardTier() != MemberCardTier.NONE)
+                .filter(w -> w.getUser() != null && w.hasCard())
                 .filter(w -> w.getCardExpiresAt() != null && !w.getCardExpiresAt().isBefore(today)
                         && !w.getCardExpiresAt().isAfter(until))
                 .sorted(Comparator.comparing(Wallet::getCardExpiresAt))
                 .map(w -> new CustomerAnalysisResponse.ExpiringCard(w.getUser().getUsername(), w.getUser().getName(),
-                        w.getCardTier().getLabel(), w.getCardExpiresAt()))
+                        tiers.nameOf(w.getCardTier()), w.getCardExpiresAt()))
                 .toList();
     }
 
