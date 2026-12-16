@@ -1,0 +1,35 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head
+    th:replace="~{fragments/header :: common-head('全店資料匯出 | 慕沐村 Mulage pet')}"
+  ></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+
+      <div class="content" style="max-width: 720px">
+        <div class="page-header" style="margin-bottom: 1.5rem">
+          <h2 style="margin: 0">全店資料匯出</h2>
+          <p style="font-size: 13px; color: var(--brown-light); margin: 6px 0 0">
+            下載一個 zip：每張資料表一個 CSV，契約與核對簽名另存成圖片。
+          </p>
+        </div>
+
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
+
+        <div class="card" style="padding: 1.4rem">
+          <p style="font-size: 13px; line-height: 1.9; margin: 0 0 1rem">
+            檔案包含所有顧客的姓名、電話、地址與簽名。請只存在店家自己的電腦，用完刪除，不要用通訊軟體傳送。<br />
+            毛孩與美容照片存在雲端圖床，檔案裡只有網址。每次匯出都會記在「操作紀錄」。
+          </p>
+          <form method="post" th:action="@{/admin/data-export}">
+            <label style="display: block; font-size: 13px; margin-bottom: 6px" for="password">再輸入一次你的登入密碼</label>
+            <input id="password" type="password" name="password" required autocomplete="current-password"
+              style="width: 100%; padding: 10px 12px; font-size: 14px; margin-bottom: 1rem" />
+            <button type="submit" class="btn">下載全店資料</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

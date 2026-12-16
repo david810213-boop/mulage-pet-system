@@ -89,10 +89,20 @@ public class CloudinaryService {
      */
     public void deleteQuietly(String publicId) {
         if (!configured || publicId == null || publicId.isBlank()) return;
+        delete(publicId);
+    }
+
+    /** 刪除圖片，回傳是否成功；需要知道有沒有刪乾淨（例如會員匿名化）時用這支。 */
+    public boolean delete(String publicId) {
+        if (!configured) {
+            return false;
+        }
         try {
             cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
+            return true;
         } catch (IOException e) {
-            log.warn("[Cloudinary] 刪除舊圖片失敗（不影響本次操作）：{}", e.getMessage());
+            log.warn("[Cloudinary] 刪除圖片失敗：{}", e.getMessage());
+            return false;
         }
     }
 

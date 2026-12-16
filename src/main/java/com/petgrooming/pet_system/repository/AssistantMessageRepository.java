@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -39,6 +40,10 @@ public interface AssistantMessageRepository extends JpaRepository<AssistantMessa
         order by a.createdAt desc, a.id desc
     """, countQuery = "select count(a) from AssistantMessage a where a.createdAt >= :from")
     Page<AssistantMessage> findForReview(@Param("from") LocalDateTime from, Pageable pageable);
+
+    @Modifying
+    @Query("delete from AssistantMessage a where a.user.id = :userId")
+    int deleteByUserId(@Param("userId") Long userId);
 
     @Query("select count(a) from AssistantMessage a where a.role = 'USER' and a.createdAt >= :from")
     long countQuestionsSince(@Param("from") LocalDateTime from);

@@ -62,7 +62,7 @@
 
 ## 六、效能：查詢次數與載入範圍
 
-- **N+1 查詢已解決**：後台預約清單（`AppointmentQueryService` 的 `getAllForAdmin()` 等）用 JOIN FETCH 一次查出預約、使用者、選擇項目，開單項目與交易紀錄批次查詢。`StaffPageQueryCountTest` 會檢查首頁、預約列表、手機版今日頁、預約明細、交易紀錄、現場單列表的 SQL 條數不會隨歷史資料增加，新增頁面或改查詢時跑這支測試確認沒有退化（Checks 頁的「量測」註記會列出各頁 SQL 條數與載入筆數）
+- **N+1 查詢已解決**：後台預約清單（`AppointmentQueryService` 的 `getAllForAdmin()` 等）用 JOIN FETCH 一次查出預約、使用者、選擇項目，開單項目與交易紀錄批次查詢。`StaffPageQueryCountTest` 會檢查首頁、預約列表、手機版今日頁、預約明細、交易紀錄、現場單列表、儲值管理的 SQL 條數不會隨歷史資料增加，新增頁面或改查詢時跑這支測試確認沒有退化（Checks 頁的「量測」註記會列出各頁 SQL 條數與載入筆數）
 - **只查需要的資料**：首頁與手機版今日頁只查「今天」與「待確認」的預約（`getForAdminBetween`、`getPendingConfirmForAdminFrom`），今日營收只查今天付款的交易與現場單，會員數用 COUNT；單筆預約用 `findForAdmin(id)`，不要撈全部再篩選
 - **尚未處理**：網頁版預約列表、手機版預約列表、財務報表、現場單列表仍會載入全部歷史資料（查詢條數固定，但資料量會隨時間變大），需要時再改成依篩選條件查詢或分頁
 - 效能問題排查流程見第七節，完整排查記錄見 `docs/疑難排解與環境設定指南.md` 第十四節
@@ -81,6 +81,8 @@
 - **命名規則**：查詢單筆找不到會丟例外用 `getXxx`，回傳 `Optional` 用 `findXxx`；DTO 命名為 `XxxRequest`（請求）、`XxxResponse`（API 回應）、`XxxView`（只給畫面用的輕量物件）
 - **分層規則（ArchUnit 測試強制）**：Controller 不得注入或呼叫 Repository，查詢一律寫成 Service 方法；Service 不得依賴 Controller。取得登入者用 `@CurrentUser String username` 或 `@CurrentUser User user`，不要讀 `request.getAttribute("tokenUsername")`
 - Service 方法若會讀取實體的延遲載入關聯（例如 `pet.getOwner()`），要加 `@Transactional(readOnly = true)`，不要依賴請求層級的資料庫連線；但方法內若會呼叫 `walletService.getWallet()`（顧客還沒有錢包時會順便建立）等會寫入的方法，改用一般的 `@Transactional`，唯讀交易會讓寫入失敗
+- **新增存有顧客個資的欄位或資料表時**，同步更新 `MemberPrivacyService`（會員匿名化要清掉）；全店匯出會自動包含新資料表，不能匯出的機密欄位要加進 `StoreDataExportService` 的排除清單
+- **新增簽名流程時**要呼叫 `SignatureRecordService` 留存，不要只存在單據上（見 `docs/adr/0013-signature-records.md`）
 - 合併 Git 分支衝突時，如果雙方版本內容差異很大，一定要問清楚使用者要保留哪一版，不要自己選
 - **系統效能問題排查，先用瀏覽器 Performance API 實測 TTFB，再看 Railway 即時 log 找實際 SQL 執行模式，不要只憑猜測**
 - **文件更新時，新版本要是完全獨立、自我完整的內容，不要寫「詳見前版本」「內容不變」這種依賴舊版才看得懂的引用**

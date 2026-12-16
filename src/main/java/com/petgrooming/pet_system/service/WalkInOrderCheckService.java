@@ -38,6 +38,7 @@ public class WalkInOrderCheckService {
     private final FinalCheckDraftService finalCheckDraftService;
     private final LineNotifier lineNotifier;
     private final FirstVisitService firstVisitService;
+    private final SignatureRecordService signatureRecordService;
 
     // ── 結束服務：服務項目全部做完（比照預約單邏輯）─────────────────────
     // 狀態不影響 paid，只記錄「誰結束的」+ 完成積分，並強制之後的核對必須先做這一步。
@@ -138,6 +139,7 @@ public class WalkInOrderCheckService {
         order.setFinalCheckSignatureImage(sigTrim);
         order.setFinalCheckAt(LocalDateTime.now());
         WalkInOrder saved = orderRepository.save(order);
+        signatureRecordService.recordFinalCheck(saved, staff);
         finalCheckDraftService.deleteForWalkIn(order.getId());
 
         // 會員單的核對備註＋照片也寫進毛孩美容紀錄

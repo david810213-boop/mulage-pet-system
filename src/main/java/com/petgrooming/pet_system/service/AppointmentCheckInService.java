@@ -45,6 +45,7 @@ public class AppointmentCheckInService {
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 進行中核對：毛孩美容狀況歷史
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
+    private final SignatureRecordService signatureRecordService;
     private final PerformanceService performanceService; // 進行中核對：接待送出積分
     private final AppointmentItemRepository appointmentItemRepository; // 現場開單（依預約編號）
     private final AppointmentItemService appointmentItemService; // 訂單項目、經手人與積分
@@ -286,6 +287,7 @@ public class AppointmentCheckInService {
         appointment.setFinalCheckSignatureImage(signatureData);
         appointment.setFinalCheckAt(now);
         Appointment saved = appointmentRepository.save(appointment);
+        signatureRecordService.recordFinalCheck(saved, staff);
         finalCheckDraftService.deleteForAppointment(appointment.getId());
 
         // 2. 同步存入毛孩美容狀況歷史，供店家日後查詢客製化美容參考

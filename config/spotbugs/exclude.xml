@@ -27,6 +27,11 @@
         <Class name="com.petgrooming.pet_system.interceptor.LoginInterceptor"/>
         <Bug pattern="UNVALIDATED_REDIRECT"/>
     </Match>
+    <!-- 資料表與欄位名稱不能用參數綁定，只能組字串；名稱來自 information_schema，且限制英數字與底線 -->
+    <Match>
+        <Class name="com.petgrooming.pet_system.service.StoreDataExportService"/>
+        <Bug pattern="SQL_INJECTION_SPRING_JDBC"/>
+    </Match>
     <!-- 回應是程式內固定文字組成的 JSON，沒有使用者輸入 -->
     <Match>
         <Class name="com.petgrooming.pet_system.interceptor.RoleInterceptor"/>
