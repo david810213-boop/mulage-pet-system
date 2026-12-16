@@ -16,6 +16,9 @@
           >← 返回後台</a
         >
 
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
+
         <h2>👥 會員信息</h2>
         <p
           style="

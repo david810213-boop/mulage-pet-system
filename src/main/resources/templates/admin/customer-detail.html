@@ -539,6 +539,15 @@
               </script>
             </details>
 
+            <p
+              th:if="${user != null and user.admin and !customer.anonymized}"
+              style="font-size: 12px; margin: 14px 0 0"
+            >
+              <a th:href="@{/admin/customers/{u}/anonymize(u=${customer.username})}" style="color: #8b3a3a"
+                >顧客要求刪除個資：會員匿名化</a
+              >
+            </p>
+
             <div
               style="
                 margin-top: 16px;
