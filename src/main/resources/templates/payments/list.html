@@ -375,6 +375,7 @@
               <span>帳面合計</span>
               <span>$${d.totalAmount}</span>
             </div>
+            ${d.tailRounding > 0 ? `<div class="cd-detail-total" style="border-top:none; padding-top:2px; font-weight:400;"><span>尾數折讓</span><span>−$${d.tailRounding}</span></div>` : ""}
             ${hasDiscountAmount ? `<div class="cd-detail-total" style="border-top:none; padding-top:2px; color:#2e7d32;"><span>實際扣款（已套用折扣）</span><span>$${d.chargedAmount}</span></div>` : ""}
           </div>
 
@@ -419,6 +420,7 @@
               <span>帳面合計</span>
               <span>$${d.totalAmount}</span>
             </div>
+            ${d.tailRounding > 0 ? `<div class="cd-detail-total" style="border-top:none; padding-top:2px; font-weight:400;"><span>尾數折讓</span><span>−$${d.tailRounding}</span></div>` : ""}
             ${hasDiscountAmount ? `<div class="cd-detail-total" style="border-top:none; padding-top:2px; color:#2e7d32;"><span>實際扣款（已套用折扣）</span><span>$${d.chargedAmount}</span></div>` : ""}
           </div>
 

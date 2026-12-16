@@ -58,6 +58,11 @@ public class WalkInOrder {
     @Column(name = "charged_amount")
     private Integer chargedAmount;
 
+    // 尾數折讓合計，已從實收金額扣掉。null＝結帳時不適用去尾數（含這個功能上線前的舊單），
+    // 明細反推折扣種類時靠它判斷當時有沒有去尾數
+    @Column(name = "tail_rounding")
+    private Integer tailRounding;
+
     // 開單人（店家 / 員工姓名，快照）
     @Column(name = "created_by", length = 100)
     private String createdBy;

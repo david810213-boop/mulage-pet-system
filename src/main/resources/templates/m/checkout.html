@@ -67,19 +67,19 @@
     <label class="pay">
       <input type="radio" name="paymentMethod" value="CASH" th:attr="data-amount=${standardAmount}" />
       <span class="dot"></span>
-      <span class="nm">現金</span>
+      <span class="nm">現金<small th:if="${standardTail > 0}" th:text="'已扣尾數折讓 NT$ ' + ${standardTail}">已扣尾數折讓 NT$ 30</small></span>
       <span class="pr num" th:text="${#numbers.formatInteger(standardAmount, 1, 'COMMA')}">1,050</span>
     </label>
     <label class="pay">
       <input type="radio" name="paymentMethod" value="LINE_PAY" th:attr="data-amount=${standardAmount}" />
       <span class="dot"></span>
-      <span class="nm">LINE Pay</span>
+      <span class="nm">LINE Pay<small th:if="${standardTail > 0}" th:text="'已扣尾數折讓 NT$ ' + ${standardTail}">已扣尾數折讓 NT$ 30</small></span>
       <span class="pr num" th:text="${#numbers.formatInteger(standardAmount, 1, 'COMMA')}">1,050</span>
     </label>
     <label class="pay">
       <input type="radio" name="paymentMethod" value="WIRE_TRANSFER" th:attr="data-amount=${standardAmount}" />
       <span class="dot"></span>
-      <span class="nm">匯款<small>送出後先進入待對帳，收到款再確認</small></span>
+      <span class="nm">匯款<small>送出後先進入待對帳，收到款再確認</small><small th:if="${standardTail > 0}" th:text="'已扣尾數折讓 NT$ ' + ${standardTail}">已扣尾數折讓 NT$ 30</small></span>
       <span class="pr num" th:text="${#numbers.formatInteger(standardAmount, 1, 'COMMA')}">1,050</span>
     </label>
     <div class="bank" id="bankInfo" hidden>
@@ -93,6 +93,7 @@
       <span class="dot"></span>
       <span class="nm">儲值金
         <small th:text="'餘額 NT$ ' + ${#numbers.formatInteger(walletBalance, 1, 'COMMA')} + (${walletDiscountLabel != null} ? '，' + ${walletDiscountLabel} : '') + (${walletEnough} ? '' : '，餘額不足')">餘額 NT$ 3,000，金卡 9 折</small>
+        <small th:if="${walletTail > 0}" th:text="'已扣尾數折讓 NT$ ' + ${walletTail}">已扣尾數折讓 NT$ 30</small>
       </span>
       <span class="pr num" th:text="${#numbers.formatInteger(walletAmount, 1, 'COMMA')}">945</span>
     </label>

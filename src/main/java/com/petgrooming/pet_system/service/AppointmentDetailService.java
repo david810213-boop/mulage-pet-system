@@ -84,7 +84,8 @@ public class AppointmentDetailService {
                 .paymentMethodLabel(tx.paymentLabel() != null ? tx.paymentLabel() : null)
                 .paymentTime(tx.getPaymentTime())
                 .handledBy(staffView ? tx.getHandledBy() : null)
-                .chargedAmount(tx.getFinalAmount()));
+                .chargedAmount(tx.getFinalAmount())
+                .tailRounding(tx.getTailRounding()));
         return detail.build();
     }
 
@@ -101,7 +102,8 @@ public class AppointmentDetailService {
                 ? walletService.getWallet(appointment.getUser().getUsername()).getDiscount()
                 : 1.0;
         return new DiscountContext(transaction.isPresent(), paidByWallet, memberRate,
-                discountCalculator.eligibleOffers(appointment));
+                transaction.map(tx -> discountCalculator.eligibleOffers(appointment, tx.getTailRounding() != null))
+                        .orElseGet(() -> discountCalculator.eligibleOffers(appointment)));
     }
 
     /** 明細項目的體重級距只給「可以鎖定成固定套餐」的項目；依體型的加購不能鎖定，不標。 */
@@ -122,6 +124,7 @@ public class AppointmentDetailService {
                                     .dogWeightTier(lockableTier(item))
                                     .name(item.getName())
                                     .price(PetComboLockService.priceFor(locked, item)),
+                            PetComboLockService.priceFor(locked, item),
                             item.getPerformanceCategory(), item.isTierAddon(), item.isDiscountEligible(), discounts))
                     .toList();
         }
@@ -140,6 +143,7 @@ public class AppointmentDetailService {
                                     .operatorName(staffView && ci.getOperatorStaff() != null
                                             ? ci.getOperatorStaff().getName() : null)
                                     .retailItem(ci.getRetailProductId() != null),
+                            ci.getPrice(),
                             ci.getPerformanceCategory(), source != null && source.isTierAddon(),
                             memberDiscountEligible(ci, source), discounts);
                 })
@@ -159,7 +163,7 @@ public class AppointmentDetailService {
      * 用跟結帳相同的擇優規則反推標籤；未結帳（尚未決定付款方式）則不填。
      */
     private AppointmentDetailResponse.DetailItem withDiscounts(AppointmentDetailResponse.DetailItem.DetailItemBuilder item,
-                                                                PerformanceCategory category, boolean tierAddon,
+                                                                int price, PerformanceCategory category, boolean tierAddon,
                                                                 boolean memberEligible,
                                                                 DiscountContext discounts) {
         EligibleOffers offers = discounts.offers();
@@ -169,7 +173,7 @@ public class AppointmentDetailService {
                 .firstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, category, tierAddon))
                 .multiCatEligible(offers.applies(DiscountType.MULTI_CAT, category, tierAddon))
                 .appliedDiscountType(discounts.paid()
-                        ? offers.resolve(100.0, category, tierAddon, memberEligible && discounts.paidByWallet(),
+                        ? offers.resolve(price, category, tierAddon, memberEligible && discounts.paidByWallet(),
                                 discounts.memberRate()).type()
                         : null)
                 .build();

@@ -8,10 +8,21 @@ import java.util.Optional;
 
 /**
  * 一筆單有資格的服務促銷（依優先順序）。每個項目最多套用一個促銷：取第一個適用這個項目分類的。
+ *
+ * @param tailRounding 這筆單的促銷價是否去尾數
  */
-public record EligibleOffers(List<SpecialDiscountPolicy> policies) {
+public record EligibleOffers(List<SpecialDiscountPolicy> policies, boolean tailRounding) {
 
     public static final EligibleOffers NONE = new EligibleOffers(List.of());
+
+    public EligibleOffers(List<SpecialDiscountPolicy> policies) {
+        this(policies, false);
+    }
+
+    /** 把逐項目擇優的結果加總成應收金額與尾數折讓。 */
+    public CheckoutAmount total(List<DiscountResolution> lines) {
+        return CheckoutAmount.of(lines, tailRounding);
+    }
 
     public boolean isEmpty() {
         return policies.isEmpty();
@@ -45,6 +56,6 @@ public record EligibleOffers(List<SpecialDiscountPolicy> policies) {
     public DiscountResolution resolve(double price, PerformanceCategory category, boolean tierAddon,
                                       boolean memberDiscountApplicable, double memberDiscountRate) {
         return DiscountCalculator.resolve(price, offerFor(category, tierAddon).orElse(null),
-                memberDiscountApplicable, memberDiscountRate);
+                memberDiscountApplicable, memberDiscountRate, tailRounding);
     }
 }

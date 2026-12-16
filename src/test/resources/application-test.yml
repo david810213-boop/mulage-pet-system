@@ -21,3 +21,6 @@ app:
   # 正式環境預設由店員核對時確認首次資格；既有測試驗證的是自動套用，需要確認的情境由 FirstVisitConfirmTest 開啟
   first-visit-confirm:
     default-enabled: false
+  # 正式環境預設去尾數；既有測試驗證的是折扣本身的金額，去尾數的情境由 TailRoundingTest 開啟
+  tail-rounding:
+    default-enabled: false

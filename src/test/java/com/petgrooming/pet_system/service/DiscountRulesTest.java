@@ -28,6 +28,26 @@ class DiscountRulesTest {
     private final CatRewashDiscountService catRewash = new CatRewashDiscountService(null, null, null);
 
     @Test
+    void tailRoundingDropsToFiftyOnlyForCatOffers() {
+        var cat = DiscountCalculator.resolve(1200, catRewash, false, 1.0, true);
+        assertThat(cat.price()).isEqualTo(1050);
+        assertThat(cat.tailRounding()).isCloseTo(30, within(0.001));
+        assertThat(DiscountCalculator.resolve(1250, dogFirstVisit, false, 1.0, true).price()).isCloseTo(1125, within(0.001));
+        assertThat(DiscountCalculator.resolve(1250, null, true, 0.9, true).price()).isCloseTo(1125, within(0.001));
+        // 折後不到 50 元不捨去，避免變成免費
+        assertThat(DiscountCalculator.resolve(40, catRewash, false, 1.0, true).price()).isCloseTo(36, within(0.001));
+    }
+
+    @Test
+    void tailRoundingMatchesIntegerArithmeticForEveryPrice() {
+        for (int price = 60; price <= 20000; price += 10) {
+            var result = DiscountCalculator.resolve(price, catFirstVisit, false, 1.0, true);
+            assertThat(result.price()).as("原價 " + price).isEqualTo(price * 9 / 10 / 50 * 50);
+            assertThat(result.price() + result.tailRounding()).isCloseTo(price * 0.9, within(0.001));
+        }
+    }
+
+    @Test
     void firstVisitWinsWhenMemberDiscountIsSmaller() {
         var result = DiscountCalculator.resolve(1000, dogFirstVisit, true, MemberCardTier.NORMAL.getDiscount());
 

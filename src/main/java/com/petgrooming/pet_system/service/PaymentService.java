@@ -19,6 +19,7 @@ import com.petgrooming.pet_system.repository.PerformanceRecordRepository;
 import com.petgrooming.pet_system.repository.TransactionRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.enums.PaymentMethod;
+import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
 import lombok.RequiredArgsConstructor;
@@ -72,7 +73,8 @@ public class PaymentService {
 
         deductRetailStock(appointmentId);
         int depositBefore = appointment.getDepositApplied();
-        int finalAmount = chargeAmount(appointment, method, user.isStaffOrAdmin());
+        CheckoutAmount charge = chargeAmount(appointment, method, user.isStaffOrAdmin());
+        int finalAmount = charge.amount();
         int depositApplied = appointment.getDepositApplied() - depositBefore;
         int walletPortion = req.isUseWalletBalance()
                 ? walletService.deductRemainingBalance(appointment.getUser().getUsername(),
@@ -86,6 +88,7 @@ public class PaymentService {
                 .paymentMethod(method)
                 .baseAmount(appointment.getTotalAmount())
                 .finalAmount(finalAmount)
+                .tailRounding(charge.tailRounding())
                 .depositApplied(depositApplied)
                 .walletPortion(walletPortion)
                 .paid(method != PaymentMethod.WIRE_TRANSFER)
@@ -160,22 +163,22 @@ public class PaymentService {
      * 服務促銷（首次體驗、貓咪 90 天回洗）不限付款方式；會員等級折扣只有儲值金付款才有，
      * 且逐項判斷、與服務促銷擇優不疊加。儲值金付款僅限員工操作，並立即從錢包扣款。
      */
-    private int chargeAmount(Appointment appointment, PaymentMethod method, boolean byStaff) {
+    private CheckoutAmount chargeAmount(Appointment appointment, PaymentMethod method, boolean byStaff) {
         if (method != PaymentMethod.WALLET) {
-            int amount = method.calculateFinalAmount(calculateAmountWithRewashDiscount(appointment));
-            bookingDepositService.applyAtCheckout(appointment, amount);
-            return amount;
+            CheckoutAmount standard = standardAmount(appointment, method);
+            bookingDepositService.applyAtCheckout(appointment, standard.amount());
+            return standard;
         }
         if (!byStaff) {
             throw new PaymentException("儲值金結帳僅限店家/員工於後台操作");
         }
         String member = appointment.getUser().getUsername();
-        int amount = calculateWalletAmountPerItem(appointment, walletService.getWallet(member).getDiscount());
-        int collect = amount - bookingDepositService.applyAtCheckout(appointment, amount);
+        CheckoutAmount wallet = walletAmount(appointment, walletService.getWallet(member).getDiscount());
+        int collect = wallet.amount() - bookingDepositService.applyAtCheckout(appointment, wallet.amount());
         if (collect > 0) {
             walletService.deduct(member, collect, appointment.getId());
         }
-        return amount;
+        return wallet;
     }
 
     // ── 1x-1. 確認匯款收款：店員核對銀行入帳後，訂單才正式轉為已完成 ──────
@@ -368,19 +371,30 @@ public class PaymentService {
     /** 現金／LINE Pay／匯款：只套首次體驗、回洗優惠，不套會員折扣 */
     @Transactional
     public int previewStandardAmount(Long appointmentId) {
+        return previewStandard(appointmentId).amount();
+    }
+
+    /** 同上，附帶尾數折讓。 */
+    @Transactional
+    public CheckoutAmount previewStandard(Long appointmentId) {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到該預約"));
-        return PaymentMethod.CASH
-                .calculateFinalAmount(calculateAmountWithRewashDiscount(appointment));
+        return standardAmount(appointment, PaymentMethod.CASH);
     }
 
     /** 儲值金：逐項目擇優套用首次體驗／回洗優惠／會員折扣 */
     @Transactional
     public int previewWalletAmount(Long appointmentId) {
+        return previewWallet(appointmentId).amount();
+    }
+
+    /** 同上，附帶尾數折讓。 */
+    @Transactional
+    public CheckoutAmount previewWallet(Long appointmentId) {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到該預約"));
         double discount = walletService.getWallet(appointment.getUser().getUsername()).getDiscount();
-        return calculateWalletAmountPerItem(appointment, discount);
+        return walletAmount(appointment, discount);
     }
 
     // ── 結帳金額計算（擇優規則見 DiscountCalculator）──────────────────────
@@ -416,25 +430,24 @@ public class PaymentService {
     }
 
     /** 儲值金付款：逐項目在服務促銷與會員折扣之間擇優，不疊加。 */
-    private int calculateWalletAmountPerItem(Appointment appointment, double memberDiscountRate) {
+    private CheckoutAmount walletAmount(Appointment appointment, double memberDiscountRate) {
         EligibleOffers offers = discountCalculator.eligibleOffers(appointment);
-        double total = priceLines(appointment).stream()
-                .mapToDouble(line -> offers.resolve(line.price(), line.category(), line.tierAddon(),
-                        line.memberDiscountEligible(), memberDiscountRate).price())
-                .sum();
-        return (int) Math.round(total);
+        return offers.total(priceLines(appointment).stream()
+                .map(line -> offers.resolve(line.price(), line.category(), line.tierAddon(),
+                        line.memberDiscountEligible(), memberDiscountRate))
+                .toList());
     }
 
     /** 非儲值金付款：只套用服務促銷；沒有任何促銷資格時就是預約金額。 */
-    private int calculateAmountWithRewashDiscount(Appointment appointment) {
+    private CheckoutAmount standardAmount(Appointment appointment, PaymentMethod method) {
         EligibleOffers offers = discountCalculator.eligibleOffers(appointment);
         if (offers.isEmpty()) {
-            return appointment.getTotalAmount();
+            return CheckoutAmount.undiscounted(method.calculateFinalAmount(appointment.getTotalAmount()));
         }
-        double total = priceLines(appointment).stream()
-                .mapToDouble(line -> offers.resolve(line.price(), line.category(), line.tierAddon(), false, 1.0).price())
-                .sum();
-        return (int) Math.round(total);
+        CheckoutAmount total = offers.total(priceLines(appointment).stream()
+                .map(line -> offers.resolve(line.price(), line.category(), line.tierAddon(), false, 1.0))
+                .toList());
+        return new CheckoutAmount(method.calculateFinalAmount(total.amount()), total.tailRounding());
     }
 
     /** 付款時間在 from（含）～to（不含）之間的已付款預約結帳交易（不含待確認的匯款）。 */

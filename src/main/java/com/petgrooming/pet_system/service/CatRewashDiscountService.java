@@ -192,6 +192,11 @@ public class CatRewashDiscountService implements SpecialDiscountPolicy {
     }
 
     @Override
+    public boolean roundsTail() {
+        return true;
+    }
+
+    @Override
     public boolean appliesTo(PerformanceCategory category) {
         return isCatBathCategory(category);
     }

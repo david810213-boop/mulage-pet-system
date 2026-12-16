@@ -31,4 +31,5 @@ public class PetDiscountStatusResponse {
     private Double specialDiscountRate;     // 0.9；都不符合、或首次體驗要到店確認資格時為 null
     private List<String> specialDiscountCategories; // 這個特殊優惠適用的積分分類名稱清單
     private boolean specialDiscountTierAddons;      // 這個特殊優惠也適用依體型的加購（tierAddon 項目）
+    private Integer specialDiscountRoundTo;         // 打折後捨去到這個金額的倍數；不去尾數為 null
 }

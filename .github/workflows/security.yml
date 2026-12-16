@@ -3,7 +3,7 @@ name: Security
 # 資安掃描：金鑰外洩、靜態程式掃描、套件漏洞。各 job 的失敗條件見 docs/資安掃描與金鑰外洩處理.md
 on:
   push:
-    branches: [main, redesign, "refactor/**", "feature/**", "perf/**"]
+    branches: [main, redesign, goodday-Aria, "refactor/**", "feature/**", "perf/**"]
   pull_request:
     branches: [main, redesign]
   schedule:
