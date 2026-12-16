@@ -23,6 +23,7 @@ import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
+import com.petgrooming.pet_system.service.discount.PriceLine;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -402,10 +403,6 @@ public class PaymentService {
     // ── 結帳金額計算（擇優規則見 DiscountCalculator）──────────────────────
 
     /** 計價用的項目：優先用到店開單的實際項目；沒有的話退回顧客線上勾選的項目。 */
-    private record PriceLine(double price, PerformanceCategory category, boolean tierAddon,
-                             boolean memberDiscountEligible) {
-    }
-
     private List<PriceLine> priceLines(Appointment appointment) {
         List<AppointmentItem> checkinItems = appointmentItemRepository.findByAppointmentId(appointment.getId());
         if (checkinItems.isEmpty()) {
@@ -413,7 +410,7 @@ public class PaymentService {
                     petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null));
             return appointment.getSelectedItems().stream()
                     .map(item -> new PriceLine(PetComboLockService.priceFor(locked, item),
-                            item.getPerformanceCategory(), item.isTierAddon(), item.isDiscountEligible()))
+                            item.getPerformanceCategory(), true, item.isTierAddon(), item.isDiscountEligible()))
                     .toList();
         }
         // 開單項目的會員折扣資格以服務項目目前的設定為準；零售商品、自訂項目（沒有對應服務項目）不打折，
@@ -425,30 +422,25 @@ public class PaymentService {
                 .map(item -> {
                     GroomingItem source = item.getGroomingItemId() != null ? sourceById.get(item.getGroomingItemId()) : null;
                     return new PriceLine(item.getPrice(), item.getPerformanceCategory(),
-                            source != null && source.isTierAddon(),
+                            item.getGroomingItemId() != null, source != null && source.isTierAddon(),
                             item.getGroomingItemId() != null && (source == null || source.isDiscountEligible()));
                 })
                 .toList();
     }
 
-    /** 儲值金付款：逐項目在服務促銷與會員折扣之間擇優，不疊加。 */
+    /** 儲值金付款：在服務優惠與會員折扣之間擇優，不疊加。 */
     private CheckoutAmount walletAmount(Appointment appointment, double memberDiscountRate) {
-        EligibleOffers offers = discountCalculator.eligibleOffers(appointment);
-        return offers.total(priceLines(appointment).stream()
-                .map(line -> offers.resolve(line.price(), line.category(), line.tierAddon(),
-                        line.memberDiscountEligible(), memberDiscountRate))
-                .toList());
+        return discountCalculator.eligibleOffers(appointment).total(priceLines(appointment), memberDiscountRate);
     }
 
-    /** 非儲值金付款：只套用服務促銷；沒有任何促銷資格時就是預約金額。 */
+    /** 非儲值金付款：只套用服務優惠；沒有任何優惠資格時就是預約金額。 */
     private CheckoutAmount standardAmount(Appointment appointment, PaymentMethod method) {
         EligibleOffers offers = discountCalculator.eligibleOffers(appointment);
         if (offers.isEmpty()) {
             return CheckoutAmount.undiscounted(method.calculateFinalAmount(appointment.getTotalAmount()));
         }
         CheckoutAmount total = offers.total(priceLines(appointment).stream()
-                .map(line -> offers.resolve(line.price(), line.category(), line.tierAddon(), false, 1.0))
-                .toList());
+                .map(PriceLine::withoutMemberDiscount).toList(), 1.0);
         return new CheckoutAmount(method.calculateFinalAmount(total.amount()), total.tailRounding());
     }
 

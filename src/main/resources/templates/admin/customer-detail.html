@@ -1595,13 +1595,19 @@
         });
       }
 
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text == null ? "" : text;
+        return div.innerHTML;
+      }
+
       function renderAppointmentDetail(d) {
         const body = document.getElementById("cdDetailBody");
         const itemsHtml = (d.items || [])
           .map(
             (it) => `
           <div class="cd-detail-row">
-            <span class="name">${it.name}${it.operatorName ? `<span class="operator">・${it.operatorName}</span>` : ""}${it.appliedDiscountType === "REWASH" ? '<span class="operator" style="color:#2e7d32;">・回洗優惠</span>' : it.appliedDiscountType === "MEMBER" ? '<span class="operator" style="color:#2e7d32;">・會員折扣</span>' : it.appliedDiscountType === "FIRST_VISIT" ? '<span class="operator" style="color:#2e7d32;">・首次體驗優惠</span>' : it.appliedDiscountType === "MULTI_CAT" ? '<span class="operator" style="color:#2e7d32;">・多貓優惠</span>' : '<span class="operator">・原價（不打折）</span>'}</span>
+            <span class="name">${it.name}${it.operatorName ? `<span class="operator">・${it.operatorName}</span>` : ""}${it.appliedDiscountType && it.appliedDiscountType !== "NONE" ? `<span class="operator" style="color:#2e7d32;">・${escapeHtml(it.appliedDiscountLabel)}</span>` : '<span class="operator">・原價（不打折）</span>'}</span>
             <span class="price">$${it.price}</span>
           </div>`,
           )
@@ -1649,7 +1655,7 @@
           .map(
             (it) => `
           <div class="cd-detail-row">
-            <span class="name">${it.itemName}${it.operator ? `<span class="operator">・${it.operator}</span>` : ""}${it.appliedDiscountType === "REWASH" ? '<span class="operator" style="color:#2e7d32;">・回洗優惠</span>' : it.appliedDiscountType === "MEMBER" ? '<span class="operator" style="color:#2e7d32;">・會員折扣</span>' : it.appliedDiscountType === "FIRST_VISIT" ? '<span class="operator" style="color:#2e7d32;">・首次體驗優惠</span>' : it.appliedDiscountType === "MULTI_CAT" ? '<span class="operator" style="color:#2e7d32;">・多貓優惠</span>' : '<span class="operator">・原價（不打折）</span>'}</span>
+            <span class="name">${it.itemName}${it.operator ? `<span class="operator">・${it.operator}</span>` : ""}${it.appliedDiscountType && it.appliedDiscountType !== "NONE" ? `<span class="operator" style="color:#2e7d32;">・${escapeHtml(it.appliedDiscountLabel)}</span>` : '<span class="operator">・原價（不打折）</span>'}</span>
             <span class="price">$${it.price}</span>
           </div>`,
           )

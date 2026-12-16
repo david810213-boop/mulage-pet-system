@@ -166,7 +166,7 @@ public class PaymentMvcController {
             model.addAttribute("baseAmount", appointment.getTotalAmount());
             addDepositPreview(model, appointment);
             CheckoutPageSupport.addWalletPreview(model, checkoutPreviewService.forAppointment(
-                    appointment.getUser().getUsername(), detail.getItems(), petType));
+                    appointment.getUser().getUsername(), appointmentId));
         }
     }
 

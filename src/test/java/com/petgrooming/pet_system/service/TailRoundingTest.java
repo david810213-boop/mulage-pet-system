@@ -135,7 +135,7 @@ class TailRoundingTest extends IntegrationTestBase {
 
         // 會員 88 折 1056，回洗 9 折去尾數後 1050 比較便宜
         int preview = transactionTemplate.execute(s -> checkoutPreviewService.forAppointment(owner.getUsername(),
-                appointmentDetailService.getAppointmentDetail(a.getId(), owner.getUsername()).getItems(), "CAT").finalAmount());
+                a.getId()).finalAmount());
         assertThat(preview).isEqualTo(1050);
         assertThat(paymentService.previewWalletAmount(a.getId())).isEqualTo(1050);
         assertThat(checkout(a, PaymentMethod.WALLET)).isEqualTo(1050);

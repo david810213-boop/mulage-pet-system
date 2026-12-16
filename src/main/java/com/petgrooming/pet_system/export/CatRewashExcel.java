@@ -18,7 +18,7 @@ public final class CatRewashExcel {
     private CatRewashExcel() {
     }
 
-    public static XSSFWorkbook build(List<CatRewashCandidateResponse> candidates) {
+    public static XSSFWorkbook build(List<CatRewashCandidateResponse> candidates, int windowDays) {
         XSSFWorkbook workbook = new XSSFWorkbook();
         Sheet sheet = workbook.createSheet("貓咪回洗名單");
         ExcelSupport.writeHeaders(sheet.createRow(0), 0, ExcelSupport.headerStyle(workbook), HEADERS);
@@ -31,13 +31,13 @@ public final class CatRewashExcel {
             row.createCell(2).setCellValue(c.getOwnerPhone() != null ? c.getOwnerPhone() : "");
             row.createCell(3).setCellValue(c.getLastBathDate().toString());
             row.createCell(4).setCellValue(c.getDaysSinceLastBath());
-            row.createCell(5).setCellValue(withinWindowLabel(c));
+            row.createCell(5).setCellValue(withinWindowLabel(c, windowDays));
         }
         ExcelSupport.setColumnWidths(sheet, 10, 12, 14, 14, 10, 18);
         return workbook;
     }
 
-    public static String withinWindowLabel(CatRewashCandidateResponse c) {
-        return c.isWithinDiscountWindow() ? "是" : "否（已超過90天）";
+    public static String withinWindowLabel(CatRewashCandidateResponse c, int windowDays) {
+        return c.isWithinDiscountWindow() ? "是" : "否（已超過" + windowDays + "天）";
     }
 }

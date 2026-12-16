@@ -270,7 +270,7 @@ public class WalkInOrderMvcController {
                     walkInPaymentService.previewWallet(id).orElse(null), 0);
             if (order.getMemberUsername() != null) {
                 CheckoutPageSupport.addWalletPreview(model, checkoutPreviewService.forWalkIn(
-                        order.getMemberUsername(), order.getItems(), petType));
+                        order.getMemberUsername(), id));
             }
         } catch (IllegalArgumentException e) {
             model.addAttribute("errorMsg", e.getMessage());

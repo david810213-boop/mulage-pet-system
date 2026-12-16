@@ -1,14 +1,18 @@
 package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.enums.PaymentMethod;
+import com.petgrooming.pet_system.enums.DiscountScope;
 import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.model.DiscountRule;
 import com.petgrooming.pet_system.model.MemberTier;
 import com.petgrooming.pet_system.model.MemberTiers;
 import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
+import com.petgrooming.pet_system.service.discount.DiscountResolution;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
-import com.petgrooming.pet_system.service.discount.SpecialDiscountPolicy;
+import com.petgrooming.pet_system.service.discount.PriceLine;
+import com.petgrooming.pet_system.support.DiscountRules;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,9 +29,9 @@ import static org.assertj.core.api.Assertions.within;
  */
 class DiscountRulesTest {
 
-    private final DogFirstVisitDiscountService dogFirstVisit = new DogFirstVisitDiscountService(null, null);
-    private final CatFirstVisitDiscountService catFirstVisit = new CatFirstVisitDiscountService(null, null);
-    private final CatRewashDiscountService catRewash = new CatRewashDiscountService(null, null, null);
+    private final DiscountRule dogFirstVisit = DiscountRules.dogFirstVisit();
+    private final DiscountRule catFirstVisit = DiscountRules.catFirstVisit();
+    private final DiscountRule catRewash = DiscountRules.catRewash();
 
     @Test
     void tailRoundingDropsToFiftyOnlyForCatOffers() {
@@ -77,7 +81,7 @@ class DiscountRulesTest {
     void discountsAreNeverStacked() {
         double vip = 0.85;
 
-        for (SpecialDiscountPolicy policy : List.of(dogFirstVisit, catFirstVisit, catRewash)) {
+        for (DiscountRule policy : List.of(dogFirstVisit, catFirstVisit, catRewash)) {
             assertThat(DiscountCalculator.resolve(1000, policy, true, vip).price())
                     .isNotCloseTo(1000 * 0.9 * vip, within(0.001));
         }
@@ -109,7 +113,7 @@ class DiscountRulesTest {
         assertThat(offers.applies(DiscountType.FIRST_VISIT, PerformanceCategory.BATH_CAT_L)).isTrue();
         assertThat(offers.applies(DiscountType.REWASH, PerformanceCategory.BATH_SMALL)).isFalse();
         assertThat(new EligibleOffers(List.of(catRewash)).offerFor(PerformanceCategory.BATH_CAT_L)).contains(catRewash);
-        assertThat(EligibleOffers.NONE.resolve(1000, PerformanceCategory.BATH_SMALL, false, 1.0).price())
+        assertThat(EligibleOffers.NONE.resolve(line(1000, PerformanceCategory.BATH_SMALL, false, false), 1.0).price())
                 .isCloseTo(1000, within(0.001));
     }
 
@@ -121,7 +125,61 @@ class DiscountRulesTest {
         assertThat(offers.offerFor(PerformanceCategory.HC, true)).contains(dogFirstVisit);
         assertThat(offers.offerFor(PerformanceCategory.OTHER, false)).isEmpty(); // 單項加購（刷牙等）
         assertThat(offers.offerFor(PerformanceCategory.TRIM, true)).isEmpty(); // 大美容加購：首次體驗不能選
-        assertThat(offers.resolve(500, PerformanceCategory.AD, true, false, 1.0).price()).isCloseTo(450, within(0.001));
+        assertThat(offers.resolve(line(500, PerformanceCategory.AD, true, false), 1.0).price()).isCloseTo(450, within(0.001));
+    }
+
+    @Test
+    void cheapestOfferWinsForEachItem() {
+        DiscountRule campaign = rule("試營運", 80, null, DiscountScope.ALL);
+        var offers = new EligibleOffers(List.of(dogFirstVisit, campaign));
+
+        var lines = offers.resolveAll(List.of(line(1000, PerformanceCategory.BATH_SMALL, false, true),
+                line(200, PerformanceCategory.OTHER, false, false), retail(300)), 0.75);
+
+        assertThat(lines).extracting(DiscountResolution::label).containsExactly("會員折扣", "試營運", "原價（不打折）");
+        assertThat(lines).extracting(DiscountResolution::price).containsExactly(750.0, 160.0, 300.0);
+    }
+
+    @Test
+    void fixedAmountIsTakenOncePerOrderAndNeverCombined() {
+        DiscountRule fifty = rule("首次折 50", null, 50, DiscountScope.ALL);
+        List<PriceLine> small = List.of(line(300, PerformanceCategory.OTHER, false, true),
+                line(500, PerformanceCategory.BATH_SMALL, false, true), retail(900));
+
+        var onlyFixed = new EligibleOffers(List.of(fifty));
+        assertThat(onlyFixed.resolveAll(small, 1.0)).extracting(DiscountResolution::price).containsExactly(300.0, 450.0, 900.0);
+        // 會員 95 折只便宜 40 元，改用整張單折 50；9 折便宜 80 元，就不再折 50
+        assertThat(onlyFixed.total(small, 0.95).amount()).isEqualTo(1650);
+        assertThat(onlyFixed.total(small, 0.90).amount()).isEqualTo(1620);
+        var withPercent = new EligibleOffers(List.of(fifty, rule("試營運", 80, null, DiscountScope.ALL)));
+        assertThat(withPercent.total(small, 1.0).amount()).isEqualTo(240 + 400 + 900);
+        // 只買零售商品沒有可以折的項目
+        assertThat(onlyFixed.total(List.of(retail(900)), 1.0).amount()).isEqualTo(900);
+        assertThat(onlyFixed.total(List.of(line(30, PerformanceCategory.OTHER, false, false)), 1.0).amount()).isZero();
+    }
+
+    @Test
+    void scopeDecidesWhichItemsAreDiscounted() {
+        DiscountRule main = rule("洗剪", 90, null, DiscountScope.MAIN);
+
+        assertThat(main.appliesTo(PerformanceCategory.TRIM, false)).isTrue();
+        assertThat(main.appliesTo(PerformanceCategory.TRIM, true)).isFalse();
+        assertThat(main.appliesTo(PerformanceCategory.BATH_CAT_S, false)).isTrue();
+        assertThat(main.appliesTo(PerformanceCategory.OTHER, false)).isFalse();
+        assertThat(DiscountRules.multiCat().appliesTo(PerformanceCategory.BATH_SMALL, false)).isFalse();
+    }
+
+    private static DiscountRule rule(String name, Integer percent, Integer amountOff, DiscountScope scope) {
+        return DiscountRule.builder().type(DiscountType.CAMPAIGN).name(name).percent(percent).amountOff(amountOff)
+                .scope(scope).build();
+    }
+
+    private static PriceLine line(double price, PerformanceCategory category, boolean tierAddon, boolean memberEligible) {
+        return new PriceLine(price, category, true, tierAddon, memberEligible);
+    }
+
+    private static PriceLine retail(double price) {
+        return new PriceLine(price, PerformanceCategory.OTHER, false, false, false);
     }
 
     @ParameterizedTest(name = "單筆儲值 {0} → {1}")

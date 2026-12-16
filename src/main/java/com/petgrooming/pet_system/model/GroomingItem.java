@@ -149,6 +149,24 @@ public class GroomingItem {
     @Builder.Default
     private boolean onsiteQuote = false;
 
+    /** 大美容（洗澡＋剪毛），多寵優惠用來判斷有沒有資格；還沒標記時是 null。 */
+    @Column(name = "full_groom")
+    private Boolean fullGroom;
+
+    /** 名稱有「大美容」的項目就標記；價目表的項目由服務種類決定，不看名稱。新增與改名時呼叫。 */
+    public void markFullGroom() {
+        if (!isPetSpecific()) {
+            fullGroom = name != null && name.contains("大美容");
+        }
+    }
+
+    @PrePersist
+    void onCreate() {
+        if (fullGroom == null) {
+            markFullGroom();
+        }
+    }
+
     /** 要依毛孩的品種與體重決定能不能選的項目（價目表的格子與現場評估）。 */
     public boolean isPetSpecific() {
         return serviceName != null;

@@ -136,6 +136,7 @@ public class GroomingServiceImpl implements GroomingService {
         rejectPriceSheetItem(item);
 
         item.setName(request.getName());
+        item.markFullGroom();
         item.setDescription(request.getDescription());
         item.setPrice(request.getPrice());
         item.setPriceMax(checkedPriceMax(request.getPrice(), request.getPriceMax()));

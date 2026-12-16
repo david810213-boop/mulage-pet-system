@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.controller;
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.CatRewashCandidateResponse;
+import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.export.CatRewashExcel;
@@ -10,8 +11,10 @@ import com.petgrooming.pet_system.export.CsvSupport;
 import com.petgrooming.pet_system.export.ExcelSupport;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CatRewashDiscountService;
+import com.petgrooming.pet_system.service.DiscountRuleService;
 import com.petgrooming.pet_system.service.PetService;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -34,8 +37,9 @@ public class CatRewashMvcController {
 
     private final CatRewashDiscountService catRewashDiscountService;
     private final PetService petService;
+    private final DiscountRuleService discountRuleService;
 
-    // filter: "within"（還在優惠期內）／"overdue"（已超過90天）／不填＝全部有洗澡紀錄的貓
+    // filter: "within"（還在優惠期內）／"overdue"（已超過優惠期）／不填＝全部有洗澡紀錄的貓
     private List<CatRewashCandidateResponse> loadCandidates(String filter) {
         Boolean withinWindowOnly = switch (filter == null ? "" : filter) {
             case "within" -> true;
@@ -54,7 +58,9 @@ public class CatRewashMvcController {
         model.addAttribute("user", loginUser);
         model.addAttribute("filter", filter);
         model.addAttribute("candidates", loadCandidates(filter));
-        model.addAttribute("rewashWindowDays", CatRewashDiscountService.REWASH_WINDOW_DAYS);
+        model.addAttribute("rewashWindowDays", catRewashDiscountService.catWindowDays());
+        model.addAttribute("rewashRule",
+                discountRuleService.findActive(DiscountType.REWASH, PetType.CAT, LocalDate.now()).orElse(null));
         return "admin/cat-rewash-list";
     }
 
@@ -64,7 +70,7 @@ public class CatRewashMvcController {
                             @RequestParam(required = false) String filter) throws IOException {
         List<CatRewashCandidateResponse> candidates = loadCandidates(filter);
 
-        try (var workbook = CatRewashExcel.build(candidates)) {
+        try (var workbook = CatRewashExcel.build(candidates, catRewashDiscountService.catWindowDays())) {
             ExcelSupport.writeXlsx(response, "貓咪回洗名單.xlsx", workbook);
         }
     }
@@ -75,13 +81,14 @@ public class CatRewashMvcController {
                           @RequestParam(required = false) String filter) throws IOException {
         List<CatRewashCandidateResponse> candidates = loadCandidates(filter);
 
+        int windowDays = catRewashDiscountService.catWindowDays();
         ExcelSupport.setAttachment(response, "text/csv; charset=UTF-8", "貓咪回洗名單.csv");
 
         try (Writer writer = CsvSupport.open(response.getOutputStream())) {
             CsvSupport.writeRow(writer, CatRewashExcel.HEADERS);
             for (CatRewashCandidateResponse c : candidates) {
                 CsvSupport.writeRow(writer, Arrays.asList(c.getPetName(), c.getOwnerName(), c.getOwnerPhone(),
-                        c.getLastBathDate(), c.getDaysSinceLastBath(), CatRewashExcel.withinWindowLabel(c)));
+                        c.getLastBathDate(), c.getDaysSinceLastBath(), CatRewashExcel.withinWindowLabel(c, windowDays)));
             }
         }
     }

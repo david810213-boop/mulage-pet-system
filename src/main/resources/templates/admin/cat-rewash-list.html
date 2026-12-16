@@ -25,9 +25,8 @@
             margin-bottom: 1.5rem;
           "
         >
-          列出所有有過洗澡紀錄的貓咪，依上次洗澡日期排序。距上次洗澡未滿
-          <span th:text="${rewashWindowDays}"></span
-          >天再次預約洗澡，結帳會自動打 9 折。這份名單只供店家手動聯繫參考，不會自動發送任何訊息。
+          列出所有有過洗澡紀錄的貓咪，依上次洗澡日期排序。<th:block th:if="${rewashRule != null}"
+            th:text="'距上次洗澡未滿 ' + ${rewashWindowDays} + ' 天再次預約洗澡，結帳會自動' + (${rewashRule.fixedAmount} ? '' : '打 ') + ${rewashRule.offerText()} + '。'"></th:block>這份名單只供店家手動聯繫參考，不會自動發送任何訊息。
         </p>
 
         <div class="card" style="margin-bottom: 1.25rem">
@@ -35,9 +34,11 @@
             <a th:href="@{/admin/cat-rewash}" class="btn"
                th:classappend="${filter == null or filter == ''} ? ' btn-primary' : ' btn-outline'">全部</a>
             <a th:href="@{/admin/cat-rewash(filter='within')}" class="btn"
-               th:classappend="${filter == 'within'} ? ' btn-primary' : ' btn-outline'">還在優惠期內</a>
+               th:classappend="${filter == 'within'} ? ' btn-primary' : ' btn-outline'"
+               th:text="${rewashRule != null} ? '還在優惠期內' : ${rewashWindowDays} + ' 天內洗過'">還在優惠期內</a>
             <a th:href="@{/admin/cat-rewash(filter='overdue')}" class="btn"
-               th:classappend="${filter == 'overdue'} ? ' btn-primary' : ' btn-outline'">已超過90天</a>
+               th:classappend="${filter == 'overdue'} ? ' btn-primary' : ' btn-outline'"
+               th:text="'已超過' + ${rewashWindowDays} + '天'">已超過90天</a>
 
             <span style="flex: 1"></span>
 
@@ -69,8 +70,10 @@
                 <td th:text="${c.lastBathDate}"></td>
                 <td th:text="${c.daysSinceLastBath} + ' 天'"></td>
                 <td>
-                  <span th:if="${c.withinDiscountWindow}" style="color: #2e7d32; font-weight: 700;">優惠期內</span>
-                  <span th:unless="${c.withinDiscountWindow}" style="color: #c62828; font-weight: 700;">已超過90天</span>
+                  <span th:if="${c.withinDiscountWindow}" style="color: #2e7d32; font-weight: 700;"
+                        th:text="${rewashRule != null} ? '優惠期內' : ${rewashWindowDays} + ' 天內'">優惠期內</span>
+                  <span th:unless="${c.withinDiscountWindow}" style="color: #c62828; font-weight: 700;"
+                        th:text="'已超過' + ${rewashWindowDays} + '天'">已超過90天</span>
                 </td>
               </tr>
             </tbody>

@@ -47,7 +47,7 @@ public class MemberConsumptionService {
                             .map(di -> ConsumptionRecordResponse.Item.builder()
                                     .name(di.getName())
                                     .staffName(di.getOperatorName())
-                                    .discountLabel(di.getAppliedDiscountType() != null ? di.getAppliedDiscountType().getLabel() : null)
+                                    .discountLabel(di.getAppliedDiscountLabel())
                                     .price(di.getPrice())
                                     .build())
                             .toList();
@@ -82,7 +82,7 @@ public class MemberConsumptionService {
                         .map(il -> ConsumptionRecordResponse.Item.builder()
                                 .name(il.getItemName())
                                 .staffName(il.getOperator())
-                                .discountLabel(il.getAppliedDiscountType() != null ? il.getAppliedDiscountType().getLabel() : null)
+                                .discountLabel(il.getAppliedDiscountLabel())
                                 .price(il.getPrice())
                                 .build())
                         .toList();
