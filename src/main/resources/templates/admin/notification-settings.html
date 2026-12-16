@@ -12,7 +12,7 @@
           .ns-switch input { width: 20px; height: 20px; margin: 0; }
           .ns-name { font-weight: 600; color: var(--brown-dark); }
           .ns-desc, .ns-names { font-size: 13px; color: var(--brown-light); margin-top: 2px; }
-          .ns-lock { font-size: 12px; font-weight: 400; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+          .ns-lock { font-size: 12px; font-weight: 400; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; display: inline-block; }
           .ns-to { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; }
           .ns-to select { width: auto; min-width: 190px; }
           .ns-people { display: flex; flex-wrap: wrap; gap: 6px 14px; width: 100%; }
@@ -38,7 +38,7 @@
           <div class="card" style="margin-bottom: 1.25rem" th:each="forStaff : ${audiences}">
             <h3 style="font-size: 16px; margin: 0 0 4px" th:text="${forStaff} ? '發給店內' : '發給顧客'">發給店內</h3>
             <p class="ns-desc" style="margin: 0 0 6px"
-               th:text="${forStaff} ? 'LINE 訊息額度用到 90% 的提醒固定發給管理員，不在這裡設定。' : '只會發給該筆預約或現場單的會員本人。'"></p>
+               th:text="${forStaff} ? 'LINE 訊息額度用到 90% 的提醒固定發給管理員，不在這裡設定。' : '只會發給該筆預約或現場單的會員本人。訂金通知關閉會讓顧客錯過付款期限，所以固定開啟。'"></p>
 
             <div class="ns-row" th:each="s, st : ${settings}" th:if="${s.type.forStaff == forStaff}" data-ns-row>
               <input type="hidden" th:name="|rows[${st.index}].type|" th:value="${s.type.name()}" />
@@ -52,7 +52,6 @@
                   <span th:text="${s.type.label}">新預約</span><span class="ns-lock" th:if="${s.type.locked}">固定開啟</span>
                 </div>
                 <div class="ns-desc" th:text="${s.type.description}"></div>
-                <div class="ns-desc" th:if="${s.type.locked}">關閉會讓顧客錯過付款期限而被取消預約，所以不能關。</div>
               </div>
 
               <div class="ns-to" th:if="${forStaff}" data-ns-to>
@@ -68,9 +67,9 @@
                     <span class="ns-nolink" th:unless="${p.lineLinked}">未綁定 LINE</span>
                   </label>
                 </div>
-                <div class="ns-names" th:if="${s.enabled and !s.unreachable}" th:text="${'目前會收到：' + s.reachableNames}"></div>
+                <div class="ns-names" data-ns-saved th:if="${s.enabled and !s.unreachable}" th:text="${'目前會收到：' + s.reachableNames}"></div>
               </div>
-              <div class="ns-warn" th:if="${s.unreachable}">目前沒有人收得到，請先請收件人綁定 LINE，或改選其他對象。</div>
+              <div class="ns-warn" data-ns-saved th:if="${s.unreachable}">目前沒有人收得到，請先請收件人綁定 LINE，或改選其他對象。</div>
             </div>
           </div>
 
@@ -88,6 +87,10 @@
           row.querySelector("[data-ns-to]").style.display = enabled.checked ? "" : "none";
           row.querySelector("[data-ns-people]").style.display = mode.value === "SELECTED" ? "" : "none";
         }
+        // 「目前會收到」是已儲存的設定，改動後就不準了，先隱藏到儲存為止
+        row.addEventListener("change", function () {
+          row.querySelectorAll("[data-ns-saved]").forEach(function (el) { el.style.display = "none"; });
+        });
         enabled.addEventListener("change", refresh);
         if (mode) mode.addEventListener("change", refresh);
         refresh();
