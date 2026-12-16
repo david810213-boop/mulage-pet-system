@@ -84,7 +84,7 @@
 
         <div class="card ct-card" th:unless="${versions.isEmpty()}">
           <h3 class="ct-title">歷來版本</h3>
-          <table>
+          <div style="overflow-x: auto"><table>
             <thead><tr><th>版本</th><th>建立時間</th><th>建立者</th><th></th></tr></thead>
             <tbody>
               <tr th:each="v, stat : ${versions}">
@@ -94,7 +94,7 @@
                 <td><button type="button" class="btn" style="padding: 4px 10px; font-size: 12px; white-space: nowrap" th:data-version="${v.version}">看全文</button></td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </div>
       </div>
     </div>

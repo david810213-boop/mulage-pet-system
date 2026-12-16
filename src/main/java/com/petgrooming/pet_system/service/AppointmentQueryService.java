@@ -62,6 +62,7 @@ public class AppointmentQueryService {
     private final StoreProfileService storeProfileService; // 營業時間
     private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
     private final GroomingItemRepository groomingItemRepository; // 開單項目是不是主要服務
+    private final ContractService contractService;
 
     // ── 查詢自己的預約 ────────────────────────────────────────────────────
     public List<AppointmentResponse> getMyAppointments(String username) {
