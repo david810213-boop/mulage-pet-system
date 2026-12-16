@@ -3,19 +3,17 @@ package com.petgrooming.pet_system.controller;
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.OperationLogService;
+import com.petgrooming.pet_system.service.RateLimiter;
 import com.petgrooming.pet_system.service.UserService;
-import com.petgrooming.pet_system.utils.CookieUtils;
-import com.petgrooming.pet_system.utils.JwtUtils;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * 共用平板（例如店內 iPad）快速切換使用者。
@@ -34,11 +32,12 @@ import java.util.UUID;
 public class SwitchUserController {
 
     private final UserService userService;
-    private final JwtUtils jwtUtils;
     private final OperationLogService operationLogService;
+    private final LoginSessionWriter loginSessionWriter;
+    private final RateLimiter rateLimiter;
 
-    @Value("${COOKIE_SECURE:false}")
-    private boolean cookieSecure;
+    private static final int MAX_PIN_ATTEMPTS = 5;
+    private static final Duration PIN_WINDOW = Duration.ofMinutes(10);
 
     // ── GET /auth/switch-user ─────────────────────────────────────────────
     // 列出所有「已設定 PIN 碼」的正職員工與管理員，供點選切換
@@ -75,24 +74,20 @@ public class SwitchUserController {
             return "redirect:/auth/switch-user";
         }
 
+        // PIN 只有 4 位數，不限次數的話一萬次內一定猜得到，員工就能切換成管理員
+        String attemptKey = "switch-pin|" + target.getId();
+        if (!rateLimiter.tryAcquire(attemptKey, MAX_PIN_ATTEMPTS, PIN_WINDOW)) {
+            ra.addFlashAttribute("errorMsg", "PIN 碼嘗試次數太多，請 10 分鐘後再試，或登出後用密碼登入");
+            return "redirect:/auth/switch-user";
+        }
         if (!userService.verifySwitchPin(target, pin)) {
             ra.addFlashAttribute("errorMsg", "PIN 碼錯誤，請重新輸入");
             return "redirect:/auth/switch-user";
         }
 
-        // 驗證通過：直接簽發目標帳號的 JWT，換掉目前的登入 Cookie。
-        // 同時重新產生 csrfToken 並更新 XSRF-TOKEN Cookie，否則切換後的帳號在高風險操作
-        // （密碼變更、帳號合併、手動儲值、刪除）上會因為 token 對不上被擋下；Cookie 一律用
-        // CookieUtils 寫入（帶 SameSite=Lax），跟登入流程一致。
-        String csrfToken = UUID.randomUUID().toString();
-        String token = jwtUtils.generateToken(target.getUsername(), target.getRole().name(), "WEB", csrfToken);
-
-        response.addHeader("Set-Cookie",
-                CookieUtils.buildJwtCookieHeader(
-                        "JWT_TOKEN", token, 86400, cookieSecure));
-        response.addHeader("Set-Cookie",
-                CookieUtils.buildReadableCookieHeader(
-                        "XSRF-TOKEN", csrfToken, 86400, cookieSecure));
+        rateLimiter.reset(attemptKey);
+        // 驗證通過：換掉目前的登入 Cookie（含重新產生的 CSRF token）
+        loginSessionWriter.start(response, target);
 
         operationLogService.log(currentUser, "AUTH", "SWITCH_USER",
                 target.getUsername(), "由 " + currentUser.getUsername() + " 切換身份");

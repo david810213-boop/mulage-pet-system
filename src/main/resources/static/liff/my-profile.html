@@ -228,7 +228,7 @@
         } catch (e) {
           document.getElementById("app").innerHTML =
             '<div class="loading" style="color:#8B0000">初始化失敗：' +
-            e.message +
+            escapeHtml(e.message) +
             "</div>";
         }
       }
@@ -248,7 +248,7 @@
           document.getElementById("app").innerHTML =
             '<div class="loading" style="color:#8B0000">載入資料失敗：' +
             (e.name ? e.name + " - " : "") +
-            e.message +
+            escapeHtml(e.message) +
             "</div>";
         }
       }

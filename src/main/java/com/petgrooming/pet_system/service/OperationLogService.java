@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.model.OperationLog;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.OperationLogRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
+import com.petgrooming.pet_system.utils.PiiMasker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -34,8 +35,8 @@ public class OperationLogService {
                     .actorRole(actor != null && actor.getRole() != null ? actor.getRole().name() : null)
                     .category(category)
                     .action(action)
-                    .targetDesc(targetDesc)
-                    .detail(detail)
+                    .targetDesc(PiiMasker.mask(targetDesc))
+                    .detail(PiiMasker.mask(detail))
                     .createdAt(LocalDateTime.now())
                     .build();
             operationLogRepository.save(entry);

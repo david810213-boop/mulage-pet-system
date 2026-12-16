@@ -59,3 +59,5 @@ Thumbs.db
 .claude/settings.local.*
 .claude/history/
 .mcp.json
+# Python 執行產生的快取
+__pycache__/

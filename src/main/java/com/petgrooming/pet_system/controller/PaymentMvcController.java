@@ -4,12 +4,12 @@ import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.CheckoutRequest;
 import com.petgrooming.pet_system.dto.ConsumptionRecordResponse;
+import com.petgrooming.pet_system.dto.PricingSettingsRequest;
 import com.petgrooming.pet_system.dto.TransactionResponse;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.Appointment;
-import com.petgrooming.pet_system.model.PricingSettings;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -25,11 +25,13 @@ import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -462,7 +464,12 @@ public class PaymentMvcController {
 
     @RequireRole(UserRole.ADMIN)
     @PostMapping("/pricing-settings")
-    public String updatePricingSettings(@ModelAttribute PricingSettings settings, RedirectAttributes ra, @CurrentUser User user) {
+    public String updatePricingSettings(@Valid @ModelAttribute PricingSettingsRequest settings, BindingResult errors,
+                                        RedirectAttributes ra, @CurrentUser User user) {
+        if (errors.hasErrors()) {
+            ra.addFlashAttribute("errorMsg", "門檻與金額要填 0 以上的數字，體重不超過 200 公斤");
+            return "redirect:/payments/pricing-settings";
+        }
         storeSettingsService.updatePricingSettings(settings);
         operationLogService.log(user, "APPOINTMENT", "UPDATE_PRICING_SETTINGS", "體重定價門檻設定", null);
         ra.addFlashAttribute("successMsg", "已更新體重定價門檻");

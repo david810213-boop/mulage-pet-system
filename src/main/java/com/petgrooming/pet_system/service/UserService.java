@@ -39,6 +39,9 @@ public class UserService {
     /** 會員搜尋最多回傳的筆數。 */
     private static final int SEARCH_LIMIT = 20;
 
+    /** 取代初始管理員密碼時的最短長度。 */
+    private static final int MIN_ADMIN_PASSWORD_LENGTH = 12;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PetRepository petRepository; // 會員搜尋支援寵物名
@@ -498,8 +501,22 @@ public class UserService {
         if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
             throw new MemberException("目前密碼不正確");
         }
+        if (user.isMustChangePassword()) {
+            requireStrongReplacement(req.getOldPassword(), req.getNewPassword());
+            user.setMustChangePassword(false);
+        }
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
         userRepository.save(user);
+    }
+
+    /** 取代初始密碼時的要求：初始密碼曾放在部署平台的環境變數，不能沿用，也不能換成容易猜的。 */
+    private static void requireStrongReplacement(String oldPassword, String newPassword) {
+        if (newPassword == null || newPassword.length() < MIN_ADMIN_PASSWORD_LENGTH) {
+            throw new MemberException("新密碼至少要 " + MIN_ADMIN_PASSWORD_LENGTH + " 個字元");
+        }
+        if (newPassword.equals(oldPassword)) {
+            throw new MemberException("新密碼不能跟初始密碼相同");
+        }
     }
 
     // ── 切換使用者用的 PIN 碼 ─────────────────────────────────
