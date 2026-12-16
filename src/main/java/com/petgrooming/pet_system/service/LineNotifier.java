@@ -1,9 +1,11 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.enums.MessageVariable;
 import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.notification.LineMessagingService;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -18,11 +20,13 @@ import org.springframework.stereotype.Component;
 public class LineNotifier {
 
     private final NotificationSettingService settings;
+    private final MessageTemplateService templates;
     private final LineMessagingService lineMessagingService;
 
-    public void toCustomer(NotificationType type, User customer, String text) {
+    /** 文字用店家在「通知文案」設定的內容，values 是要代入的變數。 */
+    public void toCustomer(NotificationType type, User customer, Map<MessageVariable, String> values) {
         if (customer != null && settings.isEnabled(type)) {
-            lineMessagingService.pushText(customer.getLineUserId(), text);
+            lineMessagingService.pushText(customer.getLineUserId(), templates.render(type, values));
         }
     }
 

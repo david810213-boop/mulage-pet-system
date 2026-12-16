@@ -102,8 +102,9 @@
 ## 九、多店家重構（`goodday-Aria` 分支期間適用）
 
 - 計畫與分階段工作說明在 `docs/多店家重構計畫.md`，一次對話只執行一個階段，計畫沒寫到的業務規則先停下來問使用者
-- 新設定的初始值必須等於慕沐村現行數字，既有測試的預期結果不得修改。遷移檔從 V100 起編號，寫入慕沐村內容時一律加 `WHERE EXISTS (SELECT 1 FROM users)`，新店才不會帶入（原因見 `docs/adr/0016-store-profile.md`）
+- 新設定的初始值必須等於慕沐村現行數字，既有測試的預期結果不得修改。遷移檔從 V100 起編號，寫入慕沐村內容時一律加 `WHERE EXISTS (SELECT 1 FROM store_profile WHERE legacy_store = TRUE)`，不要用有沒有帳號判斷，否則會寫進已部署的新店（原因見 `docs/adr/0016-store-profile.md`）
 - 店名、電話、營業時間、官方 LINE、LIFF ID、Logo 不要寫死：程式讀 `StoreProfileService.current()`，後台頁面用 `${@storeProfileService.current().xxx}`（`th:href`、`th:src` 不能直接呼叫，先用 `th:with` 存成變數），LIFF 頁面用 `window.STORE` 與 `data-store` 屬性（見 `static/liff/store.js`）。頁面標題只寫功能名稱，店名由共用片段補上
+- 發給顧客的 LINE 通知不要在程式裡組文字：呼叫 `LineNotifier.toCustomer(type, customer, values)`，預設文字與可用變數放 `DefaultMessages`（只寫每家店都適用的內容，見 `docs/adr/0017-message-template.md`）
 - 寫程式時遵守計畫第五節 5-2 的資安規定；送 PR 前跑完 5-3 的檢查流程（`mvn verify`、`/security-review`、`differential-review`）
 - 不得連線正式資料庫、不得自己合併 PR 或部署
 - Git commit 訊息不加 `Co-Authored-By`、`Claude-Session` 等標記

@@ -1,6 +1,9 @@
 package com.petgrooming.pet_system.dto;
 
+import com.petgrooming.pet_system.config.BusinessHours;
 import com.petgrooming.pet_system.enums.LiffPage;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -61,6 +64,11 @@ public class StoreProfileRequest {
     @NotNull(message = "請填寫最後接回時間")
     @DateTimeFormat(pattern = TIME)
     private LocalTime lastPickupTime;
+
+    @NotNull(message = "請填寫完成後幾小時內接回")
+    @Min(value = 1, message = "完成後幾小時內接回請填 1 到 12")
+    @Max(value = 12, message = "完成後幾小時內接回請填 1 到 12")
+    private Integer pickupHours = BusinessHours.DEFAULT_PICKUP_HOURS;
 
     @DateTimeFormat(pattern = TIME)
     private LocalTime lastBathDropoffTime;

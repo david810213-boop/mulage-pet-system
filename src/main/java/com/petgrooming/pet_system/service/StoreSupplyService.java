@@ -27,6 +27,7 @@ public class StoreSupplyService {
     private final BarcodeService barcodeService; // 條碼
     private final UserService userService;
     private final LineNotifier lineNotifier;
+    private final StoreProfileService storeProfileService;
     private final SupplyUsageRecordRepository supplyUsageRecordRepository;
 
     public List<StoreSupply> listActive() {
@@ -137,7 +138,8 @@ public class StoreSupplyService {
             return;
         }
         String text = String.format(
-                "\u26A0\uFE0F【庫存不足提醒】慕沐村店用洗劑「%s」剩餘 %d（安全庫存量 %d），請盡快叫貨補貨。",
+                "\u26A0\uFE0F【庫存不足提醒】%s店用洗劑「%s」剩餘 %d（安全庫存量 %d），請盡快叫貨補貨。",
+                storeProfileService.current().getShortName(),
                 supply.getName(), supply.getStockQuantity(), supply.getSafetyStockThreshold());
         supply.setLowStockNotified(lineNotifier.toStaff(NotificationType.STAFF_LOW_STOCK, text) > 0);
     }

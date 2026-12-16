@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.model;
 
+import com.petgrooming.pet_system.config.BusinessHours;
 import com.petgrooming.pet_system.enums.LiffPage;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -79,6 +80,10 @@ public class StoreProfile {
     @Column(name = "last_pickup_time", nullable = false, length = 5)
     private LocalTime lastPickupTime;
 
+    /** 美容完成後，請家長幾小時內接回。資料庫預設值是這個欄位新增前的做法，既有店家升級後不變。 */
+    @Column(name = "pickup_hours", nullable = false, columnDefinition = "int not null default 2")
+    private int pickupHours = BusinessHours.DEFAULT_PICKUP_HOURS;
+
     /** 只洗澡的毛孩最晚幾點送到；沒有規定就留空。只顯示給顧客看，不擋預約。 */
     @Convert(converter = LocalTimeTextConverter.class)
     @Column(name = "last_bath_dropoff_time", length = 5)
@@ -111,6 +116,10 @@ public class StoreProfile {
     @MapKeyColumn(name = "page", columnDefinition = "varchar(30) not null")
     @Column(name = "liff_id", nullable = false, length = 60)
     private Map<LiffPage, String> liffIds = new EnumMap<>(LiffPage.class);
+
+    /** 改成多店家版之前就在營運的店家；只給遷移檔判斷要不要寫入原本寫死的規則，由遷移檔設定。 */
+    @Column(name = "legacy_store", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean legacyStore;
 
     private LocalDateTime updatedAt;
 

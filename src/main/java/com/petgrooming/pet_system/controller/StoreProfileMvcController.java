@@ -86,11 +86,11 @@ public class StoreProfileMvcController {
         return VIEW;
     }
 
-    /** 時間格式錯誤時 Spring 的訊息是英文的型別說明，不顯示給使用者看。 */
+    /** 時間或數字格式錯誤時 Spring 的訊息是英文的型別說明，不顯示給使用者看。 */
     private static String firstError(BindingResult bindingResult) {
         return bindingResult.getFieldErrors().stream()
                 .filter(e -> !e.isBindingFailure())
                 .map(DefaultMessageSourceResolvable::getDefaultMessage)
-                .findFirst().orElse("時間格式不正確，請重新選擇");
+                .findFirst().orElse("時間或數字格式不正確，請重新填寫");
     }
 }

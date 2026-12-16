@@ -24,7 +24,10 @@
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
           <h2 style="margin: 0">🔔 LINE 通知設定</h2>
-          <a href="/admin" class="btn">← 回後台</a>
+          <div style="display:flex; gap:8px;">
+            <a th:href="@{/admin/message-templates}" class="btn">✏️ 通知文案</a>
+            <a href="/admin" class="btn">← 回後台</a>
+          </div>
         </div>
 
         <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
@@ -51,7 +54,10 @@
                 <div class="ns-name">
                   <span th:text="${s.type.label}">新預約</span><span class="ns-lock" th:if="${s.type.locked}">固定開啟</span>
                 </div>
-                <div class="ns-desc" th:text="${s.type.description}"></div>
+                <div class="ns-desc">
+                  <span th:text="${s.type.description}"></span>
+                  <a th:unless="${forStaff}" th:href="@{/admin/message-templates(type=${s.type.name()})}">編輯文字</a>
+                </div>
               </div>
 
               <div class="ns-to" th:if="${forStaff}" data-ns-to>

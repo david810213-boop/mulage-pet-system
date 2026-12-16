@@ -2,7 +2,6 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.*;
-import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PaymentException;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -36,8 +34,7 @@ public class WalkInOrderCheckService {
     private final PetGroomingNoteRepository petGroomingNoteRepository; // 現場單核對也寫入美容紀錄
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
-    private final LineNotifier lineNotifier;
-    private final StoreProfileService storeProfileService;
+    private final PickupNotice pickupNotice;
     private final FirstVisitService firstVisitService;
     private final SignatureRecordService signatureRecordService;
 
@@ -74,9 +71,7 @@ public class WalkInOrderCheckService {
                 LocalDate.now(),
                 "結束服務：現場單 #" + order.getId());
 
-        lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, saved.getMember(),
-                PickupNotice.text(saved.getPetName(), LocalTime.now(),
-                        storeProfileService.current().getLastPickupTime()));
+        pickupNotice.send(saved.getMember(), saved.getPetName());
 
         return WalkInOrderResponse.from(saved);
     }
