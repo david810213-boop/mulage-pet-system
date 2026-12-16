@@ -30,6 +30,8 @@ public class FinancialPeriodReport {
     private int retailRevenue;      // 已含在業績裡
     private int cancellationIncome; // 已含在業績裡
 
+    private int tailRoundingTotal;  // 尾數折讓合計，業績已扣除
+
     private int retailCostEstimate;
     private int supplyCost;
     private int totalCost;

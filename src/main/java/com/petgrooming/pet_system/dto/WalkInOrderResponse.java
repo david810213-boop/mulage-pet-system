@@ -20,6 +20,7 @@ public class WalkInOrderResponse {
     private String petName;
     private int totalAmount;
     private Integer chargedAmount; // 實際扣款金額（打折後），null 代表跟 totalAmount 相同或尚未結帳
+    private Integer tailRounding; // 尾數折讓，已從 chargedAmount 扣掉；沒有時為 null
     private String createdBy;
     private String note;
     private LocalDateTime createdAt;
@@ -86,6 +87,7 @@ public class WalkInOrderResponse {
         res.setPetName(o.getPetName());
         res.setTotalAmount(o.getTotalAmount());
         res.setChargedAmount(o.getChargedAmount());
+        res.setTailRounding(o.getTailRounding());
         res.setCreatedBy(o.getCreatedBy());
         res.setNote(o.getNote());
         res.setCreatedAt(o.getCreatedAt());

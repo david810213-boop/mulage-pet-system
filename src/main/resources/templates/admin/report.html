@@ -170,6 +170,10 @@
           <!-- 折扣統計 -->
           <div class="card fr-card">
             <h3>折扣統計 <small>實收低於帳面金額的訂單</small></h3>
+            <p th:if="${report.tailRoundingTotal > 0}" style="margin: 0 0 8px; font-size: 13px;">
+              尾數折讓 <strong th:text="${'$' + #numbers.formatInteger(report.tailRoundingTotal, 1, 'COMMA')}"></strong>
+              <span style="color: var(--brown-light);">（另計，不含在下面的折讓金額）</span>
+            </p>
             <div th:if="${#lists.isEmpty(report.discounts)}" class="fr-note" style="margin:0">沒有折扣訂單</div>
             <div th:unless="${#lists.isEmpty(report.discounts)}">
               <span th:each="d : ${report.discounts}" class="fr-chip">

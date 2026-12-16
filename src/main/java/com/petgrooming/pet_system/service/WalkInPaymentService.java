@@ -15,6 +15,7 @@ import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import com.petgrooming.pet_system.repository.PerformanceRecordRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -88,7 +90,7 @@ public class WalkInPaymentService {
             }
         }
 
-        int chargedAmount = order.getTotalAmount();
+        CheckoutAmount charge;
         if (paymentMethod == PaymentMethod.WALLET) {
             if (order.getMember() == null) {
                 throw new PaymentException("此單無會員資料，無法用儲值金付款");
@@ -97,22 +99,22 @@ public class WalkInPaymentService {
             // 剪指甲/局部修剪/除廢毛等加購項目維持原價）。
             // 貓咪回洗優惠（若有會員綁定）與會員儲值折扣只能擇一，不疊加。
             double discount = walletService.getWallet(order.getMember().getUsername()).getDiscount();
-            chargedAmount = calculateWalletAmountPerItem(order, discount);
+            charge = walletAmount(order, discount);
             walletService.deduct(
                     order.getMember().getUsername(),
-                    chargedAmount,
+                    charge.amount(),
                     null,
                     "現場單 #" + order.getId() + " 消費扣款");
         } else {
             // 非儲值金付款（現金/LinePay/匯款）也要套用貓咪回洗優惠，
             // 跟預約結帳（PaymentService）邏輯一致——回洗優惠不限付款方式，只有會員折扣才限儲值金。
-            chargedAmount = calculateAmountWithRewashDiscount(order);
+            charge = standardAmount(order);
             if (useWalletBalance) {
                 if (order.getMember() == null) {
                     throw new PaymentException("此單無會員資料，無法使用儲值金");
                 }
                 order.setWalletPortion(walletService.deductRemainingBalance(
-                        order.getMember().getUsername(), chargedAmount, null,
+                        order.getMember().getUsername(), charge.amount(), null,
                         "現場單 #" + order.getId() + " 消費扣款（儲值金＋" + paymentMethod.getDisplayName() + "）"));
             }
         }
@@ -124,7 +126,8 @@ public class WalkInPaymentService {
         boolean isWireTransfer = paymentMethod == PaymentMethod.WIRE_TRANSFER;
 
         order.setPaymentMethod(paymentMethod);
-        order.setChargedAmount(chargedAmount);
+        order.setChargedAmount(charge.amount());
+        order.setTailRounding(charge.tailRounding());
         if (isWireTransfer) {
             WalkInOrder saved = orderRepository.save(order);
             log.info("現場單 #{} 選擇匯款結帳，進入待對帳狀態，等待店家確認收款", saved.getId());
@@ -262,7 +265,9 @@ public class WalkInPaymentService {
     // 未結帳（尚未決定付款方式）則只標示 rewashEligible，不填 appliedDiscountType。
     // 狗狗首次體驗優惠比照同樣模式，跟回洗優惠是互斥品種、不會同一個項目都符合。
     void populateDiscountInfo(WalkInOrderResponse res, WalkInOrder order) {
-        EligibleOffers offers = discountCalculator.eligibleOffers(order);
+        EligibleOffers offers = order.isPaid()
+                ? discountCalculator.eligibleOffers(order, order.getTailRounding() != null)
+                : discountCalculator.eligibleOffers(order);
         Set<Long> tierAddonIds = tierAddonItemIds(order);
         boolean paidByWallet = order.isPaid()
                 && order.getPaymentMethod() == PaymentMethod.WALLET;
@@ -295,21 +300,33 @@ public class WalkInPaymentService {
     /** 現金／LINE Pay／匯款：只套首次體驗、回洗優惠，不套會員折扣 */
     @Transactional
     public int previewStandardAmount(Long orderId) {
+        return previewStandard(orderId).amount();
+    }
+
+    /** 同上，附帶尾數折讓。 */
+    @Transactional
+    public CheckoutAmount previewStandard(Long orderId) {
         WalkInOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
-        return calculateAmountWithRewashDiscount(order);
+        return standardAmount(order);
     }
 
     /** 儲值金：逐項目擇優套用首次體驗／回洗優惠／會員折扣；沒綁會員回傳 null（不能用儲值金） */
     @Transactional
     public Integer previewWalletAmount(Long orderId) {
+        return previewWallet(orderId).map(CheckoutAmount::amount).orElse(null);
+    }
+
+    /** 同上，附帶尾數折讓；沒綁會員為空。 */
+    @Transactional
+    public Optional<CheckoutAmount> previewWallet(Long orderId) {
         WalkInOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
         if (order.getMember() == null) {
-            return null;
+            return Optional.empty();
         }
         double discount = walletService.getWallet(order.getMember().getUsername()).getDiscount();
-        return calculateWalletAmountPerItem(order, discount);
+        return Optional.of(walletAmount(order, discount));
     }
 
     // ── 現場單結帳金額計算（擇優規則見 DiscountCalculator）──────────────────
@@ -318,28 +335,26 @@ public class WalkInPaymentService {
      * 儲值金付款：逐項目在服務促銷與會員折扣之間擇優。會員折扣資格用開單當下存的
      * discountEligible 快照，避免項目後來改設定，回頭影響到已經開好的舊單。
      */
-    private int calculateWalletAmountPerItem(WalkInOrder order, double discount) {
+    private CheckoutAmount walletAmount(WalkInOrder order, double discount) {
         EligibleOffers offers = discountCalculator.eligibleOffers(order);
         Set<Long> tierAddonIds = tierAddonItemIds(order);
-        double total = order.getItems().stream()
-                .mapToDouble(item -> offers.resolve(item.getPrice(), item.getPerformanceCategory(),
-                        tierAddonIds.contains(item.getGroomingItemId()), item.isDiscountEligible(), discount).price())
-                .sum();
-        return (int) Math.round(total);
+        return offers.total(order.getItems().stream()
+                .map(item -> offers.resolve(item.getPrice(), item.getPerformanceCategory(),
+                        tierAddonIds.contains(item.getGroomingItemId()), item.isDiscountEligible(), discount))
+                .toList());
     }
 
     /** 非儲值金付款：只套用服務促銷；沒有任何促銷資格時就是開單金額。 */
-    private int calculateAmountWithRewashDiscount(WalkInOrder order) {
+    private CheckoutAmount standardAmount(WalkInOrder order) {
         EligibleOffers offers = discountCalculator.eligibleOffers(order);
         if (offers.isEmpty()) {
-            return order.getTotalAmount();
+            return CheckoutAmount.undiscounted(order.getTotalAmount());
         }
         Set<Long> tierAddonIds = tierAddonItemIds(order);
-        double total = order.getItems().stream()
-                .mapToDouble(item -> offers.resolve(item.getPrice(), item.getPerformanceCategory(),
-                        tierAddonIds.contains(item.getGroomingItemId()), false, 1.0).price())
-                .sum();
-        return (int) Math.round(total);
+        return offers.total(order.getItems().stream()
+                .map(item -> offers.resolve(item.getPrice(), item.getPerformanceCategory(),
+                        tierAddonIds.contains(item.getGroomingItemId()), false, 1.0))
+                .toList());
     }
 
     /** 這張單裡屬於「依體型加購」的服務項目 id（開單項目只存分類，分不出加購跟單項加購）。 */

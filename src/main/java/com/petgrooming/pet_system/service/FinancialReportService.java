@@ -181,6 +181,7 @@ public class FinancialReportService {
                 .topupCollected(topUpsBetween(topUps, start, end))
                 .retailRevenue(orders.stream().mapToInt(PaidOrder::retailRevenue).sum())
                 .cancellationIncome(cancellation)
+                .tailRoundingTotal(orders.stream().mapToInt(PaidOrder::tailRounding).sum())
                 .retailCostEstimate(retailCost)
                 .supplyCost(supplyCost)
                 .totalCost(retailCost + supplyCost)
@@ -292,14 +293,19 @@ public class FinancialReportService {
      */
     private record PaidOrder(String source, String code, LocalDateTime paidAt, PaymentMethod method,
                              int baseAmount, int amount, String handledBy, int retailRevenue, int retailCost,
-                             int walletPortion) {
+                             int walletPortion, int tailRounding) {
 
-        /** 實收低於帳面金額時，回傳實收占帳面的百分比（四捨五入到整數）；沒有折扣時回傳空值。 */
+        /** 尾數折讓之前的折後金額。折扣統計用它算折數，否則 9 折的單去尾數後會被算成 88、89 折。 */
+        int discountedAmount() {
+            return amount + tailRounding;
+        }
+
+        /** 折後低於帳面金額時，回傳折後占帳面的百分比（四捨五入到整數）；沒有折扣時回傳空值。 */
         Optional<Integer> discountPercent() {
-            if (baseAmount <= 0 || amount >= baseAmount) {
+            if (baseAmount <= 0 || discountedAmount() >= baseAmount) {
                 return Optional.empty();
             }
-            return Optional.of((int) Math.round(amount * 100.0 / baseAmount));
+            return Optional.of((int) Math.round(discountedAmount() * 100.0 / baseAmount));
         }
 
         boolean isCancellation() {
@@ -349,7 +355,7 @@ public class FinancialReportService {
                     t.getPaymentTime(), t.getPaymentMethod(), t.getBaseAmount(), t.getFinalAmount(), t.getHandledBy(),
                     retailItems.stream().mapToInt(AppointmentItem::getPrice).sum(),
                     estimatedCost(retailItems.stream().map(AppointmentItem::getRetailProductId).toList(), retailUnitCosts),
-                    t.getWalletPortion()));
+                    t.getWalletPortion(), t.getTailRounding() != null ? t.getTailRounding() : 0));
         }
         for (WalkInOrder w : walkInOrderRepository.findAll()) {
             if (!w.isPaid() || w.getPaymentTime() == null) continue;
@@ -359,7 +365,7 @@ public class FinancialReportService {
                     w.getTotalAmount(), w.getChargedAmount() != null ? w.getChargedAmount() : w.getTotalAmount(), w.getCreatedBy(),
                     retailItems.stream().mapToInt(WalkInOrderItem::getPrice).sum(),
                     estimatedCost(retailItems.stream().map(WalkInOrderItem::getRetailProductId).toList(), retailUnitCosts),
-                    w.getWalletPortion()));
+                    w.getWalletPortion(), w.getTailRounding() != null ? w.getTailRounding() : 0));
         }
         // 店家規定（2026-11-18）：沒收的訂金與臨時取消扣的儲值金算營業收入，以取消時間計
         for (Appointment a : appointmentRepository.findCancellationIncomeBetween(ALL_TIME, LocalDateTime.now())) {
@@ -367,12 +373,12 @@ public class FinancialReportService {
             if (a.getDepositForfeitedAmount() > 0) {
                 orders.add(new PaidOrder(CANCELLATION, code + " 訂金不退", a.getCancelledAt(),
                         PaymentMethod.WIRE_TRANSFER, a.getDepositForfeitedAmount(), a.getDepositForfeitedAmount(),
-                        a.getCancelledBy(), 0, 0, 0));
+                        a.getCancelledBy(), 0, 0, 0, 0));
             }
             if (a.getLateCancelCharge() != null && a.getLateCancelCharge() > 0) {
                 orders.add(new PaidOrder(CANCELLATION, code + " 臨時取消扣款", a.getCancelledAt(),
                         PaymentMethod.WALLET, a.getLateCancelCharge(), a.getLateCancelCharge(),
-                        a.getCancelledBy(), 0, 0, 0));
+                        a.getCancelledBy(), 0, 0, 0, 0));
             }
         }
         return orders;
@@ -406,7 +412,7 @@ public class FinancialReportService {
                         discountLabel(e.getKey()),
                         e.getKey(),
                         e.getValue().size(),
-                        e.getValue().stream().mapToInt(o -> o.baseAmount() - o.amount()).sum()))
+                        e.getValue().stream().mapToInt(o -> o.baseAmount() - o.discountedAmount()).sum()))
                 .toList();
     }
 

@@ -30,6 +30,7 @@ public class AppointmentDetailResponse {
     private int totalAmount;      // 帳面總額（未打折）
     private boolean quotePending; // 初次・現場評估、還沒開單＝金額現場報價
     private Integer chargedAmount; // 實際扣款金額（有打折的話會比 totalAmount 少；null 代表跟 totalAmount 相同或尚未結帳）
+    private Integer tailRounding; // 尾數折讓，已從 chargedAmount 扣掉；沒有時為 null
     private boolean paid;
     private String paymentMethodLabel;
     private LocalDateTime paymentTime;

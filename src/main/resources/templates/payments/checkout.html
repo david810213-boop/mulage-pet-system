@@ -168,9 +168,11 @@
           </p>
           <p style="margin: 4px 0 0; font-size: 14px;">
             現金／Line Pay／匯款：實收 <strong th:text="'$' + ${standardCollect}"></strong>
+            <span th:if="${standardTail > 0}" style="color: #2e7d32;" th:text="'（已扣尾數折讓 $' + ${standardTail} + '）'"></span>
           </p>
           <p th:if="${walletCollect != null}" style="margin: 4px 0 0; font-size: 14px;">
             儲值金：扣 <strong th:text="'$' + ${walletCollect}"></strong>（含會員折扣）
+            <span th:if="${walletTail > 0}" style="color: #2e7d32;" th:text="'（已扣尾數折讓 $' + ${walletTail} + '）'"></span>
           </p>
           <p th:if="${depositUnpaid != null and depositUnpaid > 0}" style="margin: 8px 0 0; font-size: 13px; color: #c62828; font-weight: 600;">
             ⚠ 這筆預約還有訂金 $<span th:text="${depositUnpaid}"></span> 沒有核帳，沒核帳的部分不會折抵。

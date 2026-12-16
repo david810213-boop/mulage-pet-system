@@ -266,6 +266,8 @@ public class WalkInOrderMvcController {
             // 跟預約結帳一致，不提供「信用卡」選項；匯款有待對帳流程，保留在選單
             model.addAttribute("paymentMethods", CheckoutPageSupport.CHECKOUT_PAYMENT_METHODS);
 
+            CheckoutPageSupport.addCollectAmounts(model, walkInPaymentService.previewStandard(id),
+                    walkInPaymentService.previewWallet(id).orElse(null), 0);
             if (order.getMemberUsername() != null) {
                 CheckoutPageSupport.addWalletPreview(model, checkoutPreviewService.forWalkIn(
                         order.getMemberUsername(), order.getItems(), petType));
