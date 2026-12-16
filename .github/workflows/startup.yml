@@ -33,6 +33,10 @@ jobs:
       JWT_SECRET: startup-smoke-test-secret-0123456789abcdef
       # 讓上一版先建立管理員，資料庫才會是「已經在營運的店家」
       INITIAL_ADMIN_PASSWORD: startup-smoke-test-admin
+      # 顧客看得到的服務項目（扣掉計算積分用的內部項目）
+      ACTIVE_MENU: >-
+        SELECT COUNT(*) FROM grooming_items
+        WHERE is_deleted = 0 AND item_code NOT IN ('CHECKIN', 'CHECKOUT', 'COMPLETE')
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,6 +72,9 @@ jobs:
           # 有自己店規的通知文案也要寫入
           saved=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM message_template')
           if [ "$saved" != 2 ]; then echo "::error::既有店家的通知文案應該有 2 則，實際 $saved 則"; exit 1; fi
+          # 既有店家的菜單要原樣保留
+          menu=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne "$ACTIVE_MENU")
+          if [ "$menu" -lt 100 ]; then echo "::error::既有店家的服務項目被下架了，只剩 $menu 項"; exit 1; fi
       - name: 啟動新店（全新資料庫）
         run: |
           mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE petdb_new'
@@ -79,12 +86,17 @@ jobs:
           grep -q '"configured":false' new-store.js
           if grep -qE '慕沐村|Mulage|[0-9]{10}-' new-store.js; then echo '::error::新店出現了其他店家的資料'; exit 1; fi
           curl -fsS http://127.0.0.1:8083/auth/login | grep '<title>'
+          # 其他店家的菜單與價格不能出現在新店
+          menu=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne "$ACTIVE_MENU")
+          if [ "$menu" != 0 ]; then echo "::error::新店還有 $menu 項其他店家的服務項目"; exit 1; fi
       - name: 新店升級（已經有管理員帳號）
         run: |
           # 新店部署後就有管理員帳號，之後的遷移檔仍然不能寫入既有店家的規則；把 V101 之後的紀錄刪掉，重跑一次
           fuser -k 8083/tcp
           mysql -h 127.0.0.1 -uroot -proot petdb_new -e "
             DELETE FROM flyway_schema_history WHERE CAST(version AS UNSIGNED) > 100;
+            UPDATE grooming_items SET is_deleted = FALSE;
+            UPDATE grooming_items SET item_code = 'GS900' WHERE item_code = 'GS001';
             SELECT COUNT(*) AS admins FROM users"
           DB_NAME=petdb_new SERVER_PORT=8084 nohup java -jar target/*jar > new-store-upgrade.log 2>&1 &
           bash .github/scripts/wait-healthy.sh 8084 new-store-upgrade.log
@@ -92,6 +104,10 @@ jobs:
           grep -q '本次啟動執行了' new-store-upgrade.log
           saved=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne 'SELECT COUNT(*) FROM message_template')
           if [ "$saved" != 0 ]; then echo "::error::新店升級後被寫入既有店家的通知文案"; exit 1; fi
+          # 已經上線的新店，升級時也要把其他店家的菜單下架，但店家自己新增的項目要保留
+          own=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne "SELECT is_deleted = 0 FROM grooming_items WHERE item_code = 'GS900'")
+          menu=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne "$ACTIVE_MENU")
+          if [ "$own" != 1 ] || [ "$menu" != 1 ]; then echo "::error::新店升級後的服務項目不對（自訂 $own，上架 $menu）"; exit 1; fi
       - name: Log
         if: always()
         run: grep -nE 'ERROR|WARN|Started|Caused by|FAILED' current.log | cut -c1-300 | tail -60; echo ------; tail -60 current.log | cut -c1-300

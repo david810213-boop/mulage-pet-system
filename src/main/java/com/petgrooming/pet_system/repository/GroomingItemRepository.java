@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.GroomingItem;
 
 @Repository
@@ -24,5 +25,14 @@ public interface GroomingItemRepository extends JpaRepository<GroomingItem, Long
     Optional<GroomingItem> findByItemCode(String itemCode);
     
     // 檢查代碼是否已存在
-    boolean existsByItemCode(String itemCode);}
+    boolean existsByItemCode(String itemCode);
+
+    // 品種價目表的格子與現場評估項目
+    List<GroomingItem> findByIsDeletedFalseAndServiceNameIsNotNull();
+
+    List<GroomingItem> findByPriceSheetId(Long priceSheetId);
+
+    List<GroomingItem> findByOnsiteQuoteTrueAndApplicablePetType(PetType petType);
+}
+
 

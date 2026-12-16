@@ -396,7 +396,9 @@ public class AdminMvcController {
         if (!model.containsAttribute("groomingItemRequest")) {
             model.addAttribute("groomingItemRequest", new GroomingItemRequest());
         }
-        List<GroomingItemResponse> items = groomingService.getAllItems();
+        // 品種價目表的項目有自己的編輯頁，這裡只列單項
+        List<GroomingItemResponse> items = groomingService.getAllItems().stream()
+                .filter(item -> !item.isPetSpecific()).toList();
         model.addAttribute("groomingItems", items);
         Map<Long, String> categoryOf = new HashMap<>();
         Map<AdminGroomingCategory, Long> counts = new EnumMap<>(AdminGroomingCategory.class);
@@ -418,6 +420,7 @@ public class AdminMvcController {
             "name", "項目名稱",
             "description", "說明描述",
             "price", "定價",
+            "priceMax", "最高價",
             "points", "積分分類",
             "performanceCategory", "績效分類",
             "applicablePetType", "適用物種");

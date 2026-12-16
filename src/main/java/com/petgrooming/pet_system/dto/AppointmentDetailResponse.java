@@ -59,5 +59,8 @@ public class AppointmentDetailResponse {
         // （這個做法是修正過現場開單那邊同類型 bug 之後，這裡直接照正確方式一次做對）。
         private Long groomingItemId;
         private String dogWeightTier;
+        // 開單後還能調整金額的範圍（見 PriceBounds）；固定價格時兩個都是 null
+        private Integer priceMin;
+        private Integer priceMax;
     }
 }

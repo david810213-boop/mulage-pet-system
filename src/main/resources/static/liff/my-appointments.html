@@ -1092,6 +1092,13 @@
         }
       }
 
+      // 還沒到店開單（itemId 是空的）時區間價顯示範圍；現場評估在店家填金額之前不顯示 $0
+      function itemPriceText(it) {
+        if (it.priceMin != null && it.priceMax == null && !it.price) return "現場評估";
+        if (it.itemId == null && it.priceMax != null) return `$${it.priceMin}–${it.priceMax}`;
+        return `$${it.price}`;
+      }
+
       function renderDetail(d) {
         const body = document.getElementById("detailBody");
 
@@ -1100,7 +1107,7 @@
             (it) => `
           <div class="detail-row">
             <span class="item-name">${escapeHtml(it.name)}</span>
-            <span class="item-price">$${it.price}</span>
+            <span class="item-price">${itemPriceText(it)}</span>
           </div>`,
           )
           .join("");

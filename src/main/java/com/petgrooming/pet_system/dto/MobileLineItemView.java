@@ -20,4 +20,6 @@ public class MobileLineItemView {
     private boolean noteOk;      // 說明是不是「有優惠」，用綠色顯示
     private String operator;     // 經手人姓名（現場單才有）
     private boolean operatorFilled;
+    private Integer priceMin;    // 還能調整金額時的範圍（見 PriceBounds）；固定價格時兩個都是 null
+    private Integer priceMax;
 }

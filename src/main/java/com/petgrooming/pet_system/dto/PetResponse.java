@@ -74,6 +74,11 @@ public class PetResponse {
         this.lockedItemPrice = (double) combo.stream().mapToInt(LockedItemView::price).sum();
     }
 
+    // 品種價目表裡這隻毛孩可以選的項目（PetMenuService 依品種、體重比對好的結果）；店家沒有使用價目表時是空的
+    private List<Long> menuItemIds = List.of();
+    // 店家依體重定價，但這隻毛孩還沒填體重，要先填才找得到價格
+    private boolean menuNeedsWeight;
+
     // 定型化契約蒐集的寵物資料（LIFF 編輯毛孩時要帶回這些欄位）
     private String gender;
     private Boolean isNeutered;

@@ -7,6 +7,7 @@ import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PaymentException;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.Pet;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.RetailProduct;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
@@ -150,6 +151,8 @@ public class WalkInOrderService {
                 .groomingItemId(gi.getId())
                 .itemName(PetComboLockService.labelIfLocked(lockedPrices, gi, name))
                 .price(PetComboLockService.priceFor(lockedPrices, gi))
+                .priceMin(PriceBounds.of(gi).min())
+                .priceMax(PriceBounds.of(gi).max())
                 .points(main.points())
                 .performanceCategory(main.category())
                 .discountEligible(gi.isDiscountEligible())
@@ -342,6 +345,8 @@ public class WalkInOrderService {
                 .groomingItemId(gi.getId())
                 .itemName(mainItemName)
                 .price(actualPrice)
+                .priceMin(PriceBounds.of(gi).min())
+                .priceMax(PriceBounds.of(gi).max())
                 .points(main.points()) // 積分固定照項目原本設定，不受自訂價格影響
                 .performanceCategory(main.category())
                 .discountEligible(gi.isDiscountEligible())
@@ -455,6 +460,24 @@ public class WalkInOrderService {
         WalkInOrderResponse res = WalkInOrderResponse.from(saved);
         walkInPaymentService.populateDiscountInfo(res, saved);
         return res;
+    }
+
+    /** 結帳前調整區間價或現場評估項目的金額；回傳給操作紀錄用的說明。 */
+    @Transactional
+    public String adjustPrice(Long orderId, Long orderItemId, int price) {
+        WalkInOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
+        if (order.isPaid()) {
+            throw new PaymentException("此單已結帳，無法再調整金額，請改用退款重開");
+        }
+        WalkInOrderItem item = order.getItems().stream().filter(i -> i.getId().equals(orderItemId)).findFirst()
+                .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到項目 #" + orderItemId));
+        PriceBounds.of(item).check(price);
+        String change = item.getItemName() + " $" + item.getPrice() + " → $" + price;
+        order.setTotalAmount(order.getTotalAmount() - item.getPrice() + price);
+        item.setPrice(price);
+        orderRepository.save(order);
+        return change;
     }
 
     // ── 所有現場單（交易紀錄列表）───────────────────────────────────────────

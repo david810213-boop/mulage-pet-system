@@ -56,6 +56,9 @@ public class WalkInOrderResponse {
         // 這個項目本身的體重級距（SMALL~EXTRA_LARGE/null）。結帳頁的「鎖定為固定套餐」按鈕用這個欄位判斷，
         // 不要拿「新增服務項目」選單那份依目前體重篩過的清單反查——狗的體重若還沒更新，會找不到可鎖定的項目。
         private String dogWeightTier;
+        // 開單後還能調整金額的範圍（見 PriceBounds）；固定價格時兩個都是 null
+        private Integer priceMin;
+        private Integer priceMax;
 
         static ItemLine from(WalkInOrderItem oi) {
             ItemLine l = new ItemLine();
@@ -63,6 +66,8 @@ public class WalkInOrderResponse {
             l.setGroomingItemId(oi.getGroomingItemId());
             l.setItemName(oi.getItemName());
             l.setPrice(oi.getPrice());
+            l.setPriceMin(oi.getPriceMin());
+            l.setPriceMax(oi.getPriceMax());
             l.setPoints(oi.getPoints());
             if (oi.getOperatorStaff() != null) {
                 l.setOperatorStaffId(oi.getOperatorStaff().getId());

@@ -24,7 +24,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class WalkInOrderItem {
+public class WalkInOrderItem implements AdjustablePrice {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,6 +80,13 @@ public class WalkInOrderItem {
     @Column(name = "points_awarded", nullable = false, columnDefinition = "boolean default false")
     @Builder.Default
     private boolean pointsAwarded = false;
+
+    // 結帳前可以調整金額的範圍（開單當下從服務項目複製，見 PriceBounds）：兩個都是 null 代表固定價格
+    @Column(name = "price_min")
+    private Integer priceMin;
+
+    @Column(name = "price_max")
+    private Integer priceMax;
 
     // 折扣資格快照（開單當下從 GroomingItem 複製），供結帳計算與消費明細顯示，
     // 比照 price/points 的快照做法，避免項目日後改設定影響到已經開好的舊單。

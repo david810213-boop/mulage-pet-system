@@ -31,6 +31,13 @@ public class GroomingItemResponse {
     private boolean discountEligible;
     // 依體型×毛長篩選的加購（見 GroomingItem.tierAddon）
     private boolean tierAddon;
+    // 品種價目表的項目：能不能選看毛孩的 menuItemIds，不套用其他體型規則
+    private boolean petSpecific;
+    private String serviceName;
+    // 區間價的最高價；固定價格時是 null
+    private Integer priceMax;
+    private boolean onsiteQuote; // 現場評估後才報價
+    private String priceLabel;   // 給畫面顯示的價格，例如「$800」「$800–900」「現場評估」
 
     // 靜態工廠：將 Entity 映射成 DTO
     public static GroomingItemResponse from(GroomingItem item) {
@@ -50,6 +57,19 @@ public class GroomingItemResponse {
         res.setDogCoatLength(item.getDogCoatLength() != null ? item.getDogCoatLength().name() : null);
         res.setDiscountEligible(item.isDiscountEligible());
         res.setTierAddon(item.isTierAddon());
+        res.setPetSpecific(item.isPetSpecific());
+        res.setServiceName(item.getServiceName());
+        res.setPriceMax(item.getPriceMax());
+        res.setOnsiteQuote(item.isOnsiteQuote());
+        res.setPriceLabel(priceLabel(item.getPrice(), item.getPriceMax(), item.isOnsiteQuote()));
         return res;
+    }
+
+    public static String priceLabel(double price, Integer priceMax, boolean onsiteQuote) {
+        if (onsiteQuote) {
+            return "現場評估";
+        }
+        long rounded = Math.round(price);
+        return priceMax == null ? "$" + rounded : "$" + rounded + "–" + priceMax;
     }
 }

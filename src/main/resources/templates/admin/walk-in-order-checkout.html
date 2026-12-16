@@ -83,7 +83,10 @@
               <tbody>
                 <tr th:each="it : ${order.items}">
                   <td th:text="${it.itemName} + (${it.retailItem} ? '（零售）' : '')"></td>
-                  <td th:text="'$' + ${it.price}"></td>
+                  <td>
+                    <span th:text="'$' + ${it.price}"></span>
+                    <th:block th:replace="~{fragments/price-adjust :: form('/admin/walk-in-orders/' + ${order.id} + '/adjust-price', ${it.itemId}, ${it}, 'checkout')}"></th:block>
+                  </td>
                   <td>
                     <span th:if="${it.retailItem}" style="color:#999;">零售商品（不打折）</span>
                     <span th:unless="${it.retailItem}">

@@ -13,6 +13,7 @@ import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.PetGroomingNote;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
@@ -213,6 +214,8 @@ public class AppointmentCheckInService {
                     .groomingItemId(gi.getId())
                     .itemName(PetComboLockService.labelIfLocked(locked, gi, mainItemName))
                     .price(PetComboLockService.priceFor(locked, gi))
+                    .priceMin(PriceBounds.of(gi).min())
+                    .priceMax(PriceBounds.of(gi).max())
                     .points(main.points())
                     .performanceCategory(main.category())
                     .build();
@@ -259,6 +262,8 @@ public class AppointmentCheckInService {
         if (appointment.isFinalCheckDone()) {
             throw new AppointmentException("此預約已完成核對，請勿重複操作");
         }
+
+        PriceBounds.requireQuoted(appointmentItemRepository.findByAppointmentId(appointmentId));
 
         String note = req.getNote() == null ? "" : req.getNote().trim();
         if (note.isEmpty()) {

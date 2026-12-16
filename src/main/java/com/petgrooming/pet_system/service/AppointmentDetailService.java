@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.PetGroomingNote;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.Transaction;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
@@ -123,7 +124,9 @@ public class AppointmentDetailService {
                                     .groomingItemId(item.getId())
                                     .dogWeightTier(lockableTier(item))
                                     .name(item.getName())
-                                    .price(PetComboLockService.priceFor(locked, item)),
+                                    .price(PetComboLockService.priceFor(locked, item))
+                                    .priceMin(locked.containsKey(item.getId()) ? null : PriceBounds.of(item).min())
+                                    .priceMax(locked.containsKey(item.getId()) ? null : PriceBounds.of(item).max()),
                             PetComboLockService.priceFor(locked, item),
                             item.getPerformanceCategory(), item.isTierAddon(), item.isDiscountEligible(), discounts))
                     .toList();
@@ -140,6 +143,8 @@ public class AppointmentDetailService {
                                     .dogWeightTier(source != null ? lockableTier(source) : null)
                                     .name(ci.getItemName())
                                     .price(ci.getPrice())
+                                    .priceMin(ci.getPriceMin())
+                                    .priceMax(ci.getPriceMax())
                                     .operatorName(staffView && ci.getOperatorStaff() != null
                                             ? ci.getOperatorStaff().getName() : null)
                                     .retailItem(ci.getRetailProductId() != null),

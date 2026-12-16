@@ -109,6 +109,8 @@
           pet.coatType === "MEDIUM";
         return GROOMING_ITEMS.filter((i) => {
           if (i.tierAddon) return false; // 加購不能鎖定
+          // 現場評估要先在單據填好金額才能鎖定，不在這裡列出
+          if (i.petSpecific) return !i.onsiteQuote && (pet.menuItemIds || []).includes(i.id);
           if (i.dogWeightTier !== tier) return false;
           if (coatDefined && i.dogCoatLength) return i.dogCoatLength === pet.coatType;
           return true;
@@ -177,6 +179,7 @@
       }
 
       function matchesDog(i, pet) {
+        if (i.petSpecific) return (pet.menuItemIds || []).includes(i.id);
         if (i.dogWeightTier !== computeDogWeightTier(pet.weight)) return false;
         const coatDefined = ["SHORT", "LONG", "MEDIUM"].includes(pet.coatType);
         return !(coatDefined && i.dogCoatLength && i.dogCoatLength !== pet.coatType);
@@ -192,7 +195,7 @@
       }
 
       function mainOptions(pet, selectedId) {
-        const all = GROOMING_ITEMS.filter((i) => isDogItem(i) && i.dogWeightTier && !i.tierAddon);
+        const all = GROOMING_ITEMS.filter((i) => isDogItem(i) && (i.dogWeightTier || i.petSpecific) && !i.tierAddon);
         return optionsHtml([
           { label: "符合體重/毛長", items: all.filter((i) => matchesDog(i, pet)) },
           { label: "其他體型", items: all.filter((i) => !matchesDog(i, pet)) },
@@ -201,7 +204,7 @@
 
       function addonOptions(pet, selectedId) {
         const addons = GROOMING_ITEMS.filter((i) => isDogItem(i) && i.tierAddon);
-        const general = GROOMING_ITEMS.filter((i) => isDogItem(i) && !i.dogWeightTier && !i.catCoatCategory);
+        const general = GROOMING_ITEMS.filter((i) => isDogItem(i) && !i.dogWeightTier && !i.petSpecific && !i.catCoatCategory);
         return optionsHtml([
           { label: "同體型加購", items: addons.filter((i) => matchesDog(i, pet)) },
           { label: "狗狗單項", items: general },

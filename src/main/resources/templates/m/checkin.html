@@ -55,7 +55,7 @@
              th:attr="data-price=${item.price != null ? item.price : 0},data-special=${item.performanceCategory == 'SPECIAL'}" />
       <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
       <span class="nm" th:text="${item.name}">精緻洗</span>
-      <span class="pr" th:text="${item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0'}">900</span>
+      <span class="pr" th:text="${item.onsiteQuote or item.priceMax != null ? item.priceLabel : (item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0')}">900</span>
     </label>
       <div class="op-row">
         <span>經手人</span>
@@ -81,7 +81,7 @@
                th:attr="data-price=${item.price != null ? item.price : 0}" />
         <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
         <span class="nm" th:text="${item.name}">加購</span>
-        <span class="pr" th:text="${item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0'}">150</span>
+        <span class="pr" th:text="${item.onsiteQuote or item.priceMax != null ? item.priceLabel : (item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0')}">150</span>
       </label>
         <div class="op-row">
           <span>經手人</span>

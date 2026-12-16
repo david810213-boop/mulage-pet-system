@@ -28,6 +28,7 @@
       <span class="nm">
         <span th:text="${it.name}">中型犬-中長毛-精緻洗</span>
         <small th:if="${it.note != null}" th:text="${it.note}">零售商品</small>
+        <th:block th:replace="~{fragments/price-adjust :: form(${base} + '/items/' + ${it.id} + '/price', ${it.id}, ${it}, 'check')}"></th:block>
       </span>
       <span class="pr" th:text="${#numbers.formatInteger(it.price, 1, 'COMMA')}">900</span>
       <form th:if="${it.id != null}" method="post" th:action="${base} + '/items/' + ${it.id} + '/remove'"
@@ -136,7 +137,7 @@
       <label for="gItem">項目</label>
       <select name="groomingItemId" id="gItem" required>
         <option th:each="g : ${groomingItems}" th:value="${g.id}"
-                th:text="${g.name} + '（' + ${g.price != null ? #numbers.formatDecimal(g.price, 1, 'COMMA', 0, 'POINT') : '0'} + '）'">精緻洗（900）</option>
+                th:text="${g.name} + '（' + ${g.onsiteQuote or g.priceMax != null ? g.priceLabel : (g.price != null ? #numbers.formatDecimal(g.price, 1, 'COMMA', 0, 'POINT') : '0')} + '）'">精緻洗（900）</option>
       </select>
     </div>
     <div class="field">

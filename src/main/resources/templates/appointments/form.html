@@ -111,7 +111,7 @@
                   th:each="pet : ${myPets}"
                   th:value="${pet.id}"
                   th:text="${pet.name + '（' + pet.sizeCategoryLabel + '・' + pet.coatTypeLabel + '）'}"
-                  th:attr="data-recommend=${#strings.listJoin(pet.recommendedItemCodes, ',')},data-existing=${pet.isExistingCustomer},data-pettype=${pet.petType},data-weight=${pet.weight},data-coat-type=${pet.coatType},data-cat-coat-category=${pet.catCoatCategory},data-locked-item-id=${pet.lockedGroomingItemId},data-locked-codes=${pet.lockedItemCodesCsv}"
+                  th:attr="data-recommend=${#strings.listJoin(pet.recommendedItemCodes, ',')},data-existing=${pet.isExistingCustomer},data-pettype=${pet.petType},data-weight=${pet.weight},data-coat-type=${pet.coatType},data-cat-coat-category=${pet.catCoatCategory},data-locked-item-id=${pet.lockedGroomingItemId},data-locked-codes=${pet.lockedItemCodesCsv},data-menu-item-ids=${#strings.listJoin(pet.menuItemIds, ',')}"
                 ></option>
               </select>
               <p
@@ -219,7 +219,7 @@
                   th:each="item : ${groomingItems}"
                   th:if="${item.performanceCategory != 'OTHER' or item.tierAddon}"
                   th:class="${item.performanceCategory == 'SPECIAL'} ? 'special-trigger-label' : ''"
-                  th:attr="data-requires-existing=${item.requiresExistingCustomer},data-applicable-pet-type=${item.applicablePetType},data-item-id=${item.id},data-dog-weight-tier=${item.dogWeightTier},data-dog-coat-length=${item.dogCoatLength},data-cat-coat-category=${item.catCoatCategory},data-tier-addon=${item.tierAddon}"
+                  th:attr="data-requires-existing=${item.requiresExistingCustomer},data-applicable-pet-type=${item.applicablePetType},data-item-id=${item.id},data-dog-weight-tier=${item.dogWeightTier},data-dog-coat-length=${item.dogCoatLength},data-cat-coat-category=${item.catCoatCategory},data-tier-addon=${item.tierAddon},data-pet-specific=${item.petSpecific}"
                   style="
                     display: flex;
                     align-items: center;
@@ -252,7 +252,7 @@
                     >
                   </div>
                   <span
-                    th:text="'$' + ${#numbers.formatDecimal(item.price, 1, 0)}"
+                    th:text="${item.priceLabel}"
                     style="color: #2e7d32; font-weight: 600"
                     >$150</span
                   >
@@ -285,7 +285,7 @@
                   <label
                     th:each="item : ${groomingItems}"
                     th:if="${item.performanceCategory == 'OTHER' and !item.tierAddon}"
-                    th:attr="data-requires-existing=${item.requiresExistingCustomer},data-applicable-pet-type=${item.applicablePetType},data-item-id=${item.id},data-dog-weight-tier=${item.dogWeightTier},data-dog-coat-length=${item.dogCoatLength},data-cat-coat-category=${item.catCoatCategory},data-tier-addon=${item.tierAddon}"
+                    th:attr="data-requires-existing=${item.requiresExistingCustomer},data-applicable-pet-type=${item.applicablePetType},data-item-id=${item.id},data-dog-weight-tier=${item.dogWeightTier},data-dog-coat-length=${item.dogCoatLength},data-cat-coat-category=${item.catCoatCategory},data-tier-addon=${item.tierAddon},data-pet-specific=${item.petSpecific}"
                     style="
                       display: flex;
                       align-items: center;
@@ -317,7 +317,7 @@
                       >
                     </div>
                     <span
-                      th:text="'$' + ${#numbers.formatDecimal(item.price, 1, 0)}"
+                      th:text="${item.priceLabel}"
                       style="color: #2e7d32; font-weight: 600"
                       >$150</span
                     >
@@ -754,6 +754,7 @@
         const coatType = (selected.dataset.coatType || "").toUpperCase();
         const catCoatCategory = (selected.dataset.catCoatCategory || "").toUpperCase();
         const lockedItemId = selected.dataset.lockedItemId || "";
+        const menuItemIds = new Set((selected.dataset.menuItemIds || "").split(","));
         // 固定組合的狗：精緻洗只留鎖定那一項，同體型×毛長的加購（AD／HC／大美容）照樣可以另外加
         const lockedLabel = lockedItemId
           ? document.querySelector(`label[data-requires-existing][data-item-id="${lockedItemId}"]`)
@@ -781,7 +782,10 @@
           const blockedBySpecies = applicable && petType && applicable.toUpperCase() !== petType;
 
           let blockedByShape = false;
-          if (isDog && dogWeightTier) {
+          if (label.dataset.petSpecific === "true") {
+            // 品種價目表的項目：適不適用由後端依品種與體重比對好
+            blockedByShape = !menuItemIds.has(label.dataset.itemId);
+          } else if (isDog && dogWeightTier) {
             if (lockedItemId && label.dataset.tierAddon === "true") {
               blockedByShape =
                 !lockedTier ||

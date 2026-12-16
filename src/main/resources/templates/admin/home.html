@@ -440,6 +440,7 @@
               <span style="font-size: 13px; font-weight: 400; color: var(--brown-light);"
                     th:text="'（共 ' + ${groomingItems == null ? 0 : groomingItems.size()} + ' 項）'"></span>
             </h3>
+            <a href="/admin/price-sheets" class="btn btn-outline" style="padding: 4px 12px; font-size: 13px; margin-left: auto;">📋 品種價目表</a>
             <button type="button" id="itemsToggle" class="btn btn-outline" aria-expanded="true"
                     aria-controls="itemsBody" style="padding: 4px 12px; font-size: 13px;">收合 ▲</button>
           </div>
@@ -542,6 +543,14 @@
                     required
                     min="1"
                     style="width: 100%; padding: 6px"
+                  />
+                  <input
+                    type="number"
+                    name="priceMax"
+                    min="0"
+                    placeholder="最高價（選填）"
+                    title="區間價才要填：開單後由店員在定價到最高價之間決定金額"
+                    style="width: 100%; padding: 6px; margin-top: 4px"
                   />
                 </div>
 
@@ -787,7 +796,7 @@
                 ></td>
                 <td
                   style="padding: 12px 16px; font-weight: 600; color: #2e7d32"
-                  th:text="'$' + ${item.price}"
+                  th:text="${item.priceMax != null ? item.priceLabel : '$' + item.price}"
                 ></td>
 
                 <td style="padding: 8px 16px">
@@ -840,6 +849,21 @@
                         min="1"
                         style="
                           width: 90px;
+                          padding: 4px 8px;
+                          font-size: 13px;
+                          border: 1px solid var(--cream-300);
+                          border-radius: 4px;
+                        "
+                      />
+                      <input
+                        type="number"
+                        name="priceMax"
+                        min="0"
+                        th:value="${item.priceMax}"
+                        placeholder="最高價"
+                        title="區間價才要填：開單後由店員在定價到最高價之間決定金額"
+                        style="
+                          width: 80px;
                           padding: 4px 8px;
                           font-size: 13px;
                           border: 1px solid var(--cream-300);

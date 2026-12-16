@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.dto.PetResponse.LockedItemView;
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PetException;
 import com.petgrooming.pet_system.model.Appointment;
@@ -9,6 +10,7 @@ import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.PetLockedItem;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.model.WalkInOrderItem;
@@ -18,6 +20,7 @@ import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import com.petgrooming.pet_system.repository.PetLockedItemRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import com.petgrooming.pet_system.service.PetMenuService.PetMenu;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +53,7 @@ public class PetComboLockService {
     private final WalkInOrderRepository walkInOrderRepository;
     private final AppointmentRepository appointmentRepository;
     private final AppointmentItemRepository appointmentItemRepository;
+    private final PetMenuService petMenuService; // 品種價目表裡每隻毛孩可以選的項目
 
     /** 組合裡的一項：服務項目與固定價。 */
     public record ComboLine(Long groomingItemId, int price) {
@@ -124,6 +128,9 @@ public class PetComboLockService {
             if (line.price() < 0) {
                 throw new PetException("固定價不能是負數");
             }
+            if (PriceBounds.of(item).pending(line.price())) {
+                throw new PetException("「" + item.getName() + "」還沒填評估金額，不能鎖定成固定價");
+            }
             if (isTierPackage(item)) {
                 packages.add(item);
             }
@@ -149,7 +156,7 @@ public class PetComboLockService {
         petLockedItemRepository.deleteByPetId(petId);
         pet.setLockedGroomingItemId(null);
         petRepository.save(pet);
-        return PetResponse.from(pet);
+        return toResponse(pet);
     }
 
     // ── 查詢 ─────────────────────────────────────────────
@@ -164,10 +171,14 @@ public class PetComboLockService {
     @Transactional(readOnly = true)
     public List<PetResponse> toResponses(List<Pet> pets) {
         Map<Long, List<LockedItemView>> combos = combosFor(pets);
+        Map<Long, PetMenu> menus = petMenuService.menusFor(pets);
         return pets.stream().map(pet -> {
             List<LockedItemView> combo = combos.getOrDefault(pet.getId(), List.of());
             PetResponse res = PetResponse.from(pet, null);
             res.applyLockedCombo(combo);
+            PetMenu menu = menus.getOrDefault(pet.getId(), PetMenu.NONE);
+            res.setMenuItemIds(menu.itemIds());
+            res.setMenuNeedsWeight(menu.needsWeight());
             return res;
         }).toList();
     }
@@ -221,9 +232,10 @@ public class PetComboLockService {
         return locked != null && locked != (int) Math.round(item.getPrice()) ? name + "（固定組合價）" : name;
     }
 
-    /** 精緻洗這類依體型篩選、可以當固定組合主項目的套餐（不是依體型的加購）。 */
+    /** 精緻洗、價目表的主要服務這類依體型篩選、可以當固定組合主項目的套餐（不是依體型的加購）。 */
     public static boolean isTierPackage(GroomingItem item) {
-        return item.getDogWeightTier() != null && !item.isTierAddon();
+        return !item.isTierAddon() && (item.getDogWeightTier() != null
+                || item.isPetSpecific() && item.getApplicablePetType() == PetType.DOG);
     }
 
     private Map<Long, List<LockedItemView>> combosFor(List<Pet> pets) {

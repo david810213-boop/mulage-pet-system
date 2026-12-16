@@ -118,6 +118,9 @@ public class PaymentMvcController {
         if (user == null) return "redirect:/auth/login";
         // 結帳一定要先開單、服務、核對（PaymentService 也會擋），還沒核對的不進結帳頁
         Appointment target = appointmentQueryService.findAppointment(appointmentId).orElse(null);
+        if (target != null && !user.isStaffOrAdmin() && !target.getUser().getId().equals(user.getId())) {
+            return "redirect:/dashboard";
+        }
         if (target != null && !target.isPaid() && !target.isFinalCheckDone()) {
             redirectAttributes.addFlashAttribute("errorMsg", "這筆預約還沒完成開單、服務與核對，不能結帳");
             return "redirect:/appointments";
@@ -183,6 +186,7 @@ public class PaymentMvcController {
 
     // ── POST /payments/checkout/{appointmentId}/add-retail-item ────────────
     // 新增 from 參數，讓核對頁提交後也能導回核對頁，不會固定跳回結帳頁
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/checkout/{appointmentId}/add-retail-item")
     public String addRetailItem(@PathVariable Long appointmentId,
                                 @RequestParam Long retailProductId,
@@ -204,6 +208,7 @@ public class PaymentMvcController {
     // 編輯訂單——結帳前補一筆漏開/開錯的美容服務項目
     // customPrice 選填，店員手動輸入自訂價格用
     // （例如剪毛這種價格浮動的項目），空白就照項目設定的固定價格。
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/checkout/{appointmentId}/add-grooming-item")
     public String addGroomingItem(@PathVariable Long appointmentId,
                                   @RequestParam Long groomingItemId,
@@ -226,6 +231,7 @@ public class PaymentMvcController {
     // ── POST /payments/checkout/{appointmentId}/add-custom-item ────────────
     // 自訂金額加購——處理「高階定制調理」開放式報價
     // 跟各種浮動加價，不綁定任何現有服務項目，店員直接輸入項目名稱+金額。
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/checkout/{appointmentId}/add-custom-item")
     public String addCustomItem(@PathVariable Long appointmentId,
                                 @RequestParam String itemName,
@@ -250,6 +256,7 @@ public class PaymentMvcController {
     // ── POST /payments/checkout/{appointmentId}/remove-item ────────────────
     // 結帳前任何項目都能移除（零售商品、服務項目、自訂項目），
     // 供編輯訂單使用。
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/checkout/{appointmentId}/remove-item")
     public String removeItem(@PathVariable Long appointmentId,
                              @RequestParam Long itemId,
@@ -260,6 +267,22 @@ public class PaymentMvcController {
 
         try {
             appointmentItemService.removeItem(appointmentId, itemId, user.getUsername());
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("errorMsg", e.getMessage());
+        }
+        return redirectAfterEdit(appointmentId, from);
+    }
+
+    /** 區間價與現場評估的項目，結帳前由店員填上實際金額。 */
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/checkout/{appointmentId}/adjust-price")
+    public String adjustPrice(@PathVariable Long appointmentId, @RequestParam Long itemId, @RequestParam int price,
+                              @RequestParam(defaultValue = "checkout") String from,
+                              RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        try {
+            String change = appointmentItemService.adjustPrice(appointmentId, itemId, price);
+            operationLogService.log(user, "APPOINTMENT", "ADJUST_PRICE", "預約 #" + appointmentId, change);
+            redirectAttributes.addFlashAttribute("successMsg", "已更新金額");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("errorMsg", e.getMessage());
         }

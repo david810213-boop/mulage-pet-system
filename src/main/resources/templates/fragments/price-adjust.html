@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  區間價與現場評估項目的「改價」欄位（網頁版與手機版共用），固定價格的項目不會出現。
+  line 要有 price、priceMin、priceMax（見 PriceBounds）；itemId 是單據項目的流水號；from 是送出後要回到的頁面。
+-->
+<form th:fragment="form(action, itemId, line, from)" th:if="${itemId != null and line.priceMin != null}"
+      method="post" th:action="${action}" class="price-adjust"
+      style="display:flex; align-items:center; gap:4px; margin:0; flex-wrap:wrap;">
+  <input type="hidden" name="itemId" th:value="${itemId}" />
+  <input type="hidden" name="from" th:value="${from}" />
+  <input type="number" name="price" inputmode="numeric" step="1" required aria-label="實際金額"
+         th:value="${line.price == 0 ? '' : line.price}"
+         th:min="${line.priceMax != null ? line.priceMin : 1}" th:max="${line.priceMax}"
+         style="width:84px; padding:4px 6px; font-size:13px; border:1px solid #c9b994; border-radius:6px;" />
+  <button type="submit" style="padding:4px 10px; font-size:12px; border:1px solid #8a7a5c; border-radius:6px; background:#fff; color:#5c4f38; cursor:pointer;">改價</button>
+  <small style="font-size:11px; color:#8a7a5c;"
+         th:text="${line.priceMax != null ? '範圍 $' + line.priceMin + '–' + line.priceMax : (line.price == 0 ? '請填現場評估金額' : '現場評估')}">範圍 $800–900</small>
+</form>
+</body>
+</html>

@@ -311,6 +311,15 @@ public class MobileWalkInOrderController {
                 u -> walkInOrderService.removeItem(id, itemId, u.getUsername()));
     }
 
+    @PostMapping("/{id}/items/{itemId}/price")
+    public String adjustPrice(@PathVariable Long id, @PathVariable Long itemId, @RequestParam int price,
+            @RequestParam(defaultValue = "check") String from,
+            HttpServletRequest request, RedirectAttributes ra) {
+        return editItems(id, from, request, ra, "已更新金額",
+                u -> operationLogService.log(u, "WALKIN", "ADJUST_PRICE", "現場單 #" + id,
+                        walkInOrderService.adjustPrice(id, itemId, price)));
+    }
+
     // ── 結帳（共用 m/checkout 樣板）─────────────────────────────────────
     @GetMapping("/{id}/checkout")
     public String checkoutForm(@PathVariable Long id, Model model, @CurrentUser User user) {
