@@ -346,6 +346,11 @@
                    th:attr="data-initial-urls=${draftPhotoUrls},data-initial-ids=${draftPhotoIds}"></div>
             </div>
 
+            <div class="card" style="margin-bottom: 1rem" th:if="${firstVisitQuestion != null}">
+              <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 4px">第一次來店嗎？ *</h3>
+              <th:block th:replace="~{fragments/first-visit :: question(${firstVisitQuestion})}"></th:block>
+            </div>
+
             <div class="card" style="margin-bottom: 1rem">
               <h3
                 style="

@@ -37,6 +37,7 @@ public class WalkInOrderCheckService {
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
     private final LineNotifier lineNotifier;
+    private final FirstVisitService firstVisitService;
 
     // ── 結束服務：服務項目全部做完（比照預約單邏輯）─────────────────────
     // 狀態不影響 paid，只記錄「誰結束的」+ 完成積分，並強制之後的核對必須先做這一步。
@@ -90,6 +91,12 @@ public class WalkInOrderCheckService {
     @Transactional
     public WalkInOrderResponse finalCheck(Long orderId, String note, String signatureData, String username,
             List<String> photoUrls, List<String> photoPublicIds) {
+        return finalCheck(orderId, note, signatureData, username, photoUrls, photoPublicIds, FirstVisitReply.NONE);
+    }
+
+    @Transactional
+    public WalkInOrderResponse finalCheck(Long orderId, String note, String signatureData, String username,
+            List<String> photoUrls, List<String> photoPublicIds, FirstVisitReply firstVisit) {
         User staff = userRepository.findByUsername(username)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         if (!staff.isStaffOrAdmin()) {
@@ -122,6 +129,8 @@ public class WalkInOrderCheckService {
         if (pet == null && !photos.isEmpty()) {
             throw new PaymentException("非會員單或找不到毛孩檔案，照片無法保存，請先移除照片再送出");
         }
+
+        firstVisitService.confirm(order, firstVisit, staff);
 
         order.setFinalCheckDone(true);
         order.setFinalCheckStaff(staff);

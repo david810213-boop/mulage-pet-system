@@ -63,6 +63,11 @@
     </a>
   </section>
 
+  <section class="panel" th:if="${visitedBefore.editable}">
+    <div class="panel-title">老客戶標記</div>
+    <th:block th:replace="~{fragments/first-visit :: petForm(${visitedBefore}, @{/m/pets/{id}/visited-before(id=${pet.id})}, 'btn sec')}"></th:block>
+  </section>
+
   <section class="panel" th:if="${pet.hasDesignatedVet}">
     <div class="panel-title">指定獸醫院</div>
     <p>

@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.dto.WalkInOrderResponse;
@@ -15,6 +16,7 @@ import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileViewHelper;
 import com.petgrooming.pet_system.service.MobileWalkInViews;
+import com.petgrooming.pet_system.service.FirstVisitService;
 import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
@@ -31,6 +33,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,6 +62,7 @@ public class MobileWalkInOrderController {
     private final RetailProductService retailProductService;
     private final StoreSettingsService storeSettingsService;
     private final WalletService walletService;
+    private final FirstVisitService firstVisitService;
     private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
@@ -193,6 +197,7 @@ public class MobileWalkInOrderController {
         // 非會員單沒有毛孩檔案，不開放核對照片
         model.addAttribute("photoEnabled", o.getMemberUsername() != null && !o.getMemberUsername().isBlank());
         model.addAttribute("draftAction", "/m/walk-in/" + id + "/final-check/draft");
+        firstVisitService.questionForWalkIn(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
         shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
@@ -240,14 +245,16 @@ public class MobileWalkInOrderController {
             @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) String signatureData,
             @RequestParam(required = false) List<String> photoUrls,
-            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
+            @RequestParam(required = false) List<String> photoPublicIds,
+            @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes ra,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
         }
         try {
             shampooFormulaService.setForWalkIn(id, shampooFormula);
-            walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds);
+            walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds,
+                    firstVisitReply);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             ra.addFlashAttribute("toast", "核對完成，可以結帳了");

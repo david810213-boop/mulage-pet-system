@@ -15,6 +15,11 @@
         <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
         <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
 
+        <div class="card" style="margin-bottom: 1.25rem" th:if="${pet != null and visitedBefore.editable}">
+          <h3 style="margin-top: 0">老客戶標記</h3>
+          <th:block th:replace="~{fragments/first-visit :: petForm(${visitedBefore}, @{/admin/pets/{id}/visited-before(id=${pet.id})}, 'btn btn-outline')}"></th:block>
+        </div>
+
         <form th:if="${pet != null}" method="post" th:action="@{/admin/pets/{id}/edit(id=${pet.id})}" class="card"
               onsubmit="return prepareSubmit();">
 
