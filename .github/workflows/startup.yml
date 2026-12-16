@@ -5,9 +5,9 @@ name: Startup
 # 另外用一個空的資料庫啟動，確認新店不會帶入既有店家的資料。
 on:
   push:
-    branches: [redesign, refactor/multi-store, "feature/startup-*"]
+    branches: [redesign, goodday-Aria, "feature/startup-*"]
   pull_request:
-    branches: [main, refactor/multi-store]
+    branches: [main, goodday-Aria]
 
 permissions:
   contents: read

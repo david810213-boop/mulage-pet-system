@@ -17,7 +17,7 @@
 ## 二、部署與環境
 
 - **GitHub**：`david810213-boop/mulage-pet-system`，開發分支 **`redesign`**，正式部署分支 **`main`**（Railway 自動部署 `main`；`redesign` 開發完成、CI 通過後合併至 `main` 才會上線）。重構等較大的工作另開 `refactor/*` 分支，CI 通過後再合併回 `redesign`
-- **CI**：GitHub Actions（`.github/workflows/ci.yml`），push 到 `main`、`redesign`、`refactor/**`、`feature/**`、`perf/**` 時執行 `mvn verify`；測試以 Testcontainers 啟動 MySQL 8，本機跑測試需要 Docker。測試結果與失敗原因會以註記（annotation）顯示在 GitHub 的 Checks 頁
+- **CI**：GitHub Actions（`.github/workflows/ci.yml`），push 到 `main`、`redesign`、`goodday-Aria`、`refactor/**`、`feature/**`、`perf/**` 時執行 `mvn verify`；測試以 Testcontainers 啟動 MySQL 8，本機跑測試需要 Docker。測試結果與失敗原因會以註記（annotation）顯示在 GitHub 的 Checks 頁
 - **靜態分析**：`mvn verify` 同時執行 Checkstyle（`config/checkstyle/checkstyle.xml`，Google Style 為基礎、縮排 4 格）與 SpotBugs（排除規則見 `config/spotbugs/exclude.xml`），Checks 頁會列出各規則件數。**SpotBugs 已清到 0 件，有新問題會讓建置失敗**；Checkstyle 目前只產生報告，新寫的程式不要增加件數，某條規則清到 0 件後把它的 severity 改成 error 鎖住
 - **資安掃描**：`security.yml`（Gitleaks 掃完整歷史、Semgrep、OWASP Dependency-Check）、`codeql.yml`（CodeQL）；Find Security Bugs 併在 SpotBugs 裡，有新問題會讓建置失敗。設定步驟、誤報處理、限流與 CSP 的緊急開關見 `docs/資安掃描與金鑰外洩處理.md`
 - **啟動測試**：`startup.yml` 用跟 Railway 相同的指令打包並啟動，確認能從上一版的資料庫升級、通過健康檢查；合併到 `main` 前一定要是綠色。`target/` 只能有一個 jar（Railway 執行 `java -jar target/*jar`），加 Maven 外掛時要確認沒有把 jar 複製進去
@@ -99,7 +99,7 @@
 - **想知道某個設計為什麼這樣做**（Flyway 執行時機、悲觀鎖、例外設計、折扣擇優、快照、列舉、CSV 編碼、金流防重複送出、預約訂金、店家設定）→ 讀 `docs/adr/`
 - **既有會員 CSV 匯入、LINE 自助認領** → 讀 `docs/既有會員資料匯入與LINE自助認領流程.md`
 
-## 九、多店家重構（`refactor/multi-store` 分支期間適用）
+## 九、多店家重構（`goodday-Aria` 分支期間適用）
 
 - 計畫與分階段工作說明在 `docs/多店家重構計畫.md`，一次對話只執行一個階段，計畫沒寫到的業務規則先停下來問使用者
 - 新設定的初始值必須等於慕沐村現行數字，既有測試的預期結果不得修改。遷移檔從 V100 起編號，寫入慕沐村內容時一律加 `WHERE EXISTS (SELECT 1 FROM users)`，新店才不會帶入（原因見 `docs/adr/0016-store-profile.md`）

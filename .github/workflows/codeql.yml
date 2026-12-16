@@ -4,7 +4,7 @@ name: CodeQL
 # 用這份設定檔就不要再開 GitHub 的「Default setup」，兩者不能並存。
 on:
   push:
-    branches: [main, redesign, "refactor/**", "feature/**"]
+    branches: [main, redesign, goodday-Aria, "refactor/**", "feature/**"]
   pull_request:
     branches: [main, redesign]
   schedule:
