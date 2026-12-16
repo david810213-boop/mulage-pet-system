@@ -52,6 +52,7 @@ public class StoreDataExportService {
             Map.entry("wallets", "會員錢包與會員卡"),
             Map.entry("wallet_transactions", "儲值金異動"),
             Map.entry("signature_records", "契約與核對簽名留存"),
+            Map.entry("store_contracts", "定型化契約的歷來版本"),
             Map.entry("topup_requests", "儲值申請"),
             Map.entry("deposit_payments", "訂金匯款"),
             Map.entry("pet_grooming_notes", "美容狀況紀錄"),

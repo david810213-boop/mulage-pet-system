@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.dto.ContractDocument;
 import com.petgrooming.pet_system.enums.SignatureKind;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.SignatureRecord;
@@ -10,15 +11,11 @@ import com.petgrooming.pet_system.repository.SignatureRecordRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.utils.Sha256;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** 簽名留存：在預約、核對的同一個交易裡寫入，業務資料成功才會有簽名紀錄，反之亦然。 */
@@ -26,19 +23,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SignatureRecordService {
 
-    private static final String CONTRACT_BODY = "static/liff/contract-body.html";
-
     private static final String BACKFILLED = "系統補登（當時未記錄）";
 
     private final SignatureRecordRepository signatureRecordRepository;
     private final AppointmentRepository appointmentRepository;
     private final WalkInOrderRepository walkInOrderRepository;
-
-    /** 目前契約全文的雜湊：日後可以證明當時簽的就是這份條文。 */
-    private final String contractSha256 = Sha256.hex(readContract());
+    private final ContractService contractService;
 
     public void recordContract(Appointment appointment, User operator) {
-        save(contract(appointment).documentSha256(contractSha256), operator);
+        String sha256 = contractService.find(appointment.getContractVersion()).map(ContractDocument::sha256).orElse(null);
+        save(contract(appointment).documentSha256(sha256), operator);
     }
 
     public void recordFinalCheck(Appointment appointment, User staff) {
@@ -132,13 +126,5 @@ public class SignatureRecordService {
 
     public Page<SignatureRecord> getPage(int page, int pageSize) {
         return signatureRecordRepository.findAllByOrderByIdDesc(PageRequest.of(Math.max(page, 0), pageSize));
-    }
-
-    private static String readContract() {
-        try {
-            return new ClassPathResource(CONTRACT_BODY).getContentAsString(StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException("讀不到契約全文 " + CONTRACT_BODY, e);
-        }
     }
 }

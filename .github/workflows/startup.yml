@@ -83,6 +83,10 @@ jobs:
           offers=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM discount_rule')
           groom=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM grooming_items WHERE full_groom')
           if [ "$offers" != 4 ] || [ "$groom" = 0 ]; then echo "::error::既有店家的優惠不對（優惠 $offers 種，大美容 $groom 項）"; exit 1; fi
+          # 顧客簽的契約要跟升級前逐字相同
+          curl -fsS http://127.0.0.1:8081/liff/contract-body.html > contract-before.html
+          curl -fsS http://127.0.0.1:8082/liff/contract-body.html > contract-after.html
+          cmp contract-before.html contract-after.html || { echo "::error::既有店家的契約內容變了"; exit 1; }
       - name: 啟動新店（全新資料庫）
         run: |
           mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE petdb_new'
@@ -94,6 +98,9 @@ jobs:
           grep -q '"configured":false' new-store.js
           if grep -qE '慕沐村|Mulage|[0-9]{10}-' new-store.js; then echo '::error::新店出現了其他店家的資料'; exit 1; fi
           curl -fsS http://127.0.0.1:8083/auth/login | grep '<title>'
+          # 還沒設定契約的新店不能拿別家店的契約給顧客簽
+          curl -fsS http://127.0.0.1:8083/liff/contract-body.html | tee new-contract.html
+          if grep -qE 'data-contract-version|慕沐村' new-contract.html; then echo "::error::新店出現了其他店家的契約"; exit 1; fi
           # 其他店家的菜單與價格不能出現在新店
           menu=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne "$ACTIVE_MENU")
           if [ "$menu" != 0 ]; then echo "::error::新店還有 $menu 項其他店家的服務項目"; exit 1; fi

@@ -16,7 +16,7 @@
     ></script>
     <script src="/liff/store-config.js"></script>
     <script src="/liff/store.js?v=1"></script>
-    <script src="/liff/contract-loader.js?v=2"></script>
+    <script src="/liff/contract-loader.js?v=3"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       /* ---- 這頁專屬的補充樣式（結構元件在 liff-theme.css，以下是 JS 會產生的
@@ -387,6 +387,7 @@
       // 一律帶入、顧客不能移除，畫面上另外列出，不放在可勾選的清單裡
       let currentComboItems = [];
       let hasSigned = false;
+      let contractVersion = null; // 畫面上給顧客看的契約版本，還沒載入或店家沒設定契約時是 null
       let signatureCanvas = null;
       let signatureCtx = null;
       let signatureDrawing = false;
@@ -445,7 +446,9 @@
           // renderForm() 都還沒跑、DOM 裡根本還沒有這兩個元素，抓 getElementById 一定是 null，
           // 圖片永遠貼不上去。改成表單畫出來之後才呼叫。
           loadCompanySignature();
-          MulageContract.load(document.getElementById("contractBodyHolder"));
+          StoreContract.load(document.getElementById("contractBodyHolder")).then((version) => {
+            contractVersion = version;
+          });
         } catch (e) {
           renderError("初始化失敗：" + e.message);
         }
@@ -1494,6 +1497,10 @@
           return;
         }
 
+        if (!contractVersion) {
+          showToast("契約還沒有載入，請稍候或重新整理頁面", "error");
+          return;
+        }
         const agreeBox = document.getElementById("contractAgree");
         if (!agreeBox || !agreeBox.checked) {
           showToast("請詳閱並同意定型化契約", "error");
@@ -1526,6 +1533,7 @@
               endTime: selectedSlot.endTime,
               selectedItems: Array.from(selectedItemCodes),
               contractSignatureData: contractSignatureData,
+              contractVersion: contractVersion,
               photoShareConsent: !!(document.getElementById("photoShareConsent") || {}).checked,
               depositNoticeAgreed: true,
             }),

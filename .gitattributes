@@ -1,3 +1,5 @@
 # Windows 取出時也維持 LF，否則 Git Bash 執行腳本會出錯；對照檔要逐字比對
 *.sh text eol=lf
 src/test/resources/golden/** text eol=lf
+# 契約範本與封存版本：內容的雜湊是簽名紀錄的一部分，換行不能因為作業系統改變
+src/main/resources/contract/** text eol=lf

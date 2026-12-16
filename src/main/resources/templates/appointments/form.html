@@ -365,8 +365,9 @@
                   color: var(--brown-mid);
                 "
               >
-                <!-- 契約全文改由 /liff/contract-body.html 統一載入（跟 LIFF 預約頁同一份） -->
+                <!-- 契約全文由 /liff/contract-body.html 載入（跟 LIFF 預約頁同一份） -->
                 <div id="contractBodyHolder"></div>
+                <input type="hidden" name="contractVersion" id="contractVersion" />
                 <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--cream-300);">
                   <p style="font-weight: 600; color: var(--brown-dark); margin-bottom: 6px;">乙方（企業經營者）簽名：</p>
                   <img
@@ -394,6 +395,7 @@
                 <input
                   type="checkbox"
                   id="contractAgreeCheckbox"
+                  disabled
                   required
                   style="width: 15px; height: 15px"
                 />
@@ -517,8 +519,14 @@
         </div>
       </div>
     </div>
-    <script src="/liff/contract-loader.js?v=2"></script>
-    <script>MulageContract.load(document.getElementById("contractBodyHolder"));</script>
+    <script src="/liff/contract-loader.js?v=3"></script>
+    <script>
+      // 契約沒有載入成功，或店家還沒設定契約時，不能勾選同意
+      StoreContract.load(document.getElementById("contractBodyHolder")).then(function (version) {
+        document.getElementById("contractVersion").value = version || "";
+        document.getElementById("contractAgreeCheckbox").disabled = !version;
+      });
+    </script>
     <script th:inline="javascript">
       /*<![CDATA[*/
       /*]]>*/
