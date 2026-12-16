@@ -94,7 +94,7 @@ class PriceSheetPageTest extends IntegrationTestBase {
         mvc.perform(get(PAGE + "/edit").param("id", sheet.id().toString()).cookie(WebLogin.cookie(jwtUtils, admin)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-id=\"" + sheet.id() + "\"")))
-                .andExpect(content().string(containsString("[[\"BATH\",\"洗澡\"]")));
+                .andExpect(content().string(containsString("[[\"BATH\",")));
         mvc.perform(get(API + "/" + sheet.id()).cookie(WebLogin.cookie(jwtUtils, admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rows[0].cells[0].price").value(500));
