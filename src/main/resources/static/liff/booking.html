@@ -812,6 +812,15 @@
         }
       }
 
+      // 特殊優惠價；貓咪優惠打折後捨去到 50 元的倍數，算法跟後端 DiscountCalculator 一致
+      function specialOfferPrice(price, status) {
+        const discounted = price * status.specialDiscountRate;
+        const unit = status.specialDiscountRoundTo;
+        if (!unit) return discounted;
+        const rounded = Math.floor((discounted + 1e-6) / unit) * unit;
+        return rounded > 0 ? rounded : discounted;
+      }
+
       // 依 currentPetDiscountStatus，算出這個項目「較優惠」的折扣後價格；
       // 三種折扣互斥擇優，邏輯跟後端 DiscountCalculator.resolve() 一致：
       // 特殊優惠（首次體驗/回洗）跟會員儲值折扣都適用時，取金額較低者，
@@ -832,14 +841,14 @@
           status.memberDiscountRate < 1;
 
         if (specialApplicable && memberApplicable) {
-          const specialPrice = price * status.specialDiscountRate;
+          const specialPrice = specialOfferPrice(price, status);
           const memberPrice = price * status.memberDiscountRate;
           return specialPrice <= memberPrice
             ? { price: specialPrice, label: status.specialDiscountLabel }
             : { price: memberPrice, label: "會員折扣" };
         }
         if (specialApplicable) {
-          return { price: price * status.specialDiscountRate, label: status.specialDiscountLabel };
+          return { price: specialOfferPrice(price, status), label: status.specialDiscountLabel };
         }
         if (memberApplicable) {
           return { price: price * status.memberDiscountRate, label: "會員折扣" };

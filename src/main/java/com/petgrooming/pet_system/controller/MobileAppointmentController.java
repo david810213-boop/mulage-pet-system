@@ -37,6 +37,7 @@ import com.petgrooming.pet_system.service.RetailProductService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalletService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
+import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -469,7 +470,9 @@ public class MobileAppointmentController {
         int balance = wallet.getBalance() == null ? 0 : wallet.getBalance();
         // 已付的預約訂金在結帳時折抵，畫面上的應收金額先扣掉（實際折抵由 PaymentService 結帳時計算）
         int depositCredit = bookingDepositService.creditFor(id);
-        int walletAmount = Math.max(0, paymentService.previewWalletAmount(id) - depositCredit);
+        CheckoutAmount standard = paymentService.previewStandard(id);
+        CheckoutAmount walletCharge = paymentService.previewWallet(id);
+        int walletAmount = Math.max(0, walletCharge.amount() - depositCredit);
         PetResponse pet = null;
         try {
             pet = appointmentQueryService.getPetForAppointment(id);
@@ -493,7 +496,9 @@ public class MobileAppointmentController {
         model.addAttribute("avInitial", card.getPetInitial());
         model.addAttribute("lines", view.fromAppointmentDetail(detail.getItems()));
         model.addAttribute("baseAmount", detail.getTotalAmount());
-        model.addAttribute("standardAmount", Math.max(0, paymentService.previewStandardAmount(id) - depositCredit));
+        model.addAttribute("standardAmount", Math.max(0, standard.amount() - depositCredit));
+        model.addAttribute("standardTail", standard.tailRoundingOrZero());
+        model.addAttribute("walletTail", walletCharge.tailRoundingOrZero());
         model.addAttribute("depositCredit", depositCredit);
         model.addAttribute("walletAmount", walletAmount);
         model.addAttribute("walletBalance", balance);

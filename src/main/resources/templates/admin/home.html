@@ -41,6 +41,7 @@
             <a th:href="@{/admin/notification-settings}" class="btn btn-outline nav-report">🔔 LINE 通知設定</a>
             <a href="#online-booking" class="nav-link">🌐 線上預約</a>
             <a href="#first-visit" class="nav-link">🎁 首次體驗確認</a>
+            <a href="#tail-rounding" class="nav-link">💴 折扣去尾數</a>
             <a href="#staff" class="nav-link">👥 員工清單</a>
             <a href="#add-staff" class="nav-link">➕ 新增員工／代班</a>
             <a href="#items" class="nav-link">✂️ 美容項目</a>
@@ -97,6 +98,32 @@
             <form th:unless="${firstVisitConfirmRequired}" th:action="@{/admin/first-visit-confirm}" method="post">
               <input type="hidden" name="enabled" value="true" />
               <button type="submit" class="btn btn-primary">開啟店員確認</button>
+            </form>
+          </div>
+        </section>
+
+        <section id="tail-rounding" class="admin-section">
+          <div class="card" style="margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+            <div style="flex: 1; min-width: 260px;">
+              <h3 style="margin: 0 0 6px; color: var(--brown-dark);">💴 貓咪優惠去尾數</h3>
+              <div style="font-size: 14px;">
+                目前狀態：
+                <strong th:if="${tailRoundingEnabled}" style="color: #2e7d32;">開啟</strong>
+                <strong th:unless="${tailRoundingEnabled}" style="color: #c62828;">關閉</strong>
+              </div>
+              <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
+                貓咪的首次體驗、回洗、多貓優惠打 9 折後，每項服務各自捨去到 50 元的倍數，差額記為「尾數折讓」，實收與營收都以去尾數後的金額計算。
+                狗狗、會員卡折扣、加購與零售商品不去尾數。切換只影響之後的結帳。
+              </p>
+            </div>
+            <form th:if="${tailRoundingEnabled}" th:action="@{/admin/tail-rounding}" method="post"
+                  onsubmit="return confirm('確定要關閉嗎？關閉後，貓咪優惠會照打折後的金額收，可能要找零錢。');">
+              <input type="hidden" name="enabled" value="false" />
+              <button type="submit" class="btn btn-outline">關閉去尾數</button>
+            </form>
+            <form th:unless="${tailRoundingEnabled}" th:action="@{/admin/tail-rounding}" method="post">
+              <input type="hidden" name="enabled" value="true" />
+              <button type="submit" class="btn btn-primary">開啟去尾數</button>
             </form>
           </div>
         </section>

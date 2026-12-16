@@ -21,6 +21,9 @@ public final class StoreRules {
     /** 零售商品庫存小於等於此值視為低庫存。首頁模板也寫了同一個數值。 */
     public static final int LOW_STOCK_THRESHOLD = 5;
 
+    /** 貓咪服務促銷打折後，捨去到這個金額的倍數（減少找零）。 */
+    public static final int TAIL_ROUNDING_UNIT = 50;
+
     /** 簽名圖片 data URL 的最短長度，太短代表只點了一下或沒簽。 */
     public static final int MIN_SIGNATURE_LENGTH = 1000;
 

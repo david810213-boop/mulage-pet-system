@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.export.FinancialReportExcel;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinancialReportService;
 import com.petgrooming.pet_system.service.FirstVisitConfirmService;
+import com.petgrooming.pet_system.service.TailRoundingService;
 import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
@@ -50,6 +51,7 @@ public class AdminMvcController {
     private static final String ITEMS_SECTION = "redirect:/admin#items";
     private static final String BOOKING_SECTION = "redirect:/admin#online-booking";
     private static final String FIRST_VISIT_SECTION = "redirect:/admin#first-visit";
+    private static final String TAIL_ROUNDING_SECTION = "redirect:/admin#tail-rounding";
     private static final List<Integer> POINT_OPTIONS = List.of(0, 5, 10, 15, 20, 25, 30, 35);
 
 
@@ -58,6 +60,7 @@ public class AdminMvcController {
     private final GroomingService groomingService;
     private final OnlineBookingService onlineBookingService;
     private final FirstVisitConfirmService firstVisitConfirmService;
+    private final TailRoundingService tailRoundingService;
     private final OperationLogService operationLogService;
 
     /**
@@ -120,6 +123,22 @@ public class AdminMvcController {
                 ? "已開啟：核對時由店員確認是不是第一次來店"
                 : "已關閉：沒有消費紀錄的毛孩會自動套用首次體驗 9 折");
         return FIRST_VISIT_SECTION;
+    }
+
+    /** 貓咪服務促銷打折後是否去尾數。只影響之後的結帳，已結帳的單不變。 */
+    @PostMapping("/tail-rounding")
+    public String setTailRounding(@RequestParam boolean enabled, HttpServletRequest request,
+                                  RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        if (!isAdmin(request)) {
+            return "redirect:/dashboard";
+        }
+        tailRoundingService.setEnabled(enabled, user.getUsername());
+        operationLogService.log(user, "SETTING", enabled ? "TAIL_ROUNDING_ON" : "TAIL_ROUNDING_OFF",
+                "貓咪優惠去尾數", null);
+        redirectAttributes.addFlashAttribute("successMsg", enabled
+                ? "已開啟：貓咪優惠打折後捨去到 50 元的倍數"
+                : "已關閉：貓咪優惠照打折後的金額收");
+        return TAIL_ROUNDING_SECTION;
     }
 
     // 處理新增員工表單提交
@@ -368,6 +387,7 @@ public class AdminMvcController {
         model.addAttribute("user", user);
         model.addAttribute("onlineBookingEnabled", onlineBookingService.isEnabled());
         model.addAttribute("firstVisitConfirmRequired", firstVisitConfirmService.isRequired());
+        model.addAttribute("tailRoundingEnabled", tailRoundingService.isEnabled());
         model.addAttribute("allUsers", userService.getAllUsers());
         model.addAttribute("allStaff", userService.getStaffAndAdmins());
         if (!model.containsAttribute("createStaffRequest")) {

@@ -79,6 +79,8 @@ public class OperationLog {
             Map.entry("ONLINE_BOOKING_OFF", "暫停線上預約"),
             Map.entry("UPDATE_NOTIFICATION", "更新 LINE 通知設定"),
             Map.entry("FIRST_VISIT_CONFIRM_ON", "開啟首次體驗確認"),
+            Map.entry("TAIL_ROUNDING_ON", "開啟折扣去尾數"),
+            Map.entry("TAIL_ROUNDING_OFF", "關閉折扣去尾數"),
             Map.entry("FIRST_VISIT_CONFIRM_OFF", "關閉首次體驗確認"),
             Map.entry("CANCEL", "取消預約"),
             Map.entry("CANCEL_WALKIN", "取消現場單"),
