@@ -29,6 +29,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -61,6 +62,8 @@ class CheckoutAmountGoldenTest extends IntegrationTestBase {
     @Autowired private GroomingItemRepository groomingItemRepository;
     @Autowired private WalletRepository walletRepository;
     @Autowired private TestData testData;
+
+    private final List<GroomingItem> createdItems = new ArrayList<>();
 
     @ParameterizedTest(name = "儲值金付款 {0} × {1} → {2}")
     @CsvSource({
@@ -279,9 +282,19 @@ class CheckoutAmountGoldenTest extends IntegrationTestBase {
     private GroomingItem item(String name, int price, PerformanceCategory category, boolean tierAddon,
                               boolean discountEligible) {
         String code = "G" + UUID.randomUUID().toString().substring(0, 8);
-        return groomingItemRepository.save(GroomingItem.builder()
+        GroomingItem saved = groomingItemRepository.save(GroomingItem.builder()
                 .itemCode(code).name(name + code).price((double) price).points(1.0)
                 .performanceCategory(category).tierAddon(tierAddon).discountEligible(discountEligible).build());
+        createdItems.add(saved);
+        return saved;
+    }
+
+    /** 下架這次建立的項目，否則排在後面執行的測試會在菜單裡看到它們，項目數就對不上。 */
+    @AfterEach
+    void retireCreatedItems() {
+        createdItems.forEach(item -> item.setDeleted(true));
+        groomingItemRepository.saveAll(createdItems);
+        createdItems.clear();
     }
 
     private Appointment saveAppointment(User owner, PetResponse pet, String petType, LocalDate day,
