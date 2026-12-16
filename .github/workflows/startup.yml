@@ -4,9 +4,9 @@ name: Startup
 # 單元與整合測試用的是全新資料庫、也不跑 jar，抓不到「升級既有資料庫」與「打包後才出現」的問題。
 on:
   push:
-    branches: [redesign, "feature/startup-*"]
+    branches: [redesign, refactor/multi-store, "feature/startup-*"]
   pull_request:
-    branches: [main]
+    branches: [main, refactor/multi-store]
 
 permissions:
   contents: read
