@@ -80,6 +80,8 @@
 - **命名規則**：查詢單筆找不到會丟例外用 `getXxx`，回傳 `Optional` 用 `findXxx`；DTO 命名為 `XxxRequest`（請求）、`XxxResponse`（API 回應）、`XxxView`（只給畫面用的輕量物件）
 - **分層規則（ArchUnit 測試強制）**：Controller 不得注入或呼叫 Repository，查詢一律寫成 Service 方法；Service 不得依賴 Controller。取得登入者用 `@CurrentUser String username` 或 `@CurrentUser User user`，不要讀 `request.getAttribute("tokenUsername")`
 - Service 方法若會讀取實體的延遲載入關聯（例如 `pet.getOwner()`），要加 `@Transactional(readOnly = true)`，不要依賴請求層級的資料庫連線；但方法內若會呼叫 `walletService.getWallet()`（顧客還沒有錢包時會順便建立）等會寫入的方法，改用一般的 `@Transactional`，唯讀交易會讓寫入失敗
+- **新增存有顧客個資的欄位或資料表時**，同步更新 `MemberPrivacyService`（會員匿名化要清掉）；全店匯出會自動包含新資料表，不能匯出的機密欄位要加進 `StoreDataExportService` 的排除清單
+- **新增簽名流程時**要呼叫 `SignatureRecordService` 留存，不要只存在單據上（見 `docs/adr/0013-signature-records.md`）
 - 合併 Git 分支衝突時，如果雙方版本內容差異很大，一定要問清楚使用者要保留哪一版，不要自己選
 - **系統效能問題排查，先用瀏覽器 Performance API 實測 TTFB，再看 Railway 即時 log 找實際 SQL 執行模式，不要只憑猜測**
 - **文件更新時，新版本要是完全獨立、自我完整的內容，不要寫「詳見前版本」「內容不變」這種依賴舊版才看得懂的引用**

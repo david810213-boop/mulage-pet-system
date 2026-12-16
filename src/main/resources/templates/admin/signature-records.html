@@ -17,7 +17,7 @@
 
         <form method="get" action="/admin/signature-records"
           style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 1.2rem">
-          <select name="orderType" style="padding: 7px 10px; font-size: 13px">
+          <select name="orderType" style="width: auto; padding: 7px 10px; font-size: 13px">
             <option value="APPOINTMENT" th:selected="${orderType == 'APPOINTMENT'}">預約（AP 後面的數字）</option>
             <option value="WALK_IN" th:selected="${orderType == 'WALK_IN'}">現場單</option>
           </select>
