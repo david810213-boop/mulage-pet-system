@@ -15,7 +15,7 @@
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
     <script src="/liff/liff-config.js?v=1"></script>
-    <script src="/liff/contract-loader.js?v=2"></script>
+    <script src="/liff/contract-loader.js?v=3"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       body {
@@ -1190,7 +1190,7 @@
               <div class="detail-row"><span>影像使用（第二十一條）</span><span>${r.photoShareConsent ? "同意分享" : "不同意分享"}</span></div>
             </div>
             <div class="detail-section" style="font-size:12px; line-height:1.8; max-height:45vh; overflow-y:auto; background:#FBF9F5; border:1px solid #DBD3C4; border-radius:8px; padding:12px;">
-              ${r.contractVersion !== r.currentVersion ? '<p style="color:#B3261E">本預約簽署的是舊版契約，下方為目前版本全文，僅供參考；如需舊版全文請洽店家。</p>' : ""}
+              <p id="contractVersionNote" style="color:#B3261E; display:none;"></p>
               <div id="contractCopyBody"></div>
             </div>
             <div class="detail-section" style="display:flex; gap:16px; flex-wrap:wrap;">
@@ -1207,7 +1207,16 @@
             img.src = r.companySignature; img.style.display = "block";
             document.getElementById("compSigNone").style.display = "none";
           }
-          MulageContract.load(document.getElementById("contractCopyBody"));
+          const signedVersion = r.contractVersion === r.currentVersion ? null : r.contractVersion;
+          const loaded = await MulageContract.load(document.getElementById("contractCopyBody"), signedVersion);
+          const note = document.getElementById("contractVersionNote");
+          // 等待載入時顧客可能已經關掉或改看別筆，note 會不見
+          if (note && loaded && signedVersion) {
+            note.textContent = loaded === signedVersion
+              ? "本預約簽署的是 " + signedVersion + " 版，下方為當時簽署的全文。"
+              : "本預約簽署的是舊版契約，下方為目前版本全文，僅供參考；如需舊版全文請洽店家。";
+            note.style.display = "block";
+          }
         } catch (e) {
           body.innerHTML = '<div class="detail-error">網路錯誤，請重試</div>';
         }
@@ -1238,6 +1247,6 @@
     </script>
     <script src="/liff/bank-info.js?v=1"></script>
     <script src="/liff/tabbar.js?v=1"></script>
-    <script src="/liff/assistant.js?v=3"></script>
+    <script src="/liff/assistant.js?v=4"></script>
   </body>
 </html>

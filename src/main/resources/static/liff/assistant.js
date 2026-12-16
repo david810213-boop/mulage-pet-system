@@ -173,7 +173,9 @@
       ".mm-send{width:42px;height:42px;flex:none;border:0;border-radius:50%;background:#9C846E;color:#fff;" +
       "display:flex;align-items:center;justify-content:center}" +
       ".mm-send:disabled{background:#cfc5b6}" +
-      ".mm-left{font-size:11.5px;color:#a29a8c;margin-top:5px;text-align:center}";
+      ".mm-left{font-size:11.5px;color:#a29a8c;margin-top:5px;text-align:center}" +
+      ".mm-ai{font-size:11.5px;color:#6b645c;margin-top:2px;text-align:center}" +
+      ".mm-note a{color:inherit;text-decoration:underline}";
     var style = document.createElement("style");
     style.textContent = css;
     document.head.appendChild(style);
@@ -283,7 +285,8 @@
       '<button type="submit" class="mm-send" aria-label="送出">' +
       '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
       'stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
-      '<div class="mm-left"></div></div>';
+      '<div class="mm-left"></div>' +
+      '<div class="mm-ai">慕馬是 AI，回答自動產生、僅供參考，不是醫療建議</div></div>';
     document.body.appendChild(el.mask);
     document.body.appendChild(el.sheet);
 
@@ -333,7 +336,9 @@
         '<div class="mm-ex"><div class="mm-ex-title">例如這樣問（點一下可以改成你的問題）：</div>' +
         EXAMPLES.slice(0, 3).map(function (q) { return '<button type="button">' + esc(q) + "</button>"; }).join("") +
         "</div>" +
-        '<div class="mm-note">提問內容會傳送給 AI 服務產生回答，不會用於訓練模型。<br>請勿輸入身分證字號、銀行帳號等敏感資料。</div></div>';
+        '<div class="mm-note">提問內容與回答所需的會員資料，會傳送給境外 AI 服務產生回答，不會用於訓練模型' +
+        '（<a href="/liff/contract.html#privacy-notice">說明</a>）。<br>' +
+        "毛孩身體不舒服請直接就醫；請勿輸入身分證字號、銀行帳號等敏感資料。</div></div>";
       return;
     }
     items.forEach(function (m) {
