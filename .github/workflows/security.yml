@@ -101,7 +101,12 @@ jobs:
 
       - name: Check dependencies
         if: steps.key.outputs.ready == 'true'
-        run: mvn -B -ntp dependency-check:check
+        # 貼 secret 時很容易多帶一個換行，原樣送出會讓 NVD 的請求全部失敗
+        run: |
+          NVD_API_KEY="$(printf '%s' "${NVD_API_KEY}" | tr -d '[:space:]')"
+          echo "::add-mask::${NVD_API_KEY}"
+          export NVD_API_KEY
+          mvn -B -ntp dependency-check:check
 
       - name: Save vulnerability database
         # 掃出漏洞而失敗時也要存，下次才不用重新下載整個資料庫
