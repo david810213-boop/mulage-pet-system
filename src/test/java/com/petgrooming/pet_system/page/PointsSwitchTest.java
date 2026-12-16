@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.dto.PendingOperatorMatrixResponse;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.dto.StoreProfileRequest;
 import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
+import com.petgrooming.pet_system.dto.WalkInOrderResponse;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.model.Appointment;
@@ -106,7 +107,7 @@ class PointsSwitchTest extends IntegrationTestBase {
         User admin = testData.admin();
         User member = testData.customer();
         PetResponse dog = testData.dog(member);
-        WalkInOrder order = walkIn(admin, null, member, dog.getName());
+        WalkInOrder order = saved(walkIn(admin, null, member, dog.getName()));
         order.setServiceEndedDone(true);
         walkInOrderRepository.save(order);
         Long arriving = appointment(member, dog.getName(), AppointmentStatus.CONFIRMED, false).getId();
@@ -151,8 +152,8 @@ class PointsSwitchTest extends IntegrationTestBase {
         User member = testData.customer();
         saveSetting(admin, false);
 
-        WalkInOrder order = walkIn(admin, operator, member, testData.dog(member).getName());
-        assertThat(walkInOrderService.getById(order.getId()).getItems()).singleElement()
+        WalkInOrderResponse order = walkIn(admin, operator, member, testData.dog(member).getName());
+        assertThat(order.getItems()).singleElement()
                 .satisfies(item -> assertThat(item.getOperator()).isEqualTo(operator.getName()));
         assertThat(performanceRecordRepository.findByWalkInOrderId(order.getId())).isEmpty();
 
@@ -169,7 +170,7 @@ class PointsSwitchTest extends IntegrationTestBase {
         User member = testData.customer();
         String petName = testData.dog(member).getName();
         saveSetting(admin, false);
-        Long before = walkInYesterday(admin, null, member, petName).getId();
+        WalkInOrderResponse before = walkInYesterday(admin, null, member, petName);
         walkInYesterday(admin, operator, member, petName);
 
         saveSetting(admin, true);
@@ -179,18 +180,16 @@ class PointsSwitchTest extends IntegrationTestBase {
             assertThat(entry.getActorUsername()).isEqualTo(admin.getUsername());
             assertThat(entry.getDetail()).isEqualTo("員工積分與獎金：不使用 → 使用");
         });
-        Long today = walkIn(admin, null, member, petName).getId();
+        WalkInOrderResponse today = walkIn(admin, null, member, petName);
         assertThat(pendingOperatorMatrixService.buildWalkInMatrix()).extracting(PendingOperatorMatrixResponse::getCode)
-                .contains("現場單#" + today).doesNotContain("現場單#" + before);
+                .contains("現場單#" + today.getId()).doesNotContain("現場單#" + before.getId());
         assertThat(walkInOrderOperatorService.operatorPointsReport())
                 .noneMatch(row -> operator.getName().equals(row.getOperator()));
 
-        Long oldItem = walkInOrderService.getById(before).getItems().get(0).getItemId();
-        Long newItem = walkInOrderService.getById(today).getItems().get(0).getItemId();
-        walkInOrderOperatorService.fillOperator(oldItem, operator.getId());
-        walkInOrderOperatorService.fillOperator(newItem, operator.getId());
-        assertThat(performanceRecordRepository.findByWalkInOrderId(before)).isEmpty();
-        assertThat(performanceRecordRepository.findByWalkInOrderId(today))
+        walkInOrderOperatorService.fillOperator(before.getItems().get(0).getItemId(), operator.getId());
+        walkInOrderOperatorService.fillOperator(today.getItems().get(0).getItemId(), operator.getId());
+        assertThat(performanceRecordRepository.findByWalkInOrderId(before.getId())).isEmpty();
+        assertThat(performanceRecordRepository.findByWalkInOrderId(today.getId()))
                 .anySatisfy(r -> assertThat(r.getStaff().getId()).isEqualTo(operator.getId()));
     }
 
@@ -222,13 +221,19 @@ class PointsSwitchTest extends IntegrationTestBase {
                 .status(status).serviceEndedDone(ended).finalCheckDone(false).build());
     }
 
-    private WalkInOrder walkInYesterday(User creator, User operator, User member, String petName) {
-        WalkInOrder order = walkIn(creator, operator, member, petName);
-        order.setCreatedAt(LocalDateTime.now().minusDays(1));
-        return walkInOrderRepository.save(order);
+    private WalkInOrder saved(WalkInOrderResponse created) {
+        return walkInOrderRepository.findById(created.getId()).orElseThrow();
     }
 
-    private WalkInOrder walkIn(User creator, User operator, User member, String petName) {
+    private WalkInOrderResponse walkInYesterday(User creator, User operator, User member, String petName) {
+        WalkInOrderResponse created = walkIn(creator, operator, member, petName);
+        WalkInOrder order = saved(created);
+        order.setCreatedAt(LocalDateTime.now().minusDays(1));
+        walkInOrderRepository.save(order);
+        return created;
+    }
+
+    private WalkInOrderResponse walkIn(User creator, User operator, User member, String petName) {
         String code = "P" + UUID.randomUUID().toString().substring(0, 8);
         groomingItemRepository.save(GroomingItem.builder().itemCode(code).name("開關測試項目" + code).price(800.0)
                 .points(3.0).performanceCategory(PerformanceCategory.BATH_SMALL).discountEligible(true).build());
@@ -240,6 +245,6 @@ class PointsSwitchTest extends IntegrationTestBase {
         req.setPetName(petName);
         req.setItems(new ArrayList<>(List.of(line)));
         req.setRetailItems(new ArrayList<>());
-        return walkInOrderRepository.findById(walkInOrderService.create(req, creator.getUsername()).getId()).orElseThrow();
+        return walkInOrderService.create(req, creator.getUsername());
     }
 }
