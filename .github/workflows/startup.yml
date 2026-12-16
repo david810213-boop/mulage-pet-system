@@ -65,6 +65,9 @@ jobs:
           bash .github/scripts/wait-migrated.sh current.log
           curl -fsS http://127.0.0.1:8082/liff/store-config.js | tee existing.js
           grep -q '"configured":true' existing.js && grep -q '慕沐村' existing.js
+          # 有自己店規的通知文案也要寫入
+          saved=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM message_template')
+          if [ "$saved" != 2 ]; then echo "::error::既有店家的通知文案應該有 2 則，實際 $saved 則"; exit 1; fi
       - name: 啟動新店（全新資料庫）
         run: |
           mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE petdb_new'
@@ -76,6 +79,19 @@ jobs:
           grep -q '"configured":false' new-store.js
           if grep -qE '慕沐村|Mulage|[0-9]{10}-' new-store.js; then echo '::error::新店出現了其他店家的資料'; exit 1; fi
           curl -fsS http://127.0.0.1:8083/auth/login | grep '<title>'
+      - name: 新店升級（已經有管理員帳號）
+        run: |
+          # 新店部署後就有管理員帳號，之後的遷移檔仍然不能寫入既有店家的規則；把 V101 之後的紀錄刪掉，重跑一次
+          fuser -k 8083/tcp
+          mysql -h 127.0.0.1 -uroot -proot petdb_new -e "
+            DELETE FROM flyway_schema_history WHERE CAST(version AS UNSIGNED) > 100;
+            SELECT COUNT(*) AS admins FROM users"
+          DB_NAME=petdb_new SERVER_PORT=8084 nohup java -jar target/*jar > new-store-upgrade.log 2>&1 &
+          bash .github/scripts/wait-healthy.sh 8084 new-store-upgrade.log
+          bash .github/scripts/wait-migrated.sh new-store-upgrade.log
+          grep -q '本次啟動執行了' new-store-upgrade.log
+          saved=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne 'SELECT COUNT(*) FROM message_template')
+          if [ "$saved" != 0 ]; then echo "::error::新店升級後被寫入既有店家的通知文案"; exit 1; fi
       - name: Log
         if: always()
         run: grep -nE 'ERROR|WARN|Started|Caused by|FAILED' current.log | cut -c1-300 | tail -60; echo ------; tail -60 current.log | cut -c1-300

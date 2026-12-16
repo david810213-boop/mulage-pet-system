@@ -44,7 +44,7 @@ public class StoreProfileService {
     private static final StoreInfo NOT_CONFIGURED = StoreInfo.builder()
             .shortName("寵物美容").displayName("寵物美容管理系統").legalName("寵物美容")
             .openingTime(BusinessHours.DEFAULT_OPENING).closingTime(BusinessHours.DEFAULT_CLOSING)
-            .lastPickupTime(BusinessHours.DEFAULT_LAST_PICKUP)
+            .lastPickupTime(BusinessHours.DEFAULT_LAST_PICKUP).pickupHours(BusinessHours.DEFAULT_PICKUP_HOURS)
             .liffIds(Map.of())
             .build();
 
@@ -88,6 +88,7 @@ public class StoreProfileService {
         form.setOpeningTime(info.getOpeningTime());
         form.setClosingTime(info.getClosingTime());
         form.setLastPickupTime(info.getLastPickupTime());
+        form.setPickupHours(info.getPickupHours());
         if (!info.isConfigured()) {
             return form;
         }
@@ -129,6 +130,7 @@ public class StoreProfileService {
             change(changes, "開始營業", p.getOpeningTime(), form.getOpeningTime(), p::setOpeningTime);
             change(changes, "打烊", p.getClosingTime(), form.getClosingTime(), p::setClosingTime);
             change(changes, "最後接回", p.getLastPickupTime(), form.getLastPickupTime(), p::setLastPickupTime);
+            change(changes, "完成後幾小時內接回", p.getPickupHours(), form.getPickupHours(), p::setPickupHours);
             change(changes, "洗澡最後送到", p.getLastBathDropoffTime(), form.getLastBathDropoffTime(),
                     p::setLastBathDropoffTime);
             change(changes, "剪毛最後送到", p.getLastHaircutDropoffTime(), form.getLastHaircutDropoffTime(),
@@ -296,6 +298,7 @@ public class StoreProfileService {
                 .phone(p.getPhone()).address(p.getAddress())
                 .lineOfficialId(p.getLineOfficialId()).websiteUrl(p.getWebsiteUrl())
                 .openingTime(p.getOpeningTime()).closingTime(p.getClosingTime()).lastPickupTime(p.getLastPickupTime())
+                .pickupHours(p.getPickupHours())
                 .lastBathDropoffTime(p.getLastBathDropoffTime()).lastHaircutDropoffTime(p.getLastHaircutDropoffTime())
                 .logoUrl(p.getLogoUrl()).iconUrl(p.getIconUrl()).themeColor(p.getThemeColor())
                 .liffIds(Map.copyOf(p.getLiffIds()))

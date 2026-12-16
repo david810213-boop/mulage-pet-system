@@ -1,40 +1,55 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.dto.StoreInfo;
+import com.petgrooming.pet_system.enums.MessageVariable;
+import com.petgrooming.pet_system.enums.NotificationType;
+import com.petgrooming.pet_system.model.User;
 import java.time.LocalTime;
+import java.util.EnumMap;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
 /**
- * 「美容完成，請來接寶貝」的 LINE 通知文字，預約與現場單共用同一份模板。
- * 一般請家長 2 小時內接回；但 2 小時後已經超過店家設定的最後接回時間時，
- * 改成請家長在那個時間前接回，已經過了就請家長盡快接回。
- * 裝飾符號用 Java Unicode 逃逸序列寫，避免存檔時位元組被弄壞（見 CLAUDE.md 第四節）。
+ * 「美容完成，請來接寶貝」的 LINE 通知，預約與現場單共用。
+ * 一般請家長在店家設定的時數內接回；但那時候已經超過最後接回時間時，
+ * 改成請家長在最後接回時間前接回，已經過了就請家長盡快接回。
  */
-public final class PickupNotice {
+@Component
+@RequiredArgsConstructor
+public class PickupNotice {
 
-    static final int PICKUP_HOURS = 2;
+    private final LineNotifier lineNotifier;
+    private final StoreProfileService storeProfileService;
 
-    private PickupNotice() {
+    public void send(User customer, String petName) {
+        StoreInfo store = storeProfileService.current();
+        lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, customer,
+                values(petName, LocalTime.now(), store.getLastPickupTime(), store.getPickupHours()));
     }
 
-    public static String text(String petName, LocalTime finishedAt, LocalTime lastPickup) {
-        return String.format(
-                "【慕沐村 Mulage pet】%n"
-                        + "\ud80c\udc83 \u2726 美容完成 \u2726 \ud80c\udc83%n"
-                        + "%s的美容服務完成囉 \u025e%n"
-                        + "再麻煩家長於 %s%n"
-                        + "前來接寶貝回家 \u2661",
-                petName, deadlinePhrase(finishedAt, lastPickup));
+    static Map<MessageVariable, String> values(String petName, LocalTime finishedAt, LocalTime lastPickup,
+                                               int pickupHours) {
+        Map<MessageVariable, String> values = new EnumMap<>(MessageVariable.class);
+        values.put(MessageVariable.PET_NAME, petName);
+        values.put(MessageVariable.PICKUP_DEADLINE, deadlinePhrase(finishedAt, lastPickup, pickupHours));
+        return values;
     }
 
-    static String deadlinePhrase(LocalTime finishedAt, LocalTime last) {
+    static String deadlinePhrase(LocalTime finishedAt, LocalTime last, int pickupHours) {
         if (!finishedAt.isBefore(last)) {
             return "收到通知後盡快";
         }
-        // 用分鐘比較，避免加 2 小時跨過午夜後時間反而變小
+        // 用分鐘比較，避免加上時數跨過午夜後時間反而變小
         int finishedMinutes = finishedAt.getHour() * 60 + finishedAt.getMinute();
         int lastMinutes = last.getHour() * 60 + last.getMinute();
-        if (finishedMinutes + PICKUP_HOURS * 60 <= lastMinutes) {
-            return PICKUP_HOURS + " 小時內";
+        if (finishedMinutes + pickupHours * 60 <= lastMinutes) {
+            return withinHours(pickupHours);
         }
         return "今天 " + last + " 前";
+    }
+
+    static String withinHours(int hours) {
+        return hours + " 小時內";
     }
 }

@@ -29,6 +29,8 @@ public class StoreInfo {
     LocalTime openingTime;
     LocalTime closingTime;
     LocalTime lastPickupTime;
+    /** 美容完成後，請家長幾小時內接回。 */
+    int pickupHours;
     LocalTime lastBathDropoffTime;
     LocalTime lastHaircutDropoffTime;
 

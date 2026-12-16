@@ -47,7 +47,7 @@
               <div class="sp-field">
                 <label for="displayName">顯示名稱 <span class="sp-req">*</span></label>
                 <input type="text" id="displayName" name="displayName" maxlength="60" required th:value="${form.displayName}" />
-                <div class="sp-hint">用在網頁標題，通常是中文加英文店名</div>
+                <div class="sp-hint">用在網頁標題與 LINE 通知開頭，通常是中文加英文店名</div>
               </div>
               <div class="sp-field">
                 <label for="legalName">正式名稱 <span class="sp-req">*</span></label>
@@ -98,6 +98,11 @@
                 <input type="time" id="lastPickupTime" name="lastPickupTime" required
                        th:value="${form.lastPickupTime != null ? #temporals.format(form.lastPickupTime, 'HH:mm') : ''}" />
                 <div class="sp-hint">「請來接」通知會請家長在這個時間前接回</div>
+              </div>
+              <div class="sp-field">
+                <label for="pickupHours">完成後幾小時內接回 <span class="sp-req">*</span></label>
+                <input type="number" id="pickupHours" name="pickupHours" min="1" max="12" step="1" required th:value="${form.pickupHours}" />
+                <div class="sp-hint">用在「請來接」與預約確認通知；完成得晚時，以最後接回時間為準</div>
               </div>
               <div class="sp-field">
                 <label for="lastBathDropoffTime">洗澡最晚幾點送到</label>

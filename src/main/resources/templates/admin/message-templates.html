@@ -1,0 +1,149 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('通知文案')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 980px">
+        <style>
+          .mt { padding: 0; margin-bottom: 12px; overflow: hidden; scroll-margin-top: 80px; }
+          .mt > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 14px 18px; cursor: pointer; list-style: none; }
+          .mt > summary::-webkit-details-marker { display: none; }
+          .mt > summary::before { content: "▸"; color: var(--brown-light); }
+          .mt[open] > summary::before { content: "▾"; }
+          .mt-name { font-weight: 600; color: var(--brown-dark); }
+          .mt-desc { flex-basis: 100%; font-size: 13px; color: var(--brown-light); padding-left: 22px; }
+          .mt-tag { font-size: 12px; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; color: var(--brown-light); }
+          .mt form { padding: 4px 18px 18px; }
+          .mt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px 18px; }
+          .mt-label { display: block; font-size: 14px; font-weight: 600; color: var(--brown-dark); margin-bottom: 4px; }
+          .mt textarea { width: 100%; min-height: 260px; margin: 0; font-size: 14px; line-height: 1.6; resize: vertical; }
+          .mt-vars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+          .mt-var { font-size: 13px; padding: 6px 10px; border: 1px solid var(--cream-300); border-radius: 8px; background: #fff; color: var(--brown-dark); cursor: pointer; }
+          .mt-var code { font-size: 12px; color: var(--brown-light); }
+          .mt-preview { background: #8cabd9; border-radius: 10px; padding: 14px; }
+          .mt-bubble { background: #fff; color: #111; border-radius: 14px; padding: 10px 13px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+          .mt-problem { font-size: 13px; color: #c62828; margin-top: 8px; min-height: 1.4em; }
+          .mt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+          .mt-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 0 0 1.25rem; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap: 8px; margin-bottom:1rem;">
+          <h2 style="margin: 0">✏️ 通知文案</h2>
+          <a th:href="@{/admin/notification-settings}" class="btn">← LINE 通知設定</a>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}" role="alert"></div>
+
+        <p class="mt-hint">
+          修改系統自動發給顧客的 LINE 文字，存檔後下一則通知就會使用。<b>{大括號}</b>裡的是變數，發送時會換成實際內容；只放一個變數的那一行，沒有內容時整行不會出現。店名、營業時間等店家資料到<a th:href="@{/admin/store-profile}">店家設定</a>修改。
+        </p>
+
+        <details class="card mt" th:each="t : ${templates}" th:id="${t.type.name()}" th:open="${t.type == openType}">
+          <summary>
+            <span class="mt-name" th:text="${t.type.label}">預約已確認</span>
+            <span class="mt-tag" th:if="${t.customized}">已自訂</span>
+            <span class="mt-tag" th:unless="${t.enabled}">目前關閉，不會發送</span>
+            <span class="mt-desc" th:text="${t.type.description}"></span>
+          </summary>
+          <form method="post" th:action="@{/admin/message-templates}" data-mt-form
+                th:attr="data-preview-url=@{/api/admin/message-templates/{type}/preview(type=${t.type.name()})},data-default=${t.defaultBody}">
+            <input type="hidden" name="type" th:value="${t.type.name()}" />
+            <div class="mt-grid">
+              <div>
+                <label class="mt-label" th:for="|body-${t.type.name()}|">文字內容</label>
+                <textarea th:id="|body-${t.type.name()}|" name="body" maxlength="2000" required spellcheck="false" data-mt-body
+                          th:text="${rejectedBody != null and t.type == openType} ? ${rejectedBody} : ${t.body}"></textarea>
+                <div class="mt-vars" role="group" aria-label="插入變數">
+                  <button type="button" class="mt-var" th:each="v : ${t.variables}" th:attr="data-mt-insert=${v.placeholder}">
+                    <span th:text="${v.label}">毛孩名字</span> <code th:text="${v.placeholder}">{petName}</code>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div class="mt-label">預覽（範例內容）</div>
+                <div class="mt-preview"><div class="mt-bubble" data-mt-preview th:text="${t.preview.text}"></div></div>
+                <div class="mt-problem" data-mt-problem aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="mt-actions">
+              <button type="submit" class="btn btn-primary">儲存這一則</button>
+              <button type="button" class="btn" data-mt-reset>換成系統預設文字</button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var submitting = null;
+
+        document.querySelectorAll("[data-mt-form]").forEach(function (form) {
+          var body = form.querySelector("[data-mt-body]");
+          var bubble = form.querySelector("[data-mt-preview]");
+          var problem = form.querySelector("[data-mt-problem]");
+          var timer = null;
+          var latest = 0;
+
+          function refresh() {
+            var current = ++latest;
+            fetch(form.dataset.previewUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ body: body.value })
+            }).then(function (res) {
+              return res.text().then(function (text) {
+                var data;
+                try { data = JSON.parse(text); } catch (e) { data = {}; }
+                if (!res.ok) throw new Error(data.message || "預覽失敗，請重新整理頁面");
+                return data;
+              });
+            }).then(function (data) {
+              // 打字較快時，先送出的預覽可能比較晚回來
+              if (current !== latest) return;
+              bubble.textContent = data.text;
+              problem.textContent = data.problem || "";
+            }).catch(function (e) {
+              if (current === latest) problem.textContent = e.message;
+            });
+          }
+
+          function schedule() {
+            clearTimeout(timer);
+            timer = setTimeout(refresh, 300);
+          }
+
+          body.addEventListener("input", schedule);
+          form.querySelectorAll("[data-mt-insert]").forEach(function (button) {
+            button.addEventListener("click", function () {
+              body.setRangeText(button.dataset.mtInsert, body.selectionStart, body.selectionEnd, "end");
+              body.focus();
+              schedule();
+            });
+          });
+          form.querySelector("[data-mt-reset]").addEventListener("click", function () {
+            if (!confirm("要把輸入框換成系統預設的文字嗎？按「儲存這一則」才會生效。")) return;
+            body.value = form.dataset.default;
+            schedule();
+          });
+          form.addEventListener("submit", function () { submitting = form; });
+          // 儲存被退回時，輸入框是剛才打的內容，預覽要跟著更新
+          if (form.closest(".mt").open && document.querySelector(".alert-error")) refresh();
+        });
+
+        // 一次只會儲存一則，提醒其他改到一半的還沒存
+        window.addEventListener("beforeunload", function (event) {
+          var unsaved = Array.prototype.some.call(document.querySelectorAll("[data-mt-form]"), function (form) {
+            var body = form.querySelector("[data-mt-body]");
+            return form !== submitting && body.value !== body.defaultValue;
+          });
+          if (unsaved) event.preventDefault();
+        });
+
+        var opened = document.querySelector(".mt[open]");
+        if (opened) opened.scrollIntoView();
+      })();
+    </script>
+  </body>
+</html>

@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.enums.MessageVariable;
 import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.DepositPayment;
@@ -19,7 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 預約的 LINE 通知：新預約通知店家與員工、預約確認通知、前一天提醒（每天 19:00 排程）。
@@ -28,6 +31,9 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class AppointmentNotificationService {
+
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("M/d");
+    private static final DateTimeFormatter DUE_FMT = DateTimeFormatter.ofPattern("M/d HH:mm");
 
     private final AppointmentRepository appointmentRepository;
     private final NotificationService notificationService;
@@ -88,32 +94,22 @@ public class AppointmentNotificationService {
         if (!LocalDateTime.of(a.getDate(), a.getStartTime()).isAfter(LocalDateTime.now())) {
             return;
         }
-        lineNotifier.toCustomer(NotificationType.STORE_CANCELLED, a.getUser(), String.format(
-                "【慕沐村 Mulage pet】%n%s %s %s 的預約已%s取消。%n如需重新預約或有任何疑問，歡迎聯繫官方 LINE 客服。",
-                a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime(),
-                storeCause ? "因店家因素" : ""));
+        Map<MessageVariable, String> values = valuesOf(a);
+        values.put(MessageVariable.CANCEL_CAUSE, storeCause ? "因店家因素" : "");
+        lineNotifier.toCustomer(NotificationType.STORE_CANCELLED, a.getUser(), values);
     }
 
     void sendRescheduled(Appointment a) {
-        lineNotifier.toCustomer(NotificationType.RESCHEDULED, a.getUser(), String.format(
-                "【慕沐村 Mulage pet】%n%s的預約已改期為 %s %s%n已付的訂金將保留至新的預約日期。",
-                a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime()));
+        lineNotifier.toCustomer(NotificationType.RESCHEDULED, a.getUser(), valuesOf(a));
     }
 
     // ── 預約訂金 ──────────────────────────────────────────────────────
 
-    private static final DateTimeFormatter DUE_FMT = DateTimeFormatter.ofPattern("M/d HH:mm");
-
     void sendDepositRequest(Appointment a, int amount) {
-        lineNotifier.toCustomer(NotificationType.DEPOSIT_REQUESTED, a.getUser(), String.format(
-                "【慕沐村 Mulage pet】%n" +
-                        "已收到%s %s %s 的預約申請。%n" +
-                        "依預約須知，本次預約需預付訂金 NT$%d，%n" +
-                        "請於 %s 前完成匯款，並在「我的預約」填寫匯款帳號後五碼。%n" +
-                        "確認收到訂金後，預約即成立；逾期未付款，預約將自動取消。%n" +
-                        "訂金將於當日服務結帳時折抵消費金額。",
-                a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime(),
-                amount, a.getDepositDueAt() == null ? "期限" : a.getDepositDueAt().format(DUE_FMT)));
+        Map<MessageVariable, String> values = valuesOf(a);
+        values.put(MessageVariable.DEPOSIT_AMOUNT, String.valueOf(amount));
+        values.put(MessageVariable.DEPOSIT_DUE, a.getDepositDueAt() == null ? "期限" : a.getDepositDueAt().format(DUE_FMT));
+        lineNotifier.toCustomer(NotificationType.DEPOSIT_REQUESTED, a.getUser(), values);
     }
 
     void notifyStaffDepositSubmitted(DepositPayment p) {
@@ -123,57 +119,21 @@ public class AppointmentNotificationService {
     }
 
     void sendDepositRejected(DepositPayment p) {
-        lineNotifier.toCustomer(NotificationType.DEPOSIT_REJECTED, p.getUser(), String.format(
-                "【慕沐村 Mulage pet】%n%s 預約的訂金匯款核對未通過%s。%n請確認匯款資訊後重新填寫，或聯繫官方 LINE 客服。",
-                p.getAppointmentDate().format(DateTimeFormatter.ofPattern("M/d")),
-                p.getRejectReason() == null ? "" : "：" + p.getRejectReason()));
+        Map<MessageVariable, String> values = dateValues(p.getAppointmentDate());
+        values.put(MessageVariable.REJECT_REASON, p.getRejectReason() == null ? "" : "：" + p.getRejectReason());
+        lineNotifier.toCustomer(NotificationType.DEPOSIT_REJECTED, p.getUser(), values);
     }
 
     void sendDepositExpired(Appointment a) {
-        lineNotifier.toCustomer(NotificationType.DEPOSIT_EXPIRED, a.getUser(), String.format(
-                "【慕沐村 Mulage pet】%n%s %s %s 的預約因未於期限內收到訂金，已自動取消。%n如仍需預約，歡迎重新預約或聯繫官方 LINE 客服。",
-                a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime()));
+        lineNotifier.toCustomer(NotificationType.DEPOSIT_EXPIRED, a.getUser(), valuesOf(a));
         lineNotifier.toStaff(NotificationType.STAFF_DEPOSIT_EXPIRED, String.format(
                 "【逾期未付訂金，已自動取消】%s%n時間：%s %s%n顧客：%s",
                 a.getPetName(), a.getDate(), a.getStartTime(), a.getUser().getName()));
     }
 
-
-    // 預約確認通知（文案由店家指定），供「店家點確認」與「當日臨時預約自動確認」共用。
-    // 裝飾符號一律用 Java Unicode 逃逸序列寫（見 CLAUDE.md 第四節），不要直接貼符號，連註解裡也不要放。
+    /** 預約確認通知，供「店家點確認」與「當日臨時預約自動確認」共用。 */
     void sendConfirmedNotify(Appointment saved) {
-        String dateStr = saved.getDate().format(DateTimeFormatter.ofPattern("M/d"));
-        // 店家關掉前一天提醒時，不能再承諾會提醒
-        String reminderLine = notificationSettingService.isEnabled(NotificationType.TOMORROW_REMINDER)
-                ? "預約前一天將再次傳送訊息提醒您\n" : "";
-        String notifyText = String.format(
-                "【慕沐村 Mulage pet】%n" +
-                        "\u3014\u2713 預約確認\u3015%n" +
-                        "%s  %s%n" +
-                        "%s的美容預約已確認 \u2661%n%n" +
-                        "\u23f0 預約提醒%n" +
-                        "%s" +
-                        "如24小時內臨時取消，下次預約將收取部分訂金 !%n%n" +
-                        "\ud80c\udc83 預約時間%n" +
-                        "\u30fb狗狗最早可於預約時間前 30 分鐘抵達%n" +
-                        "\u30fb遲到超過 20 分鐘，將自動取消當日預約，並視同臨時取消%n" +
-                        "\u30fb本店採全預約制，如需改期請提前告知%n%n" +
-                        "\u2302 接回時間%n" +
-                        "美容完成後請於 2 小時內接回%n" +
-                        "逾時將酌收一次性延遲服務費$200%n" +
-                        "如有特殊情況，請提前與我們詢問\u025e%n%n" +
-                        "\u0b68\u0b67 取消／異動%n" +
-                        "已付訂金的預約，預約前72小時以上取消退還全額、72小時內退還50%%、24小時內恕不退還；未赴約訂金恕不退還。%n" +
-                        "會員臨時取消，當次取消費用（美容費用30%%）將直接由儲值金扣除。%n%n" +
-                        "\ud83d\udc3e 美容小提醒%n" +
-                        "\u30fb腳底毛皆採平剃，如有特殊需求請提前告知%n" +
-                        "\u30fb為確保毛孩安全，現場採門禁管理，恕不開放家長等候%n%n" +
-                        "\u2726 營業時間%n" +
-                        "最後接狗／貓時間為 19:30%n%n" +
-                        "感謝家長的配合與理解%n" +
-                        "期待與您和寶貝們相見\u2661",
-                dateStr, saved.getStartTime(), saved.getPetName(), reminderLine);
-        lineNotifier.toCustomer(NotificationType.BOOKING_CONFIRMED, saved.getUser(), notifyText);
+        lineNotifier.toCustomer(NotificationType.BOOKING_CONFIRMED, saved.getUser(), valuesOf(saved));
     }
 
     // ── 每天 19:00 自動掃描「隔天」預約，發送前一日提醒 ─────────────
@@ -200,26 +160,26 @@ public class AppointmentNotificationService {
         }
 
         for (Appointment appointment : targets) {
-            String reminderText = buildReminderText(appointment);
-            lineNotifier.toCustomer(NotificationType.TOMORROW_REMINDER, appointment.getUser(), reminderText);
+            lineNotifier.toCustomer(NotificationType.TOMORROW_REMINDER, appointment.getUser(), valuesOf(appointment));
             appointment.setReminderSent(true);
             appointmentRepository.save(appointment);
         }
         log.info("[需求13-前日提醒] 已處理 {} 筆 {} 的預約提醒", targets.size(), tomorrow);
     }
 
-    // 前一天預約提醒（文案由店家指定，含寵物名字）。
-    // 裝飾符號一律用 Java Unicode 逃逸序列寫（見 CLAUDE.md 第四節），不要直接貼符號，連註解裡也不要放。
-    private String buildReminderText(Appointment appointment) {
-        return String.format(
-                "【慕沐村 Mulage pet】%n" +
-                        "\ud83d\udd14預約提醒 \ud83d\udd14%n" +
-                        "***明天 %s %s%n" +
-                        "%s有預約洗香香 \ud80c\ude12\ud80c\udff8%n" +
-                        "\ud83d\ude97開車前來的家長%n" +
-                        "可於社區大門外短暫停靠接送%n" +
-                        "請勿停放於「車道出入口」%n" +
-                        "明天見 \u029a",
-                appointment.getDate(), appointment.getStartTime(), appointment.getPetName());
+    // ── 文案變數 ──────────────────────────────────────────────────────
+
+    private static Map<MessageVariable, String> valuesOf(Appointment a) {
+        Map<MessageVariable, String> values = dateValues(a.getDate());
+        values.put(MessageVariable.PET_NAME, a.getPetName());
+        values.put(MessageVariable.TIME, String.valueOf(a.getStartTime()));
+        return values;
+    }
+
+    private static Map<MessageVariable, String> dateValues(LocalDate date) {
+        Map<MessageVariable, String> values = new EnumMap<>(MessageVariable.class);
+        values.put(MessageVariable.DATE, date.format(DATE_FMT));
+        values.put(MessageVariable.FULL_DATE, date.toString());
+        return values;
     }
 }

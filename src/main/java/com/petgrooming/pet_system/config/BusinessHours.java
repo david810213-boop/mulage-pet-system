@@ -22,6 +22,9 @@ public final class BusinessHours {
 
     public static final LocalTime DEFAULT_LAST_PICKUP = LocalTime.of(19, 30);
 
+    /** 美容完成後，請家長幾小時內接回。 */
+    public static final int DEFAULT_PICKUP_HOURS = 2;
+
     /**
      * 每個時段格線的長度（分鐘）。30 分鐘一格，讓店家可以用「預設時段容量範本」
      * 對每個 30 分鐘區間分別設定可接組數。
