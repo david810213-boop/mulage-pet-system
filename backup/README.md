@@ -57,21 +57,35 @@ rclone config show gdrive
 
 4. 部署完成後，到服務的 **Cron Runs** 按 **Run now**（或在已 `railway link` 的資料夾執行 `railway cron run --service db-backup`）手動跑一次。Log 最後出現「完成」，雲端硬碟 `mulage-db-backup` 出現 `mulage-日期-時間.sql.gz.enc` 就成功
 
-## 四、還原測試（第一次設定完一定要做一次）
+## 四、還原演練（第一次設定完一定要做，之後每季一次）
 
-從雲端硬碟下載一份備份，用 Git Bash：
+備份沒有實際還原過，就不能確定救得回來。
+
+1. 從雲端硬碟 `mulage-db-backup` 下載最新一份 `mulage-日期-時間.sql.gz.enc`
+2. 確認 Docker 的 `pet-mysql` 容器正在執行
+3. 在專案資料夾開 **Git Bash**，執行（檔案路徑換成剛下載的）：
 
 ```bash
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass 'pass:你的BACKUP_PASSPHRASE' \
-  -in mulage-20261120-0300.sql.gz.enc | gunzip > restore.sql
-
-# 還原到本機 Docker 的另一個資料庫，不要蓋掉 petdb
-docker exec -i pet-mysql mysql -uroot -p你的本機密碼 -e "CREATE DATABASE restore_test CHARACTER SET utf8mb4"
-docker exec -i pet-mysql mysql -uroot -p你的本機密碼 restore_test < restore.sql
-docker exec -i pet-mysql mysql -uroot -p你的本機密碼 restore_test -e "SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM grooming_items;"
+bash backup/restore-drill.sh ~/Downloads/mulage-20261216-0300.sql.gz.enc
 ```
 
-筆數跟正式站一致就代表備份可用。測完 `DROP DATABASE restore_test;`，並刪掉電腦上解密出來的 `restore.sql`（裡面有顧客個資）。
+4. 依提示輸入備份加密密碼（`BACKUP_PASSPHRASE`）與本機 MySQL 的 root 密碼。腳本會把備份匯入本機的 `restore_test` 資料庫，不會動到 `petdb`，也不會連到正式站
+5. 把列出的數字跟正式站畫面核對。備份是台北 03:00 的資料，當天新增的不會在裡面：
+
+| 項目 | 到正式站哪裡看 |
+| :---- | :---- |
+| 會員數 | 會員管理 → 會員信息，最上方「總會員」 |
+| 毛孩數 | 會員管理 → 寵物信息管理；備份的數字含已刪除的毛孩，會等於或略多於畫面 |
+| 儲值金餘額合計 | 目前沒有合計畫面，先確認不是 0、數量級合理；預收款報表上線後改跟報表核對 |
+| 最後一筆操作紀錄 | 後台管理 → 操作紀錄，應該是備份前一天晚上 |
+
+6. 核對完按 Enter，腳本會刪除 `restore_test`。最後刪掉下載的備份檔，並在下表記一筆
+
+看到「密碼不對，或檔案下載不完整」時，先重新下載，再確認密碼；密碼遺失的話任何一份備份都解不開。
+
+| 演練日期 | 備份檔日期 | 結果 | 操作人 |
+| :---- | :---- | :---- | :---- |
+| （尚未演練） | | | |
 
 ## 五、日常確認
 
