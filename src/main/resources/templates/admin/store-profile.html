@@ -110,7 +110,7 @@
                        th:value="${form.lastHaircutDropoffTime != null ? #temporals.format(form.lastHaircutDropoffTime, 'HH:mm') : ''}" />
               </div>
             </div>
-            <p class="sp-hint" style="margin-bottom: 0">
+            <p class="sp-hint" style="margin: 12px 0 0">
               開始營業到打烊之間，每 30 分鐘是一個預約時段。改了時間後，請到
               <a href="/appointments/slots-manage">時段管理</a> 確認新增時段可接的數量；已經成立的預約不受影響。<br />
               「最晚幾點送到」只會顯示在顧客的預約頁，不會擋預約；沒有規定就留空。
@@ -124,7 +124,7 @@
               <input type="text" id="themeColor" name="themeColor" maxlength="7" placeholder="#3a4d3f" style="max-width: 140px; margin: 0"
                      aria-label="主色色碼" spellcheck="false" th:value="${form.themeColor}" />
             </div>
-            <p class="sp-hint" style="margin-bottom: 0">用在標題列與主要按鈕，上面會放白字，請選深色。留空就用系統預設配色。</p>
+            <p class="sp-hint" style="margin: 12px 0 0">用在標題列與主要按鈕，上面會放白字，請選深色。留空就用系統預設配色。</p>
           </div>
 
           <div class="card" style="margin-bottom: 1.25rem">
@@ -132,7 +132,7 @@
             <div class="sp-grid">
               <div class="sp-field sp-wide">
                 <label for="websiteUrl">系統網址</label>
-                <input type="url" id="websiteUrl" name="websiteUrl" maxlength="190" placeholder="https://example.com" th:value="${form.websiteUrl}" />
+                <input type="text" inputmode="url" id="websiteUrl" name="websiteUrl" maxlength="190" placeholder="https://example.com" th:value="${form.websiteUrl}" />
               </div>
               <div class="sp-field" th:each="p : ${liffPages}">
                 <label th:for="|liff-${p.name()}|" th:text="${p.label}">會員首頁</label>
@@ -141,7 +141,7 @@
                 <div class="sp-path" th:attr="data-liff-path=${p.path}" th:text="${'Endpoint URL：' + (form.websiteUrl ?: '') + p.path}"></div>
               </div>
             </div>
-            <p class="sp-hint" style="margin-bottom: 0">
+            <p class="sp-hint" style="margin: 12px 0 0">
               在 LINE Developers 的 LINE Login 頻道裡，每一頁各建一個 LIFF，Endpoint URL 填上面顯示的網址，再把 LIFF ID 貼回來。
               9 個 LIFF 要在同一個頻道底下。填錯時顧客會打不開頁面，存檔後請用手機 LINE 各開一次確認。
             </p>
