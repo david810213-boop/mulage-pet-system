@@ -1,0 +1,109 @@
+name: Security
+
+# 資安掃描：金鑰外洩、靜態程式掃描、套件漏洞。各 job 的失敗條件見 docs/資安掃描與金鑰外洩處理.md
+on:
+  push:
+    branches: [main, redesign, "refactor/**", "feature/**", "perf/**"]
+  pull_request:
+    branches: [main, redesign]
+  schedule:
+    # 每週一 UTC 19:00（台灣週二 03:00）：程式沒有變動時，也能發現新公布的漏洞
+    - cron: "0 19 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    name: 金鑰外洩掃描（Gitleaks）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 要掃完整歷史：刪掉的金鑰仍留在舊 commit 裡
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Gitleaks
+        run: |
+          curl -sSfLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz -C "${RUNNER_TEMP}" gitleaks
+
+      - name: Scan full history
+        # --redact：log 是公開的，不能把找到的金鑰原文印出來
+        run: '"${RUNNER_TEMP}/gitleaks" git . --log-opts="--all" --redact --no-banner --verbose'
+
+  semgrep:
+    name: 靜態程式掃描（Semgrep）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: pip install --quiet semgrep==1.189.0
+
+      - name: Scan
+        run: >-
+          semgrep scan --metrics=off --error --severity ERROR
+          --config p/java --config p/owasp-top-ten --config p/secrets
+
+  dependency-check:
+    name: 套件漏洞（OWASP Dependency-Check）
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Restore vulnerability database
+        id: nvd-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+
+      - name: Check dependencies
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -z "${NVD_API_KEY}" ]; then
+            echo "::notice title=Dependency-Check::尚未設定 NVD_API_KEY，漏洞資料庫更新會很慢（申請方式見 docs/資安掃描與金鑰外洩處理.md）"
+          fi
+          mvn -B -ntp dependency-check:check
+
+      - name: Save vulnerability database
+        # 掃出漏洞而失敗時也要存，下次才不用重新下載整個資料庫
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-check-report
+          path: target/dependency-check-report.*
+          retention-days: 30

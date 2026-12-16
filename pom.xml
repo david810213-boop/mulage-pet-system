@@ -285,6 +285,14 @@
 					<!-- 已清到 0 件，新增的問題會讓建置失敗 -->
 					<failOnError>true</failOnError>
 					<excludeFilterFile>config/spotbugs/exclude.xml</excludeFilterFile>
+					<!-- Find Security Bugs：SpotBugs 的資安規則外掛，有新問題同樣讓建置失敗 -->
+					<plugins>
+						<plugin>
+							<groupId>com.h3xstream.findsecbugs</groupId>
+							<artifactId>findsecbugs-plugin</artifactId>
+							<version>1.14.0</version>
+						</plugin>
+					</plugins>
 				</configuration>
 				<executions>
 					<execution>
@@ -295,6 +303,30 @@
 						</goals>
 					</execution>
 				</executions>
+			</plugin>
+			<!-- 套件已知漏洞（CVE）。更新漏洞資料庫很慢，不綁進 verify，由 security.yml 單獨執行；
+			     本機要跑：mvn dependency-check:check -->
+			<plugin>
+				<groupId>org.owasp</groupId>
+				<artifactId>dependency-check-maven</artifactId>
+				<version>13.1.0</version>
+				<configuration>
+					<failBuildOnCVSS>7</failBuildOnCVSS>
+					<skipTestScope>true</skipTestScope>
+					<nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+					<suppressionFiles>
+						<suppressionFile>config/dependency-check/suppressions.xml</suppressionFile>
+					</suppressionFiles>
+					<formats>
+						<format>HTML</format>
+						<format>JSON</format>
+					</formats>
+					<!-- 只掃 Java 套件；OSS Index 需要另外申請帳號，NVD 已涵蓋 -->
+					<ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
+					<assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
+					<nodeAnalyzerEnabled>false</nodeAnalyzerEnabled>
+					<nodeAuditAnalyzerEnabled>false</nodeAuditAnalyzerEnabled>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
