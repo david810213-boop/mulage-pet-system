@@ -267,6 +267,7 @@ public class AppointmentQueryService {
     // ── 契約副本——顧客（或店員）查看這筆預約簽署的契約紀錄 ──
     // 契約全文由前端載入 /liff/contract-body.html?version=（簽署的那一版），這裡只回傳簽署證明：
     // 版本、簽署時間、甲方簽名、乙方簽名檔、影像使用同意，以及雙方基本資料。
+    @Transactional(readOnly = true)
     public Map<String, Object> getContractRecord(Long appointmentId, String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
