@@ -63,6 +63,7 @@ public class AppointmentService {
     private final WalletService walletService; // 儲值金會員臨時取消扣款
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
     private final OnlineBookingService onlineBookingService; // 顧客線上預約開關
+    private final SignatureRecordService signatureRecordService; // 契約簽名留存
 
     // 營業時間／時段格線（共用 BusinessHours）
     private static final LocalTime OPENING = BusinessHours.OPENING;
@@ -81,6 +82,13 @@ public class AppointmentService {
      */
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username, boolean staffAssisted) {
+        return book(req, username, staffAssisted, username);
+    }
+
+    /** @param operatorUsername 實際送出的登入帳號；店員代客預約時是店員，記在契約簽名留存 */
+    @Transactional
+    public AppointmentResponse book(AppointmentRequest req, String username, boolean staffAssisted,
+                                    String operatorUsername) {
         if (!staffAssisted && !onlineBookingService.isEnabled()) {
             throw new AppointmentException(OnlineBookingService.CLOSED_MESSAGE);
         }
@@ -106,6 +114,8 @@ public class AppointmentService {
 
         Appointment saved = appointmentRepository.save(
                 newAppointment(req, user, pet, items, signature, assessment, staffAssisted));
+        signatureRecordService.recordContract(saved, operatorUsername.equals(username) ? user
+                : userRepository.findByUsername(operatorUsername).orElse(user));
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
         log.info("[預約建立] #{} 寫入完成：金額 {}，項目 {} 項，待付訂金 {}",
                 saved.getId(), saved.getTotalAmount(), items.size(), depositDue);

@@ -22,6 +22,7 @@ import com.petgrooming.pet_system.repository.GroomingNotePhotoRepository;
 import com.petgrooming.pet_system.repository.OperationLogRepository;
 import com.petgrooming.pet_system.repository.PetGroomingNoteRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
+import com.petgrooming.pet_system.repository.SignatureRecordRepository;
 import com.petgrooming.pet_system.repository.TopUpRequestRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
@@ -64,6 +65,7 @@ public class MemberPrivacyService {
     private final DepositPaymentRepository depositPaymentRepository;
     private final AssistantMessageRepository assistantMessageRepository;
     private final OperationLogRepository operationLogRepository;
+    private final SignatureRecordRepository signatureRecordRepository;
     private final PasswordEncoder passwordEncoder;
     private final CloudinaryService cloudinaryService;
     private final GoogleCalendarService googleCalendarService;
@@ -125,6 +127,9 @@ public class MemberPrivacyService {
         for (DepositPayment payment : depositPaymentRepository.findByUserId(member.getId())) {
             payment.setLastFiveDigits(null);
             payment.setRemitNote(null);
+        }
+        if (!keepSignatures) {
+            signatureRecordRepository.deleteByMemberId(member.getId());
         }
         clearMember(member, newUsername);
         userRepository.saveAndFlush(member);

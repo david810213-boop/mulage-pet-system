@@ -47,6 +47,7 @@ class MemberPrivacyServiceTest extends IntegrationTestBase {
     @Autowired private PetGroomingNoteRepository petGroomingNoteRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private OperationLogRepository operationLogRepository;
+    @Autowired private SignatureRecordService signatureRecordService;
     @Autowired private TestData testData;
     @Autowired private JwtUtils jwtUtils;
     @Autowired private WebApplicationContext context;
@@ -115,6 +116,7 @@ class MemberPrivacyServiceTest extends IntegrationTestBase {
 
         Appointment appointment = appointmentRepository.findById(appointmentId).orElseThrow();
         assertThat(appointment.getContractSignatureImage()).isNull();
+        assertThat(signatureRecordService.findByOrder("APPOINTMENT", appointmentId)).isEmpty();
         assertThat(appointment.getContractVersion()).as("契約版本與時間保留").isNotNull();
         assertThat(appointment.getContractAgreedAt()).isNotNull();
 
@@ -138,6 +140,7 @@ class MemberPrivacyServiceTest extends IntegrationTestBase {
         memberPrivacyService.anonymize(member.getUsername(), true);
         assertThat(appointmentRepository.findById(appointmentId).orElseThrow().getContractSignatureImage())
                 .isEqualTo(TestData.SIGNATURE);
+        assertThat(signatureRecordService.findByOrder("APPOINTMENT", appointmentId)).hasSize(1);
     }
 
     @Test
