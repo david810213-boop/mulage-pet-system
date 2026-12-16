@@ -1,0 +1,99 @@
+package com.petgrooming.pet_system.page;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.repository.AppointmentItemRepository;
+import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.support.IntegrationTestBase;
+import com.petgrooming.pet_system.support.TestData;
+import com.petgrooming.pet_system.support.WebLogin;
+import com.petgrooming.pet_system.utils.JwtUtils;
+import java.time.LocalTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/** 預約結帳頁的權限：編輯項目只限員工，顧客只能開自己的結帳頁。 */
+class CheckoutItemPermissionTest extends IntegrationTestBase {
+
+    @Autowired private WebApplicationContext context;
+    @Autowired private JwtUtils jwtUtils;
+    @Autowired private TestData testData;
+    @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private AppointmentItemRepository appointmentItemRepository;
+
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+    }
+
+    /** 顧客的 LINE 登入也能呼叫網頁路徑，用 Cookie 或 Bearer 登入都要擋。 */
+    @Test
+    void customersCannotEditCheckoutItems() throws Exception {
+        User customer = testData.customer();
+        Appointment own = checkedAppointment(customer);
+        String token = jwtUtils.generateToken(customer.getUsername(), customer.getRole().name());
+
+        for (String action : List.of("add-retail-item", "add-grooming-item", "add-custom-item", "remove-item")) {
+            String url = "/payments/checkout/" + own.getId() + "/" + action;
+            mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                            .param("itemId", "1").param("price", "1").param("groomingItemId", "1")
+                            .param("retailProductId", "1").param("quantity", "1").param("itemName", "測試"))
+                    .andExpect(redirectedUrl("/dashboard?error=forbidden"));
+            mvc.perform(WebLogin.as(jwtUtils, customer, post(url))
+                            .param("itemId", "1").param("price", "1").param("groomingItemId", "1")
+                            .param("retailProductId", "1").param("quantity", "1").param("itemName", "測試"))
+                    .andExpect(redirectedUrl("/dashboard?error=forbidden"));
+        }
+        assertThat(appointmentItemRepository.findByAppointmentId(own.getId())).isEmpty();
+    }
+
+    @Test
+    void staffCanStillAddAndRemoveItems() throws Exception {
+        User staff = testData.staff();
+        Appointment appointment = checkedAppointment(testData.customer());
+        String base = "/payments/checkout/" + appointment.getId();
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, post(base + "/add-custom-item"))
+                        .param("itemName", "厚毛加價").param("price", "200"))
+                .andExpect(redirectedUrl(base));
+        var items = appointmentItemRepository.findByAppointmentId(appointment.getId());
+        assertThat(items).singleElement().satisfies(item -> assertThat(item.getPrice()).isEqualTo(200));
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, post(base + "/remove-item"))
+                        .param("itemId", items.get(0).getId().toString()))
+                .andExpect(redirectedUrl(base));
+        assertThat(appointmentItemRepository.findByAppointmentId(appointment.getId())).isEmpty();
+    }
+
+    @Test
+    void customersOnlyOpenTheirOwnCheckoutPage() throws Exception {
+        User owner = testData.customer();
+        String url = "/payments/checkout/" + checkedAppointment(owner).getId();
+
+        mvc.perform(WebLogin.as(jwtUtils, testData.customer(), get(url))).andExpect(redirectedUrl("/dashboard"));
+        mvc.perform(WebLogin.as(jwtUtils, owner, get(url))).andExpect(status().isOk());
+        mvc.perform(WebLogin.as(jwtUtils, testData.staff(), get(url))).andExpect(status().isOk());
+    }
+
+    private Appointment checkedAppointment(User customer) {
+        return appointmentRepository.save(Appointment.builder()
+                .user(customer).petName(testData.dog(customer).getName()).petType("DOG")
+                .date(TestData.uniqueFutureDate()).startTime(LocalTime.NOON).endTime(LocalTime.of(14, 0))
+                .totalAmount(0).paid(false).status(AppointmentStatus.IN_PROGRESS)
+                .serviceEndedDone(true).finalCheckDone(true).build());
+    }
+}
