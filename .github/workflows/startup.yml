@@ -76,6 +76,8 @@ jobs:
           # 既有店家的菜單要原樣保留
           menu=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne "$ACTIVE_MENU")
           if [ "$menu" -lt 100 ]; then echo "::error::既有店家的服務項目被下架了，只剩 $menu 項"; exit 1; fi
+          tiers=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM member_tier_config')
+          if [ "$tiers" != 5 ]; then echo "::error::既有店家的會員卡等級應該有 5 個，實際 $tiers 個"; exit 1; fi
       - name: 啟動新店（全新資料庫）
         run: |
           mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE petdb_new'
@@ -90,6 +92,8 @@ jobs:
           # 其他店家的菜單與價格不能出現在新店
           menu=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne "$ACTIVE_MENU")
           if [ "$menu" != 0 ]; then echo "::error::新店還有 $menu 項其他店家的服務項目"; exit 1; fi
+          tiers=$(mysql -h 127.0.0.1 -uroot -proot petdb_new -Ne 'SELECT COUNT(*) FROM member_tier_config')
+          if [ "$tiers" != 0 ]; then echo "::error::新店被寫入其他店家的會員卡等級"; exit 1; fi
       - name: 新店升級（已經有管理員帳號）
         run: |
           # 新店部署後就有管理員帳號，之後的遷移檔仍然不能寫入既有店家的規則；把 V101 之後的紀錄刪掉，重跑一次

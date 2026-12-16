@@ -13,7 +13,7 @@ public class CreateTopUpRequest {
 
     @NotNull(message = "儲值金額不能為空")
     @Min(value = 1, message = "儲值金額要大於 0")
-    @Schema(description = "儲值金額，單筆最低金額依店家設定（GET /api/wallet/top-up-rules）", example = "8000")
+    @Schema(description = "儲值金額，單筆最低 5,000（預設值，店家可以調整，見 GET /api/wallet/top-up-rules）", example = "8000")
     private Integer amount;
 
     @Schema(description = "匯款帳號後五碼（核帳比對用，選填但強烈建議填）", example = "12345")
