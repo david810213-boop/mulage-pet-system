@@ -62,6 +62,11 @@ public class Transaction {
     @Builder.Default
     private int walletPortion = 0;
 
+    // 尾數折讓合計，已從實收金額扣掉。null＝結帳時不適用去尾數（含這個功能上線前的舊單），
+    // 明細反推折扣種類時靠它判斷當時有沒有去尾數
+    @Column(name = "tail_rounding")
+    private Integer tailRounding;
+
     /** 付款方式顯示文字；儲值金＋其他付款時寫成「儲值金 $X＋現金」。 */
     public String paymentLabel() {
         if (paymentMethod == null) {
