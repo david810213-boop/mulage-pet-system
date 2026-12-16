@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.service;
 import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.FinalCheckRequest;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
@@ -52,6 +53,7 @@ public class AppointmentCheckInService {
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
     private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
     private final LineNotifier lineNotifier;
+    private final FirstVisitService firstVisitService;
 
     // ── 店員開始服務：CONFIRMED → IN_PROGRESS（寵物已到店開始施作）──────────
     @Transactional
@@ -235,6 +237,12 @@ public class AppointmentCheckInService {
     // 並取得家長現場簽名確認；完成後才可進入結帳，且將該店員記為「接待送出」積分。
     @Transactional
     public AppointmentResponse finalCheck(Long appointmentId, FinalCheckRequest req, String username) {
+        return finalCheck(appointmentId, req, FirstVisitReply.NONE, username);
+    }
+
+    @Transactional
+    public AppointmentResponse finalCheck(Long appointmentId, FinalCheckRequest req, FirstVisitReply firstVisit,
+                                          String username) {
         User staff = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         if (!staff.isStaffOrAdmin()) {
@@ -266,6 +274,8 @@ public class AppointmentCheckInService {
 
         // 核對照片（選填，最多 5 張），先驗證再開始寫資料
         List<String[]> photos = groomingNotePhotoService.normalize(req.getPhotoUrls(), req.getPhotoPublicIds());
+
+        firstVisitService.confirm(appointment, firstVisit, staff);
 
         LocalDateTime now = LocalDateTime.now();
 

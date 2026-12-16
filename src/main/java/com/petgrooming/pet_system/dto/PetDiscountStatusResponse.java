@@ -27,8 +27,8 @@ public class PetDiscountStatusResponse {
 
     private Double memberDiscountRate; // 會員自己的儲值折扣率（1.0 = 沒有折扣）
 
-    private String specialDiscountLabel;    // "首次體驗優惠" / "回洗優惠" / null（都不符合）
-    private Double specialDiscountRate;     // 0.9，都不符合則為 null
+    private String specialDiscountLabel;    // 優惠名稱，或首次體驗待確認的提示；都不符合為 null
+    private Double specialDiscountRate;     // 0.9；都不符合、或首次體驗要到店確認資格時為 null
     private List<String> specialDiscountCategories; // 這個特殊優惠適用的積分分類名稱清單
     private boolean specialDiscountTierAddons;      // 這個特殊優惠也適用依體型的加購（tierAddon 項目）
 }

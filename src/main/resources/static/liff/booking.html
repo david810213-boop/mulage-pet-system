@@ -949,7 +949,9 @@
             discountNoticeEl.style.background = "#eef6ec";
             discountNoticeEl.style.borderColor = "#a9d1a0";
             discountNoticeEl.style.color = "#3d6b34";
-            discountNoticeEl.textContent = `🎉 ${daysText}目前適用「${status.specialDiscountLabel}」，服務項目已自動顯示折扣後價格 ♡`;
+            discountNoticeEl.textContent = status.specialDiscountRate
+              ? `🎉 ${daysText}目前適用「${status.specialDiscountLabel}」，服務項目已自動顯示折扣後價格 ♡`
+              : `🎉 ${status.specialDiscountLabel} ♡`; // 首次體驗要到店確認資格
           } else if (
             status &&
             typeof status.lastBathDaysAgo === "number" &&

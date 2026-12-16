@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.CancelAppointmentRequest;
 import com.petgrooming.pet_system.dto.CheckoutRequest;
@@ -27,6 +28,7 @@ import com.petgrooming.pet_system.service.BookingDepositService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileAppointmentCards;
 import com.petgrooming.pet_system.service.MobileViewHelper;
+import com.petgrooming.pet_system.service.FirstVisitService;
 import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PaymentService;
@@ -40,6 +42,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -69,6 +72,7 @@ public class MobileAppointmentController {
     private final AppointmentItemService appointmentItemService;
     private final UserService userService;
     private final RetailProductService retailProductService;
+    private final FirstVisitService firstVisitService;
     private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
@@ -315,6 +319,7 @@ public class MobileAppointmentController {
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("photoEnabled", true); // 核對照片
         model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
+        firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
         // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
         shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         finalCheckDraftService.findForAppointment(id).ifPresent(d -> {
@@ -363,7 +368,8 @@ public class MobileAppointmentController {
             @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) String signatureData,
             @RequestParam(required = false) List<String> photoUrls,
-            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes redirectAttributes,
+            @RequestParam(required = false) List<String> photoPublicIds,
+            @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -375,7 +381,7 @@ public class MobileAppointmentController {
             req.setPhotoUrls(photoUrls);
             req.setPhotoPublicIds(photoPublicIds);
             shampooFormulaService.setForAppointment(id, shampooFormula);
-            appointmentCheckInService.finalCheck(id, req, user.getUsername());
+            appointmentCheckInService.finalCheck(id, req, firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "核對完成，可以結帳了");

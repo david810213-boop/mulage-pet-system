@@ -52,6 +52,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     // 同一隻毛孩是否已經有一筆還沒完成的「初次・現場評估」預約
     List<Appointment> findByUserIdAndPetNameAndFirstVisitAssessmentTrueAndPaidFalse(Long userId, String petName);
 
+    List<Appointment> findByUserIdAndPetNameAndDepositLargeFirstVisitTrueAndPaidFalse(Long userId, String petName);
+
     // 用 JOIN FETCH 把 user、selectedItems 併進同一條查詢（避免 N+1）。selectedItems 是多對多，
     // JOIN 之後同一筆預約會重複出現，用 DISTINCT 讓 Hibernate 合併回一筆。
     @Query(

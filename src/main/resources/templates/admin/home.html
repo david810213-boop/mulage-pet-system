@@ -40,6 +40,7 @@
             <a th:href="@{/admin/report}" class="btn btn-outline nav-report">📊 財務報告</a>
             <a th:href="@{/admin/notification-settings}" class="btn btn-outline nav-report">🔔 LINE 通知設定</a>
             <a href="#online-booking" class="nav-link">🌐 線上預約</a>
+            <a href="#first-visit" class="nav-link">🎁 首次體驗確認</a>
             <a href="#staff" class="nav-link">👥 員工清單</a>
             <a href="#add-staff" class="nav-link">➕ 新增員工／代班</a>
             <a href="#items" class="nav-link">✂️ 美容項目</a>
@@ -70,6 +71,32 @@
                   onsubmit="return confirm('確定要開放顧客線上預約嗎？開放後顧客可以自己在 LINE 預約。');">
               <input type="hidden" name="enabled" value="true" />
               <button type="submit" class="btn btn-primary">開放線上預約</button>
+            </form>
+          </div>
+        </section>
+
+        <section id="first-visit" class="admin-section">
+          <div class="card" style="margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+            <div style="flex: 1; min-width: 260px;">
+              <h3 style="margin: 0 0 6px; color: var(--brown-dark);">🎁 首次體驗資格確認</h3>
+              <div style="font-size: 14px;">
+                目前狀態：
+                <strong th:if="${firstVisitConfirmRequired}" style="color: #2e7d32;">核對時由店員確認</strong>
+                <strong th:unless="${firstVisitConfirmRequired}" style="color: #c62828;">自動套用</strong>
+              </div>
+              <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
+                系統不知道紙本時期的消費，老客戶會被當成第一次來。開啟時，系統判定首次的毛孩在核對頁要由店員選「第一次來店」或「以前來過」才能送出；
+                選了以前來過就記在毛孩檔案，之後不再詢問。老客戶都標記完後可以關閉，恢復自動套用 9 折。
+              </p>
+            </div>
+            <form th:if="${firstVisitConfirmRequired}" th:action="@{/admin/first-visit-confirm}" method="post"
+                  onsubmit="return confirm('確定要關閉嗎？關閉後，沒有消費紀錄也沒標記老客戶的毛孩會自動套用首次體驗 9 折。');">
+              <input type="hidden" name="enabled" value="false" />
+              <button type="submit" class="btn btn-outline">改為自動套用</button>
+            </form>
+            <form th:unless="${firstVisitConfirmRequired}" th:action="@{/admin/first-visit-confirm}" method="post">
+              <input type="hidden" name="enabled" value="true" />
+              <button type="submit" class="btn btn-primary">開啟店員確認</button>
             </form>
           </div>
         </section>

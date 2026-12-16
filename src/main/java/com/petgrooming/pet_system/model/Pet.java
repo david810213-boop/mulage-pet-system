@@ -5,6 +5,7 @@ import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.PetSizeCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import lombok.*;
 
 @Entity
@@ -71,6 +72,15 @@ public class Pet {
     // 把這個欄位清空（設回 null）就會恢復成「依體重自動篩選」的狀態。
     @Column(name = "locked_grooming_item_id")
     private Long lockedGroomingItemId;
+
+    // 系統上線前就來過的老客戶（店員在核對或毛孩檔案標記），不算首次體驗，見 FirstVisitService
+    @Column(name = "visited_before_system", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean visitedBeforeSystem = false;
+
+    // 貓咪上線前最後一次洗澡日期（選填），補足 90 天回洗優惠的判斷
+    @Column(name = "last_bath_before_system")
+    private LocalDate lastBathBeforeSystem;
 
     // 軟刪除（跟服務項目下架同一套）：不是真的刪掉資料列。過往預約/消費紀錄存的是寵物名字快照，
     // 不受影響，所以刪除時不用檢查有沒有消費紀錄，只是不再出現在顧客/店員的選擇清單裡。
