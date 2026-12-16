@@ -139,7 +139,7 @@ public class AppointmentBookingMvcController {
         }
 
         try {
-            AppointmentResponse res = appointmentService.book(req, bookingUsername, true);
+            AppointmentResponse res = appointmentService.book(req, bookingUsername, true, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "BOOK",
                     "預約 " + res.getAppointmentCode(),
                     targetMemberName != null ? "代客建立（" + targetMemberName + "）：" + res.getPetName() : res.getPetName());

@@ -25,6 +25,7 @@ DELETE FROM monthly_performance;
 DELETE FROM wallet_transactions;
 DELETE FROM transactions;
 DELETE FROM deposit_payments;
+DELETE FROM signature_records;
 DELETE FROM appointment_items;
 DELETE FROM appointment_grooming_items;
 DELETE FROM appointments;
