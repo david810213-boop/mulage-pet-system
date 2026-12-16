@@ -25,4 +25,7 @@ public final class BusinessHours {
      * 對每個 30 分鐘區間分別設定可接組數。
      */
     public static final int SLOT_MINUTES = 30;
+
+    /** 最後接寵物時間（預約須知：最後接狗／貓時間為 19:30） */
+    public static final LocalTime LAST_PICKUP = LocalTime.of(19, 30);
 }

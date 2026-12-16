@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.FinalCheckRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.exception.ErrorCode;
@@ -24,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +51,7 @@ public class AppointmentCheckInService {
     private final GroomingItemComponentRepository groomingItemComponentRepository; // 套餐組成
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
     private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
+    private final LineNotifier lineNotifier;
 
     // ── 店員開始服務：CONFIRMED → IN_PROGRESS（寵物已到店開始施作）──────────
     @Transactional
@@ -122,7 +125,8 @@ public class AppointmentCheckInService {
                 appointment.getDate(),
                 "結束服務：預約 #" + appointment.getId());
 
-        // 不發 LINE 通知家長來接：店家改用人工通知，也省官方帳號的訊息額度
+        lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, saved.getUser(),
+                PickupNotice.text(saved.getPetName(), LocalTime.now()));
 
         return AppointmentResponse.from(saved);
     }

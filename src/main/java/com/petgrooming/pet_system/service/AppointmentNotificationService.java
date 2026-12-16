@@ -2,13 +2,13 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
+import com.petgrooming.pet_system.enums.NotificationType;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.DepositPayment;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.notification.NotificationService;
-import com.petgrooming.pet_system.notification.LineMessagingService;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository; // ⚡ 注入 Repository 來查資料庫
 import lombok.RequiredArgsConstructor;
@@ -17,6 +17,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -30,12 +31,12 @@ public class AppointmentNotificationService {
 
     private final AppointmentRepository appointmentRepository;
     private final NotificationService notificationService;
-    private final LineMessagingService lineMessagingService;
-    private final UserService userService;
+    private final LineNotifier lineNotifier;
+    private final NotificationSettingService notificationSettingService;
     private final GoogleCalendarService googleCalendarService; // Google 日曆串接
 
     /**
-     * 新預約通知所有已綁定 LINE 的店家與員工。當天預約與店員代客預約已直接確認，立即通知顧客並同步 Google 日曆
+     * 新預約通知店內（對象見「LINE 通知設定」）。當天預約與店員代客預約已直接確認，立即通知顧客並同步 Google 日曆
      * （顧客線上預約的待確認預約要等店家確認時間後，由 confirm() 通知與同步，避免日曆被還會變動的時段佔用）。
      */
     void notifyBooked(Appointment saved, User user, Pet pet, AppointmentRequest req, int depositDue) {
@@ -52,10 +53,6 @@ public class AppointmentNotificationService {
         }
     }
 
-    // 新預約送出時通知店家/員工，跟 StoreSupplyService
-    // 低庫存通知同一套「發給所有已綁定 LINE 的員工/店家帳號」機制，不用另外設計。
-    // 推播失敗（token 沒設定、帳號沒綁 LINE 等）不應該讓預約本身失敗，
-    // pushText() 內部已經處理過這個容錯，這裡不用再包 try-catch。
     private void notifyStaffNewBooking(Appointment appointment, int depositDue) {
         String statusText = appointment.isAwaitingDeposit() ? "（待付訂金 $" + depositDue + "）"
                 : appointment.getStatus() != AppointmentStatus.CONFIRMED ? "（待確認）"
@@ -70,29 +67,35 @@ public class AppointmentNotificationService {
                         ? "初次・現場評估（到店後開單報價）"
                         : "$" + appointment.getTotalAmount());
 
-        pushToStaff(text);
-    }
-
-    /** 發給已綁定 LINE 的正職員工與管理員；額度用量由 LinePushQuotaAlertService 每天檢查。 */
-    private void pushToStaff(String text) {
-        for (User u : userService.activeStaffAndAdmins()) {
-            if (u.staffNotifyLineId() != null) {
-                lineMessagingService.pushText(u.staffNotifyLineId(), text);
-            }
-        }
+        lineNotifier.toStaff(NotificationType.STAFF_NEW_BOOKING, text);
     }
 
     // ── 取消、改期 ────────────────────────────────────────────────────
 
     /** 顧客在 LINE 自行取消時通知店家，避免漏看（店家取消不用通知自己）。 */
     void notifyStaffCustomerCancelled(Appointment a) {
-        pushToStaff(String.format("【顧客取消預約】%s%n時間：%s %s~%s%n顧客：%s%n原因：%s",
+        lineNotifier.toStaff(NotificationType.STAFF_CUSTOMER_CANCELLED, String.format(
+                "【顧客取消預約】%s%n時間：%s %s~%s%n顧客：%s%n原因：%s",
                 a.getPetName(), a.getDate(), a.getStartTime(), a.getEndTime(), a.getUser().getName(),
                 a.getCancelReason() == null || a.getCancelReason().isBlank() ? "未填寫" : a.getCancelReason()));
     }
 
+    /**
+     * 店家取消時通知顧客。預約時間已經過了的不發：那是店員事後整理沒到店的預約，不是臨時取消。
+     * 取消原因由店員自由填寫，可能是內部說明，所以不放進訊息。
+     */
+    void sendStoreCancelled(Appointment a, boolean storeCause) {
+        if (!LocalDateTime.of(a.getDate(), a.getStartTime()).isAfter(LocalDateTime.now())) {
+            return;
+        }
+        lineNotifier.toCustomer(NotificationType.STORE_CANCELLED, a.getUser(), String.format(
+                "【慕沐村 Mulage pet】%n%s %s %s 的預約已%s取消。%n如需重新預約或有任何疑問，歡迎聯繫官方 LINE 客服。",
+                a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime(),
+                storeCause ? "因店家因素" : ""));
+    }
+
     void sendRescheduled(Appointment a) {
-        lineMessagingService.pushText(a.getUser().getLineUserId(), String.format(
+        lineNotifier.toCustomer(NotificationType.RESCHEDULED, a.getUser(), String.format(
                 "【慕沐村 Mulage pet】%n%s的預約已改期為 %s %s%n已付的訂金將保留至新的預約日期。",
                 a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime()));
     }
@@ -102,7 +105,7 @@ public class AppointmentNotificationService {
     private static final DateTimeFormatter DUE_FMT = DateTimeFormatter.ofPattern("M/d HH:mm");
 
     void sendDepositRequest(Appointment a, int amount) {
-        lineMessagingService.pushText(a.getUser().getLineUserId(), String.format(
+        lineNotifier.toCustomer(NotificationType.DEPOSIT_REQUESTED, a.getUser(), String.format(
                 "【慕沐村 Mulage pet】%n" +
                         "已收到%s %s %s 的預約申請。%n" +
                         "依預約須知，本次預約需預付訂金 NT$%d，%n" +
@@ -114,22 +117,24 @@ public class AppointmentNotificationService {
     }
 
     void notifyStaffDepositSubmitted(DepositPayment p) {
-        pushToStaff(String.format("【訂金待核帳】%s%n預約日期：%s%n金額：$%d%n匯款後五碼：%s",
+        lineNotifier.toStaff(NotificationType.STAFF_DEPOSIT_SUBMITTED, String.format(
+                "【訂金待核帳】%s%n預約日期：%s%n金額：$%d%n匯款後五碼：%s",
                 p.getUser().getName(), p.getAppointmentDate(), p.getAmount(), p.getLastFiveDigits()));
     }
 
     void sendDepositRejected(DepositPayment p) {
-        lineMessagingService.pushText(p.getUser().getLineUserId(), String.format(
+        lineNotifier.toCustomer(NotificationType.DEPOSIT_REJECTED, p.getUser(), String.format(
                 "【慕沐村 Mulage pet】%n%s 預約的訂金匯款核對未通過%s。%n請確認匯款資訊後重新填寫，或聯繫官方 LINE 客服。",
                 p.getAppointmentDate().format(DateTimeFormatter.ofPattern("M/d")),
                 p.getRejectReason() == null ? "" : "：" + p.getRejectReason()));
     }
 
     void sendDepositExpired(Appointment a) {
-        lineMessagingService.pushText(a.getUser().getLineUserId(), String.format(
+        lineNotifier.toCustomer(NotificationType.DEPOSIT_EXPIRED, a.getUser(), String.format(
                 "【慕沐村 Mulage pet】%n%s %s %s 的預約因未於期限內收到訂金，已自動取消。%n如仍需預約，歡迎重新預約或聯繫官方 LINE 客服。",
                 a.getPetName(), a.getDate().format(DateTimeFormatter.ofPattern("M/d")), a.getStartTime()));
-        pushToStaff(String.format("【逾期未付訂金，已自動取消】%s%n時間：%s %s%n顧客：%s",
+        lineNotifier.toStaff(NotificationType.STAFF_DEPOSIT_EXPIRED, String.format(
+                "【逾期未付訂金，已自動取消】%s%n時間：%s %s%n顧客：%s",
                 a.getPetName(), a.getDate(), a.getStartTime(), a.getUser().getName()));
     }
 
@@ -138,13 +143,16 @@ public class AppointmentNotificationService {
     // 裝飾符號一律用 Java Unicode 逃逸序列寫（見 CLAUDE.md 第四節），不要直接貼符號，連註解裡也不要放。
     void sendConfirmedNotify(Appointment saved) {
         String dateStr = saved.getDate().format(DateTimeFormatter.ofPattern("M/d"));
+        // 店家關掉前一天提醒時，不能再承諾會提醒
+        String reminderLine = notificationSettingService.isEnabled(NotificationType.TOMORROW_REMINDER)
+                ? "預約前一天將再次傳送訊息提醒您\n" : "";
         String notifyText = String.format(
                 "【慕沐村 Mulage pet】%n" +
                         "\u3014\u2713 預約確認\u3015%n" +
                         "%s  %s%n" +
                         "%s的美容預約已確認 \u2661%n%n" +
                         "\u23f0 預約提醒%n" +
-                        "預約前一天將再次傳送訊息提醒您%n" +
+                        "%s" +
                         "如24小時內臨時取消，下次預約將收取部分訂金 !%n%n" +
                         "\ud80c\udc83 預約時間%n" +
                         "\u30fb狗狗最早可於預約時間前 30 分鐘抵達%n" +
@@ -164,8 +172,8 @@ public class AppointmentNotificationService {
                         "最後接狗／貓時間為 19:30%n%n" +
                         "感謝家長的配合與理解%n" +
                         "期待與您和寶貝們相見\u2661",
-                dateStr, saved.getStartTime(), saved.getPetName());
-        lineMessagingService.pushText(saved.getUser().getLineUserId(), notifyText);
+                dateStr, saved.getStartTime(), saved.getPetName(), reminderLine);
+        lineNotifier.toCustomer(NotificationType.BOOKING_CONFIRMED, saved.getUser(), notifyText);
     }
 
     // ── 每天 19:00 自動掃描「隔天」預約，發送前一日提醒 ─────────────
@@ -177,6 +185,11 @@ public class AppointmentNotificationService {
     @Scheduled(cron = "0 0 19 * * *", zone = "Asia/Taipei")
     @Transactional
     public void sendTomorrowReminders() {
+        // 關閉時不標記 reminderSent，重新開啟後隔天的預約照常提醒
+        if (!notificationSettingService.isEnabled(NotificationType.TOMORROW_REMINDER)) {
+            log.info("[需求13-前日提醒] 店家已關閉前一天提醒，略過");
+            return;
+        }
         LocalDate tomorrow = LocalDate.now().plusDays(1);
         List<Appointment> targets = appointmentRepository
                 .findByDateAndReminderSentFalseAndStatus(tomorrow, AppointmentStatus.CONFIRMED);
@@ -188,7 +201,7 @@ public class AppointmentNotificationService {
 
         for (Appointment appointment : targets) {
             String reminderText = buildReminderText(appointment);
-            lineMessagingService.pushText(appointment.getUser().getLineUserId(), reminderText);
+            lineNotifier.toCustomer(NotificationType.TOMORROW_REMINDER, appointment.getUser(), reminderText);
             appointment.setReminderSent(true);
             appointmentRepository.save(appointment);
         }

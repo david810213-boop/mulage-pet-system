@@ -68,7 +68,8 @@ public class OperationLog {
             Map.entry("SUPPLY", "店用洗劑"),
             Map.entry("PERFORMANCE", "績效"),
             Map.entry("CUSTOMER", "會員資料"),
-            Map.entry("AUTH", "帳號登入")
+            Map.entry("AUTH", "帳號登入"),
+            Map.entry("SETTING", "系統設定")
     );
 
     private static final Map<String, String> ACTION_LABELS = Map.ofEntries(
@@ -76,6 +77,7 @@ public class OperationLog {
             Map.entry("BOOK", "建立預約"),
             Map.entry("ONLINE_BOOKING_ON", "開放線上預約"),
             Map.entry("ONLINE_BOOKING_OFF", "暫停線上預約"),
+            Map.entry("UPDATE_NOTIFICATION", "更新 LINE 通知設定"),
             Map.entry("CANCEL", "取消預約"),
             Map.entry("CANCEL_WALKIN", "取消現場單"),
             Map.entry("CONFIRM", "確認預約"),
