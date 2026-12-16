@@ -1,0 +1,18 @@
+name: tmp-nvd-diag
+on: {push: {branches: [feature/tmp-osv]}}
+permissions: {contents: read}
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - run: |
+          echo "DIAG key length=${#NVD_API_KEY} uuid-format=$(echo "$NVD_API_KEY" | grep -cE '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')"
+          U=https://services.nvd.nist.gov/rest/json/cves/2.0
+          probe() { curl -s -o body -D head -m 90 -w "DIAG $1 http=%{http_code} time=%{time_total} bytes=%{size_download}\n" "${@:2}"; grep -iE '^(message|retry-after):' head | sed 's/^/DIAG   /' || true; }
+          for i in 1 2 3; do
+            probe "key-1" -H "apiKey: ${NVD_API_KEY}" "$U?resultsPerPage=1"; sleep 7
+            probe "key-2000" -H "apiKey: ${NVD_API_KEY}" "$U?resultsPerPage=2000&startIndex=0"; sleep 7
+            probe "nokey-1" "$U?resultsPerPage=1"; sleep 15
+          done
