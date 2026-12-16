@@ -62,7 +62,7 @@ app:
     # LIFF 每開一頁就會換一次登入，且同一電信業者的顧客可能共用 IP
     line-login-per-10-min: ${RATE_LIMIT_LINE_LOGIN:600}
 
-# API 文件（Swagger UI：/swagger-ui.html）：預設關閉，開發時設定 API_DOCS_ENABLED=true 才開放，正式站不設定
+# API 文件（Swagger UI：/swagger-ui.html）：預設關閉，開發時設定 API_DOCS_ENABLED=true 並加上 -Papi-docs 啟動才開放，正式站不設定
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
