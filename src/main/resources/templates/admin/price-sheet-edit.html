@@ -80,7 +80,8 @@
       var KINDS = /*[[${kinds}]]*/ [];
       var COATS = /*[[${coats}]]*/ [];
     </script>
-    <script>
+    <!-- 這段有「[[」開頭的陣列，要關掉 Thymeleaf 的文字內嵌 -->
+    <script th:inline="none">
       (function () {
         var editor = document.getElementById("editor");
         var grid = document.getElementById("grid");
