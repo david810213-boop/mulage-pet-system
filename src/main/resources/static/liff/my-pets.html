@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>我的毛孩 | 慕沐村Mulage pet</title>
+    <title>我的毛孩</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
       /* ---- 這頁專屬的補充樣式（元件本身在 liff-theme.css）---- */
@@ -172,7 +173,7 @@
   </head>
   <body>
     <div class="idband">
-      <span><span class="dot"></span>mulage pet</span>
+      <span><span class="dot"></span><span data-store="englishName"></span></span>
       <span>我的毛孩</span>
     </div>
 
@@ -189,11 +190,11 @@
     <div id="app"><div class="loading">載入中...</div></div>
 
     <div class="footer-mark">
-      <div class="txt">Mulage Pet Salon</div>
+      <div class="txt"><span data-store="englishName"></span> Salon</div>
     </div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.myPets; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.myPets; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
 
       // 資安修正：寵物名稱/品種/注意事項是顧客自己填的，直接塞進 innerHTML

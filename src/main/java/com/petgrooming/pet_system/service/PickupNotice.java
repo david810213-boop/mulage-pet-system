@@ -1,13 +1,11 @@
 package com.petgrooming.pet_system.service;
 
-import com.petgrooming.pet_system.config.BusinessHours;
-
 import java.time.LocalTime;
 
 /**
  * 「美容完成，請來接寶貝」的 LINE 通知文字，預約與現場單共用同一份模板。
- * 一般請家長 2 小時內接回；但 2 小時後已經超過最後接寵物時間（19:30）時，
- * 改成請家長在 19:30 前接回，已經過了 19:30 就請家長盡快接回。
+ * 一般請家長 2 小時內接回；但 2 小時後已經超過店家設定的最後接回時間時，
+ * 改成請家長在那個時間前接回，已經過了就請家長盡快接回。
  * 裝飾符號用 Java Unicode 逃逸序列寫，避免存檔時位元組被弄壞（見 CLAUDE.md 第四節）。
  */
 public final class PickupNotice {
@@ -17,18 +15,17 @@ public final class PickupNotice {
     private PickupNotice() {
     }
 
-    public static String text(String petName, LocalTime finishedAt) {
+    public static String text(String petName, LocalTime finishedAt, LocalTime lastPickup) {
         return String.format(
                 "【慕沐村 Mulage pet】%n"
                         + "\ud80c\udc83 \u2726 美容完成 \u2726 \ud80c\udc83%n"
                         + "%s的美容服務完成囉 \u025e%n"
                         + "再麻煩家長於 %s%n"
                         + "前來接寶貝回家 \u2661",
-                petName, deadlinePhrase(finishedAt));
+                petName, deadlinePhrase(finishedAt, lastPickup));
     }
 
-    static String deadlinePhrase(LocalTime finishedAt) {
-        LocalTime last = BusinessHours.LAST_PICKUP;
+    static String deadlinePhrase(LocalTime finishedAt, LocalTime last) {
         if (!finishedAt.isBefore(last)) {
             return "收到通知後盡快";
         }

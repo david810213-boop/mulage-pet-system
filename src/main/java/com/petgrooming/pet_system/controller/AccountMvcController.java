@@ -5,10 +5,10 @@ import com.petgrooming.pet_system.dto.ChangePasswordRequest;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.LineBindService;
 import com.petgrooming.pet_system.service.OperationLogService;
+import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.UserService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,12 +25,9 @@ public class AccountMvcController {
 
     private final UserService userService;
     private final OperationLogService operationLogService;
+    private final StoreProfileService storeProfileService;
     private final LineBindService lineBindService;
     private final LoginSessionWriter loginSessionWriter;
-
-    /** 店員綁定 LINE 用的 LIFF 網址（application.yml 的 line.liff.bind-url） */
-    @Value("${line.liff.bind-url}")
-    private String bindLiffUrl;
 
     // ── GET /account/password ──────────────────────────────────────────────
     @GetMapping("/password")
@@ -123,7 +120,7 @@ public class AccountMvcController {
         if (user == null || user.isCustomer()) return "redirect:/dashboard";
         model.addAttribute("user", user);
         model.addAttribute("alreadyBound", user.staffNotifyLineId() != null);
-        model.addAttribute("bindUrl", bindLiffUrl);
+        model.addAttribute("bindUrl", storeProfileService.current().getLiffBindUrl());
         return "account/bind-line";
     }
 
@@ -134,7 +131,7 @@ public class AccountMvcController {
         if (user == null || user.isCustomer()) return "redirect:/dashboard";
         model.addAttribute("user", user);
         model.addAttribute("alreadyBound", user.staffNotifyLineId() != null);
-        model.addAttribute("bindUrl", bindLiffUrl);
+        model.addAttribute("bindUrl", storeProfileService.current().getLiffBindUrl());
 
         String code = lineBindService.generateCode(user.getUsername());
         model.addAttribute("bindCode", code);

@@ -54,6 +54,7 @@ public class AppointmentCheckInService {
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
     private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
     private final LineNotifier lineNotifier;
+    private final StoreProfileService storeProfileService;
     private final FirstVisitService firstVisitService;
 
     // ── 店員開始服務：CONFIRMED → IN_PROGRESS（寵物已到店開始施作）──────────
@@ -129,7 +130,8 @@ public class AppointmentCheckInService {
                 "結束服務：預約 #" + appointment.getId());
 
         lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, saved.getUser(),
-                PickupNotice.text(saved.getPetName(), LocalTime.now()));
+                PickupNotice.text(saved.getPetName(), LocalTime.now(),
+                        storeProfileService.current().getLastPickupTime()));
 
         return AppointmentResponse.from(saved);
     }

@@ -39,7 +39,7 @@ public class CsrfInterceptor implements HandlerInterceptor {
             <!doctype html>
             <html lang="zh-TW"><head><meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>操作沒有送出 | 慕沐村 Mulage pet</title></head>
+            <title>操作沒有送出</title></head>
             <body style="font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;padding:32px 16px;color:#2b2b2b;">
             <h2 style="margin:0 0 12px;">操作沒有送出</h2>
             <p>頁面的驗證資訊已失效（可能是登入過期或頁面開太久），剛才的操作沒有執行。</p>

@@ -26,7 +26,7 @@
 - **本機資料庫**：Docker 容器 `pet-mysql`，對外 **port 3307**（容器內部仍是 3306）；⚠️ 這台電腦另外還有一個**原生 MySQL（port 3306）**，連線前務必先確認 port
 - **連線正式環境資料庫**：`railway link` → `railway connect MySQL`（走 SSH tunnel，不用開 Public Networking）
 - **本機與正式環境資料庫完全獨立、不同步**
-- **環境變數**（`application.yml` 用 `${...}` 讀取，不寫死在檔案裡）：`DB_HOST/PORT/NAME/USERNAME/PASSWORD`、`JWT_SECRET`、`LINE_CHANNEL_ID`、`LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`、`CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET`、`GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON_BASE64`、`GOOGLE_CALENDAR_ID`（後兩個沒設定會自動停用該功能，不影響其他功能）；`INITIAL_ADMIN_PASSWORD`（只在資料庫還沒有任何管理員時用來建立 `admin@pet.com`，至少 12 個字元，第一次登入會強制改密碼；本機全新資料庫要設定；啟動時不會再建立其他預設帳號）；慕馬 AI 小助手：`ANTHROPIC_API_KEY`、`ASSISTANT_ENABLED`（預設關閉）、`ASSISTANT_TESTERS`（會員 id 清單，空白＝全部開放），設計見 `docs/adr/0010-muma-assistant.md`
+- **環境變數**（`application.yml` 用 `${...}` 讀取，不寫死在檔案裡）：`DB_HOST/PORT/NAME/USERNAME/PASSWORD`、`JWT_SECRET`、`LINE_CHANNEL_ID`（可留空，從店家設定的 LIFF ID 取得）、`LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`、`CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET`、`GOOGLE_CALENDAR_SERVICE_ACCOUNT_JSON_BASE64`、`GOOGLE_CALENDAR_ID`（後兩個沒設定會自動停用該功能，不影響其他功能）；`INITIAL_ADMIN_PASSWORD`（只在資料庫還沒有任何管理員時用來建立 `admin@pet.com`，至少 12 個字元，第一次登入會強制改密碼；本機全新資料庫要設定；啟動時不會再建立其他預設帳號）；慕馬 AI 小助手：`ANTHROPIC_API_KEY`、`ASSISTANT_ENABLED`（預設關閉）、`ASSISTANT_TESTERS`（會員 id 清單，空白＝全部開放），設計見 `docs/adr/0010-muma-assistant.md`
 
 ## 三、雙軌身分認證架構
 
@@ -96,13 +96,14 @@
 - **遇到編譯錯誤、環境設定問題、想查過去踩過的坑的完整記錄** → 讀 `docs/疑難排解與環境設定指南.md`
 - **CI 資安掃描失敗、金鑰外洩、限流或 CSP 擋到正常使用** → 讀 `docs/資安掃描與金鑰外洩處理.md`
 - **上線前檢查、資安待辦事項** → 讀 `docs/正式上線前準備工作清單.md`
-- **想知道某個設計為什麼這樣做**（Flyway 執行時機、悲觀鎖、例外設計、折扣擇優、快照、列舉、CSV 編碼、金流防重複送出、預約訂金）→ 讀 `docs/adr/`
+- **想知道某個設計為什麼這樣做**（Flyway 執行時機、悲觀鎖、例外設計、折扣擇優、快照、列舉、CSV 編碼、金流防重複送出、預約訂金、店家設定）→ 讀 `docs/adr/`
 - **既有會員 CSV 匯入、LINE 自助認領** → 讀 `docs/既有會員資料匯入與LINE自助認領流程.md`
 
 ## 九、多店家重構（`refactor/multi-store` 分支期間適用）
 
 - 計畫與分階段工作說明在 `docs/多店家重構計畫.md`，一次對話只執行一個階段，計畫沒寫到的業務規則先停下來問使用者
-- 新設定的初始值必須等於慕沐村現行數字（用新的 Flyway 遷移檔寫入），既有測試的預期結果不得修改
+- 新設定的初始值必須等於慕沐村現行數字，既有測試的預期結果不得修改。遷移檔從 V100 起編號，寫入慕沐村內容時一律加 `WHERE EXISTS (SELECT 1 FROM users)`，新店才不會帶入（原因見 `docs/adr/0016-store-profile.md`）
+- 店名、電話、營業時間、官方 LINE、LIFF ID、Logo 不要寫死：程式讀 `StoreProfileService.current()`，後台頁面用 `${@storeProfileService.current().xxx}`（`th:href`、`th:src` 不能直接呼叫，先用 `th:with` 存成變數），LIFF 頁面用 `window.STORE` 與 `data-store` 屬性（見 `static/liff/store.js`）。頁面標題只寫功能名稱，店名由共用片段補上
 - 寫程式時遵守計畫第五節 5-2 的資安規定；送 PR 前跑完 5-3 的檢查流程（`mvn verify`、`/security-review`、`differential-review`）
 - 不得連線正式資料庫、不得自己合併 PR 或部署
 - Git commit 訊息不加 `Co-Authored-By`、`Claude-Session` 等標記

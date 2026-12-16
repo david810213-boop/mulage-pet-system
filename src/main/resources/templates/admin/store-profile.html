@@ -1,0 +1,200 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('店家設定')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 860px">
+        <style>
+          .sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
+          .sp-field label { display: block; font-size: 14px; font-weight: 600; color: var(--brown-dark); margin-bottom: 4px; }
+          .sp-field input { width: 100%; margin: 0; }
+          .sp-field input[type="color"] { width: 52px; height: 40px; padding: 2px; flex: none; }
+          .sp-wide { grid-column: 1 / -1; }
+          .sp-hint { font-size: 12.5px; color: var(--brown-light); margin-top: 4px; line-height: 1.6; }
+          .sp-title { font-size: 16px; margin: 0 0 12px; }
+          .sp-req { color: #c62828; }
+          .sp-color { display: flex; gap: 8px; align-items: center; }
+          .sp-image { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--cream-300); }
+          .sp-image:first-of-type { border-top: none; }
+          .sp-preview { width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px solid var(--cream-300); border-radius: 10px; background: #fff; font-size: 12px; color: var(--brown-light); }
+          .sp-preview img { max-width: 88px; max-height: 88px; }
+          .sp-image form { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+          .sp-image input[type="file"] { flex: 1 1 180px; min-width: 0; margin: 0; }
+          .sp-path { font-size: 12px; color: var(--brown-light); word-break: break-all; margin-top: 3px; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h2 style="margin: 0">🏠 店家設定</h2>
+          <a href="/admin" class="btn">← 回後台</a>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}" role="alert"></div>
+        <div class="alert alert-error" th:unless="${store.configured}">
+          還沒填過店家設定。填好之前，頁面上會顯示「寵物美容」，顧客也無法用 LINE 登入。
+        </div>
+
+        <form method="post" th:action="@{/admin/store-profile}">
+          <div class="card" style="margin-bottom: 1.25rem">
+            <h3 class="sp-title">店名與聯絡方式</h3>
+            <div class="sp-grid">
+              <div class="sp-field">
+                <label for="shortName">店名簡稱 <span class="sp-req">*</span></label>
+                <input type="text" id="shortName" name="shortName" maxlength="20" required th:value="${form.shortName}" />
+                <div class="sp-hint">用在句子裡與員工手機版，例如「歡迎加入○○」</div>
+              </div>
+              <div class="sp-field">
+                <label for="displayName">顯示名稱 <span class="sp-req">*</span></label>
+                <input type="text" id="displayName" name="displayName" maxlength="60" required th:value="${form.displayName}" />
+                <div class="sp-hint">用在網頁標題，通常是中文加英文店名</div>
+              </div>
+              <div class="sp-field">
+                <label for="legalName">正式名稱 <span class="sp-req">*</span></label>
+                <input type="text" id="legalName" name="legalName" maxlength="60" required th:value="${form.legalName}" />
+                <div class="sp-hint">登記的名稱，之後用在契約</div>
+              </div>
+              <div class="sp-field">
+                <label for="englishName">英文名稱</label>
+                <input type="text" id="englishName" name="englishName" maxlength="40" th:value="${form.englishName}" />
+                <div class="sp-hint">顧客頁面上方的小字</div>
+              </div>
+              <div class="sp-field">
+                <label for="phone">電話</label>
+                <input type="tel" id="phone" name="phone" maxlength="30" th:value="${form.phone}" />
+                <div class="sp-hint">沒有對外電話就留空，顧客只會看到官方 LINE</div>
+              </div>
+              <div class="sp-field">
+                <label for="lineOfficialId">官方 LINE 的 ID</label>
+                <input type="text" id="lineOfficialId" name="lineOfficialId" maxlength="39" placeholder="@abc1234"
+                       autocapitalize="none" spellcheck="false" th:value="${form.lineOfficialId}" />
+                <div class="sp-hint">
+                  顧客按「聯繫官方 LINE」時開啟
+                  <a th:if="${store.lineOfficialUrl}" th:href="${store.lineOfficialUrl}" target="_blank" rel="noopener">測試目前的連結</a>
+                </div>
+              </div>
+              <div class="sp-field sp-wide">
+                <label for="address">地址</label>
+                <input type="text" id="address" name="address" maxlength="200" th:value="${form.address}" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom: 1.25rem">
+            <h3 class="sp-title">營業時間</h3>
+            <div class="sp-grid">
+              <div class="sp-field">
+                <label for="openingTime">開始營業 <span class="sp-req">*</span></label>
+                <input type="time" id="openingTime" name="openingTime" step="1800" required
+                       th:value="${form.openingTime != null ? #temporals.format(form.openingTime, 'HH:mm') : ''}" />
+              </div>
+              <div class="sp-field">
+                <label for="closingTime">打烊 <span class="sp-req">*</span></label>
+                <input type="time" id="closingTime" name="closingTime" step="1800" required
+                       th:value="${form.closingTime != null ? #temporals.format(form.closingTime, 'HH:mm') : ''}" />
+              </div>
+              <div class="sp-field">
+                <label for="lastPickupTime">最後接回 <span class="sp-req">*</span></label>
+                <input type="time" id="lastPickupTime" name="lastPickupTime" required
+                       th:value="${form.lastPickupTime != null ? #temporals.format(form.lastPickupTime, 'HH:mm') : ''}" />
+                <div class="sp-hint">「請來接」通知會請家長在這個時間前接回</div>
+              </div>
+              <div class="sp-field">
+                <label for="lastBathDropoffTime">洗澡最晚幾點送到</label>
+                <input type="time" id="lastBathDropoffTime" name="lastBathDropoffTime"
+                       th:value="${form.lastBathDropoffTime != null ? #temporals.format(form.lastBathDropoffTime, 'HH:mm') : ''}" />
+              </div>
+              <div class="sp-field">
+                <label for="lastHaircutDropoffTime">剪毛最晚幾點送到</label>
+                <input type="time" id="lastHaircutDropoffTime" name="lastHaircutDropoffTime"
+                       th:value="${form.lastHaircutDropoffTime != null ? #temporals.format(form.lastHaircutDropoffTime, 'HH:mm') : ''}" />
+              </div>
+            </div>
+            <p class="sp-hint" style="margin: 12px 0 0">
+              開始營業到打烊之間，每 30 分鐘是一個預約時段。改了時間後，請到
+              <a href="/appointments/slots-manage">時段管理</a> 確認新增時段可接的數量；已經成立的預約不受影響。<br />
+              「最晚幾點送到」只會顯示在顧客的預約頁，不會擋預約；沒有規定就留空。
+            </p>
+          </div>
+
+          <div class="card" style="margin-bottom: 1.25rem">
+            <h3 class="sp-title">主色</h3>
+            <div class="sp-color">
+              <input type="color" id="themePicker" aria-label="選擇主色" />
+              <input type="text" id="themeColor" name="themeColor" maxlength="7" placeholder="#3a4d3f" style="max-width: 140px; margin: 0"
+                     aria-label="主色色碼" spellcheck="false" th:value="${form.themeColor}" />
+            </div>
+            <p class="sp-hint" style="margin: 12px 0 0">用在標題列與主要按鈕，上面會放白字，請選深色。留空就用系統預設配色。</p>
+          </div>
+
+          <div class="card" style="margin-bottom: 1.25rem">
+            <h3 class="sp-title">LINE 登入與頁面（LIFF）</h3>
+            <div class="sp-grid">
+              <div class="sp-field sp-wide">
+                <label for="websiteUrl">系統網址</label>
+                <input type="text" inputmode="url" id="websiteUrl" name="websiteUrl" maxlength="190" placeholder="https://example.com" th:value="${form.websiteUrl}" />
+              </div>
+              <div class="sp-field" th:each="p : ${liffPages}">
+                <label th:for="|liff-${p.name()}|" th:text="${p.label}">會員首頁</label>
+                <input type="text" th:id="|liff-${p.name()}|" th:name="|liffIds[${p.name()}]|" maxlength="45"
+                       placeholder="1234567890-AbCdEfGh" autocapitalize="none" spellcheck="false" th:value="${form.liffIds.get(p)}" />
+                <div class="sp-path" th:attr="data-liff-path=${p.path}" th:text="${'Endpoint URL：' + (form.websiteUrl ?: '') + p.path}"></div>
+              </div>
+            </div>
+            <p class="sp-hint" style="margin: 12px 0 0">
+              在 LINE Developers 的 LINE Login 頻道裡，每一頁各建一個 LIFF，Endpoint URL 填上面顯示的網址，再把 LIFF ID 貼回來。
+              9 個 LIFF 要在同一個頻道底下。填錯時顧客會打不開頁面，存檔後請用手機 LINE 各開一次確認。
+            </p>
+          </div>
+
+          <button type="submit" class="btn btn-primary">儲存設定</button>
+        </form>
+
+        <div class="card" style="margin-top: 1.5rem">
+          <h3 class="sp-title" style="margin-bottom: 4px">Logo 與圖示</h3>
+          <p class="sp-hint" style="margin: 0 0 4px">PNG、JPG 或 WebP，2MB 以內。選好檔案按「上傳」立即生效，請先儲存上面的設定再上傳。</p>
+          <div class="sp-image">
+            <div class="sp-preview">
+              <img th:if="${store.logoUrl}" th:src="${store.logoUrl}" alt="目前的 Logo" />
+              <span th:unless="${store.logoUrl}">沒有 Logo</span>
+            </div>
+            <form method="post" th:action="@{/admin/store-profile/images}" enctype="multipart/form-data">
+              <div style="flex-basis: 100%"><b>Logo</b><div class="sp-hint">顧客會員首頁左上角。請用去背、四周不留白的圖</div></div>
+              <input type="hidden" name="kind" value="LOGO" />
+              <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required aria-label="選擇 Logo 圖檔" />
+              <button type="submit" class="btn">上傳 Logo</button>
+            </form>
+          </div>
+          <div class="sp-image">
+            <div class="sp-preview"><img th:src="${store.faviconUrl}" alt="目前的圖示" /></div>
+            <form method="post" th:action="@{/admin/store-profile/images}" enctype="multipart/form-data">
+              <div style="flex-basis: 100%"><b>圖示</b><div class="sp-hint">瀏覽器分頁與員工手機版的桌面圖示。請用正方形、有底色的圖，512×512 以上</div></div>
+              <input type="hidden" name="kind" value="ICON" />
+              <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required aria-label="選擇圖示圖檔" />
+              <button type="submit" class="btn">上傳圖示</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var text = document.getElementById("themeColor");
+        var picker = document.getElementById("themePicker");
+        function syncPicker() {
+          picker.value = /^#[0-9a-fA-F]{6}$/.test(text.value) ? text.value : "#3a4d3f";
+        }
+        picker.addEventListener("input", function () { text.value = picker.value; });
+        text.addEventListener("input", syncPicker);
+        syncPicker();
+
+        var site = document.getElementById("websiteUrl");
+        site.addEventListener("input", function () {
+          document.querySelectorAll("[data-liff-path]").forEach(function (el) {
+            el.textContent = "Endpoint URL：" + site.value.trim().replace(/\/+$/, "") + el.dataset.liffPath;
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

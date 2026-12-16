@@ -42,6 +42,7 @@ public class GoogleCalendarService {
     private static final int NOTE_MAX_LENGTH = 20;
 
     private final PetRepository petRepository;
+    private final StoreProfileService storeProfileService;
 
     @Value("${google.calendar.service-account-json-base64:}")
     private String serviceAccountJsonBase64;
@@ -81,7 +82,7 @@ public class GoogleCalendarService {
                     GoogleNetHttpTransport.newTrustedTransport(),
                     GsonFactory.getDefaultInstance(),
                     new HttpCredentialsAdapter(credentials))
-                    .setApplicationName("Mulage Pet")
+                    .setApplicationName("pet-system")
                     .build();
 
             available = true;
@@ -232,7 +233,7 @@ public class GoogleCalendarService {
         if (appointment.getInternalNote() != null && !appointment.getInternalNote().isBlank()) {
             sb.append("內部備注：").append(appointment.getInternalNote()).append("\n");
         }
-        sb.append("（此事件由慕沐村預約系統自動同步）");
+        sb.append("（此事件由" + storeProfileService.current().getShortName() + "預約系統自動同步）");
         return sb.toString();
     }
 }

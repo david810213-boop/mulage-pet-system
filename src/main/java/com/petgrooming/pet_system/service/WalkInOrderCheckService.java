@@ -37,6 +37,7 @@ public class WalkInOrderCheckService {
     private final GroomingNotePhotoService groomingNotePhotoService; // 核對照片
     private final FinalCheckDraftService finalCheckDraftService;
     private final LineNotifier lineNotifier;
+    private final StoreProfileService storeProfileService;
     private final FirstVisitService firstVisitService;
     private final SignatureRecordService signatureRecordService;
 
@@ -74,7 +75,8 @@ public class WalkInOrderCheckService {
                 "結束服務：現場單 #" + order.getId());
 
         lineNotifier.toCustomer(NotificationType.SERVICE_COMPLETED, saved.getMember(),
-                PickupNotice.text(saved.getPetName(), LocalTime.now()));
+                PickupNotice.text(saved.getPetName(), LocalTime.now(),
+                        storeProfileService.current().getLastPickupTime()));
 
         return WalkInOrderResponse.from(saved);
     }

@@ -10,22 +10,25 @@
   weightReminder：狗狗結帳後的體重更新提醒抽屜（有 weightReminderPetId 才顯示）
   pwa：註冊 service worker
 -->
-<head th:fragment="head(title)">
+<head th:fragment="head(title)" th:with="storeInfo=${@storeProfileService.current()}">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1f3a30" />
+  <meta name="theme-color" content="#1f3a30" th:content="${storeInfo.themeDarkColor ?: '#1f3a30'}" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="慕沐村" />
-  <title th:text="${title}">慕沐村 員工</title>
+  <meta name="apple-mobile-web-app-title" th:content="${storeInfo.shortName}" />
+  <title th:text="${title + ' · ' + storeInfo.shortName}">頁面標題</title>
   <link rel="manifest" href="/pwa/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
-  <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png" />
+  <link rel="icon" th:href="${storeInfo.faviconUrl}" />
+  <link rel="apple-touch-icon" th:href="${storeInfo.uploadedIcon(180) ?: '/pwa/apple-touch-icon.png'}" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/staff-app.css?v=15" />
+  <style th:if="${storeInfo.themeColor}" th:inline="text">
+    :root { --forest: [[${storeInfo.themeDarkColor}]]; --forest-2: [[${storeInfo.themeColor}]]; }
+  </style>
   <script src="/js/csrf.js?v=1"></script>
 </head>
 <body>

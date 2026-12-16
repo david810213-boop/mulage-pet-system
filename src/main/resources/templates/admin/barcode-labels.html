@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>條碼標籤 · 慕沐村</title>
+  <title th:text="${'條碼標籤 · ' + @storeProfileService.current().shortName}">條碼標籤</title>
   <!-- 列印條碼貼紙 -->
   <script src="/js/vendor/jsbarcode-3.11.6.min.js"></script>
   <style>

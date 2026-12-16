@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
-<head>
+<head th:with="storeInfo=${@storeProfileService.current()}">
   <meta charset="UTF-8">
-  <link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\">
-  <link rel=\"shortcut icon\" href=\"/favicon.svg\">
-  <title>登入 | 慕沐村 Mulage pet</title>
+  <link rel="icon" th:href="${storeInfo.faviconUrl}">
+  <title th:text="${'登入 | ' + storeInfo.displayName}">登入</title>
   
   <style>
     /* 🎨 帶入全站奶油共用變數 */
@@ -76,7 +75,7 @@
     
     .field { margin-bottom: 1.2rem; }
     
-    /* 🪵 按鈕升級：改為飽滿深可可色（慕沐村主按鈕色） */
+    /* 🪵 按鈕升級：改為飽滿深可可色（主按鈕色） */
     .btn { 
       width: 100%; 
       padding: 11px; 

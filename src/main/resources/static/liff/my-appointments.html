@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>我的預約 | 慕沐村Mulage pet</title>
+    <title>我的預約</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <script src="/liff/contract-loader.js?v=2"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
@@ -494,7 +495,7 @@
   </head>
   <body>
     <div class="idband">
-      <span><span class="dot"></span>mulage pet</span>
+      <span><span class="dot"></span><span data-store="englishName"></span></span>
       <span>我的預約</span>
     </div>
 
@@ -585,7 +586,7 @@
     <div class="toast" id="toast"></div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.myAppointments; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.myAppointments; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
       let allAppointments = [];
       let currentTab = "upcoming";
@@ -881,7 +882,7 @@
         const start = compact(a.date, a.startTime);
         const end = compact(a.date, a.endTime);
         const itemNames = (a.selectedItems || []).map((it) => it.name).join("、");
-        const title = `${a.petName} 美容預約 - 慕沐村 Mulage pet`;
+        const title = `${a.petName} 美容預約 - ${window.STORE.displayName}`;
         const details = `服務項目：${itemNames || "（詳見預約明細）"}\n金額：${a.firstVisitAssessment && !a.paid && !a.totalAmount ? "現場報價" : "$" + a.totalAmount}\n預約編號：${a.appointmentCode}`;
         const params = new URLSearchParams({
           action: "TEMPLATE",

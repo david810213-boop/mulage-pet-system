@@ -214,7 +214,7 @@ src/main/resources/
 ├── templates/      Thymeleaf 後台網頁版頁面
 ├── templates/m/    員工手機版頁面
 ├── db/migration/   Flyway 種子資料遷移檔案
-├── static/liff/    LIFF 顧客端頁面（各自對應獨立 LIFF App，ID 集中於 liff-config.js；共用樣式 liff-theme.css、底部導覽列 tabbar.js）
+├── static/liff/    LIFF 顧客端頁面（各自對應獨立 LIFF App，ID 在後台「店家設定」填寫；共用樣式 liff-theme.css、底部導覽列 tabbar.js）
 ├── static/pwa/     手機版 PWA manifest、Service Worker、圖示
 ├── static/js/      CSRF token 自動補上、掃碼、美容照片上傳等共用腳本
 └── assistant/      AI 小助手的知識文件（knowledge.md）

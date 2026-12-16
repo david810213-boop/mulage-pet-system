@@ -52,6 +52,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class LineMessageGoldenTest extends IntegrationTestBase {
 
     private static final LocalDate DAY = LocalDate.of(2099, 6, 1);
+    private static final LocalTime LAST_PICKUP = LocalTime.of(19, 30);
 
     @MockitoBean private LineMessagingService line;
 
@@ -278,7 +279,7 @@ class LineMessageGoldenTest extends IntegrationTestBase {
     }
 
     private static String pickupNotice(LocalTime finishedAt) {
-        return PickupNotice.text("豆豆", finishedAt).replace("\r\n", "\n");
+        return PickupNotice.text("豆豆", finishedAt, LAST_PICKUP).replace("\r\n", "\n");
     }
 
     private static String serviceCompleted(String deadline) throws IOException {
@@ -288,8 +289,8 @@ class LineMessageGoldenTest extends IntegrationTestBase {
     /** 接回期限依「現在時間」決定，執行時剛好跨過分界的話，前後兩種期限都算對。 */
     private void assertServiceCompletedSince(LocalTime before) throws IOException {
         assertThat(toCustomer()).isIn(
-                serviceCompleted(PickupNotice.deadlinePhrase(before)),
-                serviceCompleted(PickupNotice.deadlinePhrase(LocalTime.now())));
+                serviceCompleted(PickupNotice.deadlinePhrase(before, LAST_PICKUP)),
+                serviceCompleted(PickupNotice.deadlinePhrase(LocalTime.now(), LAST_PICKUP)));
     }
 
     private DepositPayment payment() {

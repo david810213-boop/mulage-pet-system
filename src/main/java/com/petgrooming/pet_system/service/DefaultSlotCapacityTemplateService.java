@@ -1,6 +1,7 @@
 package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.config.BusinessHours;
+import com.petgrooming.pet_system.dto.StoreInfo;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.model.DefaultSlotCapacityTemplate;
@@ -16,7 +17,7 @@ import java.util.List;
 /**
  * 預設時段容量範本管理。
  *
- * 通用一份範本（不分星期幾），每個時段格線（依 BusinessHours 產生）對應一個預設名額上限。
+ * 通用一份範本（不分星期幾），每個時段格線（依店家設定的營業時間產生）對應一個預設名額上限。
  * 沿用專案裡既有單例設定（例如 WeeklyClosureSetting）的「lazy 自我初始化」寫法：
  * 第一次讀取某個時段時，如果資料庫還沒有這一列，就用預設值建立一列，不需要另外寫
  * Flyway 遷移檔或啟動時的批次種子資料——這份設定本來就是店家自己會在後台調整的東西，
@@ -30,14 +31,16 @@ public class DefaultSlotCapacityTemplateService {
     private static final int FALLBACK_CAPACITY = 5;
 
     private final DefaultSlotCapacityTemplateRepository templateRepository;
+    private final StoreProfileService storeProfileService;
 
     /**
-     * 依 BusinessHours 的營業時間／時段長度，產生完整的時段格線（例如 11:00, 11:30, 12:00 ... 18:30）。
+     * 依店家設定的營業時間，產生完整的時段格線（例如 11:00, 11:30, 12:00 ... 18:30）。
      */
     public List<LocalTime> generateStandardSlotTimes() {
         List<LocalTime> times = new ArrayList<>();
-        LocalTime current = BusinessHours.OPENING;
-        while (current.isBefore(BusinessHours.CLOSING)) {
+        StoreInfo store = storeProfileService.current();
+        LocalTime current = store.getOpeningTime();
+        while (current.isBefore(store.getClosingTime())) {
             times.add(current);
             current = current.plusMinutes(BusinessHours.SLOT_MINUTES);
         }

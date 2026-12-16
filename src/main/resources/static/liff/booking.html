@@ -9,12 +9,13 @@
     />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>預約美容 | 慕沐村Mulage pet</title>
+    <title>預約美容</title>
     <script
       charset="utf-8"
       src="https://static.line-scdn.net/liff/edge/2/sdk.js"
     ></script>
-    <script src="/liff/liff-config.js?v=1"></script>
+    <script src="/liff/store-config.js"></script>
+    <script src="/liff/store.js?v=1"></script>
     <script src="/liff/contract-loader.js?v=2"></script>
     <link rel="stylesheet" href="/liff/liff-theme.css?v=3" />
     <style>
@@ -317,7 +318,7 @@
   </head>
   <body>
     <div class="idband">
-      <span><span class="dot"></span>mulage pet</span>
+      <span><span class="dot"></span><span data-store="englishName"></span></span>
       <span>預約美容</span>
     </div>
 
@@ -338,7 +339,7 @@
     <div class="toast" id="toast"></div>
 
     <script>
-      const LIFF_ID = window.MULAGE_LIFF.booking; // LIFF ID 集中在 /liff/liff-config.js
+      const LIFF_ID = window.STORE.liff.booking; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
       let myPets = [];
       let groomingItems = [];
@@ -349,6 +350,14 @@
 
       // 資安修正：寵物名稱/品種是顧客自己填的，服務項目名稱/描述雖然是店家設定，
       // 一律統一跳脫，插入 innerHTML 前先過一手，避免存放型 XSS。
+      /** 店家有規定最晚送到時間時才顯示。 */
+      function dropoffHint() {
+        const limits = [];
+        if (window.STORE.lastBathDropoff) limits.push("洗澡 " + window.STORE.lastBathDropoff);
+        if (window.STORE.lastHaircutDropoff) limits.push("剪毛 " + window.STORE.lastHaircutDropoff);
+        return limits.length ? `<br />最晚送到時間：${escapeHtml(limits.join("、"))}。` : "";
+      }
+
       function escapeHtml(str) {
         if (str === null || str === undefined) return "";
         return String(str)
@@ -522,7 +531,9 @@
           '<div class="loading-page" style="line-height:1.8; padding:48px 24px; text-align:center;">' +
           '<div style="font-size:32px;">🐾</div>' +
           '<div id="closedText" style="margin:12px 0 20px;"></div>' +
-          '<a href="https://line.me/R/ti/p/@108dbaxm" class="btn btn-primary" style="display:inline-block; padding:10px 20px; border-radius:999px; background:#8b5e3c; color:#fff; text-decoration:none;">聯繫官方 LINE 客服</a>' +
+          (window.STORE.lineOfficialUrl
+            ? '<a href="' + escapeHtml(window.STORE.lineOfficialUrl) + '" class="btn btn-primary" style="display:inline-block; padding:10px 20px; border-radius:999px; background:#8b5e3c; color:#fff; text-decoration:none;">聯繫官方 LINE 客服</a>'
+            : "") +
           '<div style="margin-top:14px;"><a href="/liff/my-appointments.html" style="color:#8b5e3c;">查看我的預約</a></div>' +
           "</div>";
         document.getElementById("closedText").textContent = msg;
@@ -648,7 +659,7 @@
         <div class="field">
           <label>預約日期 <span class="req">*</span></label>
           <input type="date" id="dateInput" min="${earliestDate}" onchange="onDateChange()" />
-          <div style="font-size:11.5px; color:#a29a8c; margin-top:4px;">線上系統開放預約三日後的時段；如需預約三日內的時段，請聯繫官方 LINE 客服，由專人協助安排。同一天預約多隻毛孩、其中有 17 公斤以上中長毛／長毛的狗狗時，時段需間隔 2 小時以上。</div>
+          <div style="font-size:11.5px; color:#a29a8c; margin-top:4px;">線上系統開放預約三日後的時段；如需預約三日內的時段，請聯繫官方 LINE 客服，由專人協助安排。同一天預約多隻毛孩、其中有 17 公斤以上中長毛／長毛的狗狗時，時段需間隔 2 小時以上。${dropoffHint()}</div>
         </div>
         <div class="field" id="slotsField" style="display:none">
           <label>可預約時段 <span class="req">*</span></label>
@@ -718,7 +729,7 @@
           我已詳細閱讀並同意上述定型化契約內容
         </label>
         <div style="font-size:11.5px; color:#a29a8c; margin:4px 0 0 24px;">
-          契約全文也公開在 <a href="/liff/contract.html" target="_blank" style="color:#A67C52;">慕沐村定型化契約</a>，簽署後可隨時在「我的預約」查看。
+          契約全文也公開在 <a href="/liff/contract.html" target="_blank" style="color:#A67C52;">${escapeHtml(window.STORE.shortName)}定型化契約</a>，簽署後可隨時在「我的預約」查看。
         </div>
         <!-- 契約第二十一條影像使用——另外勾選、預設不同意 -->
         <label style="display:flex; align-items:flex-start; gap:8px; margin-top:10px; font-size:13px; color:#6b645c; cursor:pointer;">
@@ -1199,7 +1210,7 @@
         if (selectedDate < earliestDate) {
           refreshDepositPreview();
           container.innerHTML =
-            '<div class="slots-empty">⚠️ 線上系統開放預約三日後的時段，如需預約三日內的時段，請聯繫官方 LINE 客服或致電 0902-301-820，由專人協助安排</div>';
+            '<div class="slots-empty">⚠️ 線上系統開放預約三日後的時段，如需預約三日內的時段，請' + escapeHtml(window.STORE.contactText) + '，由專人協助安排</div>';
           return;
         }
 
