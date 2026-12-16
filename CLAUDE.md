@@ -106,6 +106,7 @@
 - 店名、電話、營業時間、官方 LINE、LIFF ID、Logo 不要寫死：程式讀 `StoreProfileService.current()`，後台頁面用 `${@storeProfileService.current().xxx}`（`th:href`、`th:src` 不能直接呼叫，先用 `th:with` 存成變數），LIFF 頁面用 `window.STORE` 與 `data-store` 屬性（見 `static/liff/store.js`）。頁面標題只寫功能名稱，店名由共用片段補上
 - 發給顧客的 LINE 通知不要在程式裡組文字：呼叫 `LineNotifier.toCustomer(type, customer, values)`，預設文字與可用變數放 `DefaultMessages`（只寫每家店都適用的內容，見 `docs/adr/0017-message-template.md`）
 - 毛孩能選哪些價目表項目只在 `PetMenuService` 比對，頁面看 `PetResponse.menuItemIds`，不要在前端另寫一份規則；顯示價格用 `GroomingItemResponse.priceLabel`，開單項目的金額範圍用 `PriceBounds`（見 `docs/adr/0018-price-sheet.md`）
+- 預約、訂金、取消的數字讀 `BookingPolicyService.current()`，畫面上的規則說明用 `BookingRuleText` 產生，不要在頁面另寫一份（見 `docs/adr/0020-booking-policy.md`）
 - 寫程式時遵守計畫第五節 5-2 的資安規定；送 PR 前跑完 5-3 的檢查流程（`mvn verify`、`/security-review`、`differential-review`）
 - 不得連線正式資料庫、不得自己合併 PR 或部署
 - Git commit 訊息不加 `Co-Authored-By`、`Claude-Session` 等標記
