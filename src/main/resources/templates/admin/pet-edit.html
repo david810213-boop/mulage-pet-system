@@ -36,10 +36,9 @@
             <div>
               <label style="display:block; font-size:12px; color:var(--brown-light); margin-bottom:4px;">品種</label>
               <select th:if="${pet.petType.name() == 'CAT'}" name="breed" required style="width:100%; padding:8px;">
-                <option th:each="b : ${catBreeds}" th:value="${b.breedName}" th:text="${b.breedName} + '（' + ${b.coatCategory.label} + '）'" th:selected="${b.breedName == pet.breed}"></option>
-                <option th:if="${!catBreeds.![breedName].contains(pet.breed)}" th:value="${pet.breed}" th:text="${pet.breed} + '（目前值，不在對照表）'" selected></option>
+                <th:block th:replace="~{fragments/breed-options :: cat(${pet.breed}, ${catBreeds})}"></th:block>
               </select>
-              <input th:unless="${pet.petType.name() == 'CAT'}" type="text" name="breed" required th:value="${pet.breed}" style="width:100%; padding:8px;" />
+              <input th:unless="${pet.petType.name() == 'CAT'}" type="text" name="breed" list="dogBreeds" required th:value="${pet.breed}" style="width:100%; padding:8px;" />
             </div>
             <div>
               <label style="display:block; font-size:12px; color:var(--brown-light); margin-bottom:4px;">體重（kg）</label>
@@ -155,5 +154,6 @@
         return true;
       }
     </script>
-  </body>
+    <datalist th:replace="~{fragments/breed-options :: dogList}"></datalist>
+</body>
 </html>

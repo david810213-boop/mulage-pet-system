@@ -9,16 +9,17 @@
           .pe-field { margin-bottom: 14px; }
           .pe-field > label, .pe-legend { display: block; font-size: 14px; font-weight: 600; color: var(--brown-dark); margin-bottom: 4px; }
           .pe-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 4px 0 0; }
-          .pe-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--brown-dark); margin: 0; }
+          .pe-check, .pe-field > label.pe-check { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--brown-dark); margin: 0; }
           .pe-check input { width: 16px; height: 16px; margin: 0; }
           .pe-scroll { overflow-x: auto; border: 1px solid var(--cream-300); border-radius: 8px; }
-          .pe-table { border-collapse: collapse; width: max-content; min-width: 100%; }
+          .pe-table { border-collapse: collapse; table-layout: fixed; width: max-content; }
           .pe-table th, .pe-table td { border-bottom: 1px solid var(--cream-200); border-right: 1px solid var(--cream-200); padding: 8px; vertical-align: top; text-align: left; background: #fff; }
-          .pe-table th:first-child, .pe-table td:first-child { position: sticky; left: 0; z-index: 1; min-width: 150px; background: var(--cream-100, #faf6ef); }
-          .pe-table input[type="text"], .pe-table select, .pe-table textarea { width: 100%; margin: 0 0 6px; padding: 6px 8px; font-size: 13px; }
+          .pe-table th { white-space: normal; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--brown-dark); }
+          .pe-table th:first-child, .pe-table td:first-child { position: sticky; left: 0; z-index: 1; width: 128px; background: #faf6ef; }
+          .pe-table input[type="text"], .pe-table select, .pe-table textarea { display: block; width: 100%; min-height: 34px; margin: 0 0 6px; padding: 5px 8px; font-size: 13px; }
           .pe-table td input[type="text"] { margin: 0; }
-          .pe-service { width: 170px; }
-          .pe-service textarea { min-height: 52px; resize: vertical; font-weight: 400; }
+          .pe-service { width: 184px; }
+          .pe-service textarea { min-height: 56px; resize: vertical; font-weight: 400; }
           .pe-service .pe-check { display: flex; font-weight: 400; margin-bottom: 4px; }
           .pe-bad { border-color: #c62828 !important; background: #fff3f2 !important; }
           .pe-remove { border: none; background: none; color: #c62828; font-size: 12px; cursor: pointer; padding: 2px 0; }
@@ -55,7 +56,7 @@
 
           <div class="pe-field">
             <label for="breeds">適用品種</label>
-            <label class="pe-check" style="margin-bottom: 6px"><input type="checkbox" id="allBreeds" />不分品種都適用（例如只看體重的加購）</label>
+            <label class="pe-check" style="margin: 6px 0"><input type="checkbox" id="allBreeds" />不分品種都適用（例如只看體重的加購）</label>
             <textarea id="breeds" style="width: 100%; min-height: 64px; margin: 0" placeholder="用頓號或換行分開，例如：貴賓、紅貴賓、比熊"></textarea>
             <p class="pe-hint">要跟毛孩檔案上的品種文字相同才找得到價格，常見的別名也請一起填（「貴賓犬」的「犬」可以省略）。</p>
           </div>
@@ -76,10 +77,11 @@
       </div>
     </div>
     <script th:inline="javascript">
+      var KINDS = /*[[${kinds}]]*/ [];
+      var COATS = /*[[${coats}]]*/ [];
+    </script>
+    <script>
       (function () {
-        var KINDS = /*[[${kinds}]]*/ [["BATH", "洗澡"], ["TRIM", "洗澡＋剪毛"], ["ADDON", "加購"]];
-        var COATS = /*[[${coats}]]*/ [["SHORT", "短毛"], ["MEDIUM", "中長毛"], ["LONG", "長毛"]];
-        /*<![CDATA[*/
         var editor = document.getElementById("editor");
         var grid = document.getElementById("grid");
         var error = document.getElementById("error");
@@ -338,7 +340,6 @@
             byId("save").disabled = false;
           }).catch(function (e) { error.textContent = e.message; });
         }
-        /*]]>*/
       })();
     </script>
   </body>

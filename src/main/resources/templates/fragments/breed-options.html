@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  編輯毛孩時的品種選項。店家有貓咪的品種價目表時，選項用價目表的品種（選到的才找得到價格）；
+  沒有時用「貓咪品種毛髮分類對照表」。狗狗是文字欄位，另外給價目表品種的建議清單。
+-->
+<th:block th:fragment="cat(current, coatBreeds)"
+          th:with="priced=${@priceSheetService.breedNames(T(com.petgrooming.pet_system.enums.PetType).CAT)}">
+  <th:block th:unless="${priced.isEmpty()}">
+    <option th:each="b : ${priced}" th:value="${b}" th:text="${b}" th:selected="${b == current}"></option>
+    <option th:unless="${priced.contains(current)}" th:value="${current}" selected
+            th:text="${current} + '（目前值，不在價目表）'"></option>
+  </th:block>
+  <th:block th:if="${priced.isEmpty()}">
+    <option th:each="b : ${coatBreeds}" th:value="${b.breedName}" th:selected="${b.breedName == current}"
+            th:text="${b.breedName} + '（' + ${b.coatCategory.label} + '）'"></option>
+    <option th:unless="${coatBreeds.![breedName].contains(current)}" th:value="${current}" selected
+            th:text="${current} + '（目前值，不在對照表）'"></option>
+  </th:block>
+</th:block>
+
+<datalist th:fragment="dogList" id="dogBreeds">
+  <option th:each="b : ${@priceSheetService.breedNames(T(com.petgrooming.pet_system.enums.PetType).DOG)}" th:value="${b}"></option>
+</datalist>
+</body>
+</html>
