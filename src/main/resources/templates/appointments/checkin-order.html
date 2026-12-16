@@ -111,7 +111,7 @@
                   <span th:text="${item.priceLabel}" style="color: #2e7d32; font-weight: 600"></span>
                   <select name="operatorStaffIds" class="op-select" disabled
                           style="flex-basis:100%; margin-top:8px; padding:5px 8px; font-size:12px; border:1px solid var(--cream-300); border-radius:6px;">
-                    <option value="">經手人：稍後補填</option>
+                    <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '經手人：稍後補填' : '經手人：不指定'">經手人：稍後補填</option>
                     <option th:each="s : ${staffList}" th:value="${s.id}" th:text="'經手人：' + ${s.name}"></option>
                   </select>
                   <select name="operatorStaffIds2" class="op-select" disabled
@@ -127,11 +127,11 @@
               <button type="button" id="otherItemsToggle" class="btn btn-outline"
                       style="margin-top: 12px; padding: 5px 12px; font-size: 13px;"
                       onclick="document.getElementById('otherItemsSection').style.display = 'block'; this.style.display = 'none';">
-                ＋ 其他加購項目（牙齒清潔、指甲修剪等，不計積分）
+                ＋ 其他加購項目（牙齒清潔、指甲修剪等<th:block th:if="${@storeProfileService.current().pointsEnabled}">，不計積分</th:block>）
               </button>
               <div id="otherItemsSection" style="display:none; margin-top: 14px;">
                 <p style="font-size: 12px; color: var(--brown-light); margin-bottom: 8px;">
-                  ✨ 其他加購項目（不計入員工積分）
+                  ✨ 其他加購項目<th:block th:if="${@storeProfileService.current().pointsEnabled}">（不計入員工積分）</th:block>
                 </p>
                 <div
                   style="
@@ -172,7 +172,7 @@
                     <span th:text="${item.priceLabel}" style="color: #2e7d32; font-weight: 600"></span>
                     <select name="operatorStaffIds" class="op-select" disabled
                             style="flex-basis:100%; margin-top:8px; padding:5px 8px; font-size:12px; border:1px solid var(--cream-300); border-radius:6px;">
-                      <option value="">經手人：稍後補填</option>
+                      <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '經手人：稍後補填' : '經手人：不指定'">經手人：稍後補填</option>
                       <option th:each="s : ${staffList}" th:value="${s.id}" th:text="'經手人：' + ${s.name}"></option>
                     </select>
                     <select name="operatorStaffIds2" class="op-select" disabled
@@ -219,10 +219,10 @@
               <span>勾選的項目經手人全部設為</span>
               <select id="opAll" style="padding:6px 8px; border:1px solid var(--cream-300); border-radius:6px;">
                 <option value="" selected disabled>選擇…</option>
-                <option value="later">稍後補填</option>
+                <option value="later" th:text="${@storeProfileService.current().pointsEnabled} ? '稍後補填' : '不指定'">稍後補填</option>
                 <option th:each="s : ${staffList}" th:value="${s.id}" th:text="${s.name}"></option>
               </select>
-              <span style="color: var(--brown-light); font-size: 12px;">選了經手人的項目，開單當下就計入積分，填好後不能修改。</span>
+              <span th:if="${@storeProfileService.current().pointsEnabled}" style="color: var(--brown-light); font-size: 12px;">選了經手人的項目，開單當下就計入積分，填好後不能修改。</span>
             </div>
             <script>
               (function () {

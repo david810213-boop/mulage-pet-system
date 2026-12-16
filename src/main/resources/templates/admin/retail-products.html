@@ -19,7 +19,7 @@
         <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
 
         <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem;">
-          零售商品跟美容服務項目是分開管理的——這裡的商品不計績效積分，現場開單結帳時可以直接加購，結帳成功會自動扣庫存。
+          零售商品跟美容服務項目是分開管理的——這裡的商品<th:block th:if="${@storeProfileService.current().pointsEnabled}">不計績效積分，</th:block>現場開單結帳時可以直接加購，結帳成功會自動扣庫存。
         </p>
 
 

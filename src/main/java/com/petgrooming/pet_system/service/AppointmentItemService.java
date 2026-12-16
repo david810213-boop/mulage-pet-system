@@ -41,6 +41,7 @@ public class AppointmentItemService {
     private final RetailProductService retailProductService; // 結帳頁加購零售商品
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
     private final BookingPolicyService bookingPolicyService; // 大貓、小貓的體重分界
+    private final StoreProfileService storeProfileService; // 有沒有使用積分
 
     // ── 預約結帳頁加購零售商品 ────────────────────────────
     // 結帳前都可以加購（不受核對/checkinOrderConfirmed 限制，零售商品不是美容服務，
@@ -343,7 +344,8 @@ public class AppointmentItemService {
 
     // ── 現場開單項目積分寫入：一筆項目只會被計入一次（pointsAwarded 防重複）──
     public void awardItemPoints(AppointmentItem item) {
-        if (item.isPointsAwarded())
+        if (item.isPointsAwarded()
+                || !storeProfileService.current().countsPoints(item.getAppointment().getDate()))
             return;
         if (item.getOperatorStaff() == null)
             return;

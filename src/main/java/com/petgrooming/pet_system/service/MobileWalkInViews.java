@@ -34,6 +34,7 @@ public class MobileWalkInViews {
     private final MobileViewHelper view;
     private final UserService userService;
     private final PetService petService;
+    private final StoreProfileService storeProfileService; // 有沒有使用積分
 
     // 流程階段，判斷條件跟網頁版現場單列表的按鈕顯示一致
     public String stageKey(WalkInOrderResponse o) {
@@ -73,7 +74,7 @@ public class MobileWalkInViews {
         m.put("stage", stage);
         m.put("stageLabel", stageLabel(stage));
         // 沒有積分的項目（超重加價、造型差額）補了經手人也不計分，不算待補
-        m.put("pendingOperator", o.getItems().stream()
+        m.put("pendingOperator", storeProfileService.current().isPointsEnabled() && o.getItems().stream()
                 .anyMatch(i -> !i.isRetailItem() && !i.isOperatorFilled() && i.getPoints() > 0));
         return m;
     }

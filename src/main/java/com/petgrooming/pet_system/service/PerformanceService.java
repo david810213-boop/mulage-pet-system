@@ -34,12 +34,17 @@ public class PerformanceService {
     private final MonthlyPerformanceRepository monthlyRepo;
     private final UserRepository userRepository;
     private final BonusTierRepository bonusTierRepository;
+    private final StoreProfileService storeProfileService; // 有沒有使用積分
 
     // ── 新增績效紀錄（由店家後台操作，記錄員工完成某項目的積分）──────
+    // 店家沒有使用積分，或是開始使用之前的服務，不寫入，回傳 null
     @Transactional
     public PerformanceRecord addRecord(Long staffId, Long appointmentId,
                                        PerformanceCategory category, Double points,
                                        LocalDate serviceDate, String note) {
+        if (!storeProfileService.current().countsPoints(serviceDate)) {
+            return null;
+        }
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> new PerformanceException(ErrorCode.NOT_FOUND, "找不到員工：" + staffId));
 
@@ -60,6 +65,9 @@ public class PerformanceService {
     public PerformanceRecord addWalkInRecord(Long staffId, Long walkInOrderId,
                                              PerformanceCategory category, Double points,
                                              LocalDate serviceDate, String note) {
+        if (!storeProfileService.current().countsPoints(serviceDate)) {
+            return null;
+        }
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> new PerformanceException(ErrorCode.NOT_FOUND, "找不到員工：" + staffId));
 
@@ -83,6 +91,9 @@ public class PerformanceService {
     public void addDualRecords(Long staffId1, Long staffId2, Long appointmentId, Long walkInOrderId,
                                PerformanceCategory category, Double points,
                                LocalDate serviceDate, String note) {
+        if (!storeProfileService.current().countsPoints(serviceDate)) {
+            return;
+        }
         User s1 = userRepository.findById(staffId1)
                 .orElseThrow(() -> new PerformanceException(ErrorCode.NOT_FOUND, "找不到員工：" + staffId1));
         User s2 = userRepository.findById(staffId2)

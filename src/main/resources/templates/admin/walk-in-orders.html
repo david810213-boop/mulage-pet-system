@@ -201,7 +201,7 @@
                 <td>
                   <div th:each="line : ${o.items}" style="font-size:12px;">
                     <span th:text="${line.itemName}"></span>
-                    <span th:if="${!line.operatorFilled}" style="color:#e53935; font-size:11px;">（未填經手人）</span>
+                    <span th:if="${!line.operatorFilled and @storeProfileService.current().pointsEnabled}" style="color:#e53935; font-size:11px;">（未填經手人）</span>
                     <span th:if="${line.operatorFilled}" style="color:#999; font-size:11px;" th:text="'· ' + ${line.operator}"></span>
                   </div>
                 </td>
@@ -269,7 +269,7 @@
         </div>
 
         <!-- 矩陣式待補經手人表單——現場開單 -->
-        <div
+        <div th:if="${@storeProfileService.current().pointsEnabled}"
           style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; overflow-x: auto;"
         >
           <h3 style="font-size: 15px; color: #666; margin-bottom: 6px;">⏳ 待補經手人（積分尚未計算）</h3>
@@ -321,7 +321,7 @@
         </div>
 
         <!-- 矩陣式待補經手人表單——預約現場開單 -->
-        <div
+        <div th:if="${@storeProfileService.current().pointsEnabled}"
           style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; overflow-x: auto;"
         >
           <h3 style="font-size: 15px; color: #666; margin-bottom: 6px;">⏳ 預約現場開單 — 待補經手人（積分尚未計算）</h3>
@@ -372,7 +372,7 @@
                   th:if="${!#lists.isEmpty(appointmentMatrixRows)}">統一儲存</button>
           </form>
         </div>
-        <div
+        <div th:if="${@storeProfileService.current().pointsEnabled}"
           style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;"
         >
           <h3 style="font-size: 15px; color: #666; margin-bottom: 14px;">📊 經手人積分結算（不含未填寫）</h3>

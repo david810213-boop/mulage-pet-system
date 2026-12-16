@@ -127,7 +127,7 @@
           <ul style="font-size: 12.5px; color: var(--brown-light); line-height: 1.8;">
             <li>消費日期格式固定 <strong>yyyy-MM-dd</strong>（例如 2026-03-15）</li>
             <li>備註可以留空</li>
-            <li>匯入後這筆紀錄會出現在會員的消費紀錄列表裡，<strong>不會計入任何店員的績效積分</strong>
+            <li>匯入後這筆紀錄會出現在會員的消費紀錄列表裡<th:block th:if="${@storeProfileService.current().pointsEnabled}">，<strong>不會計入任何店員的績效積分</strong></th:block>
               （匯入資料本來就沒有「誰做的」這個資訊）</li>
             <li>⚠️ 這批匯入的歷史紀錄<strong>不會觸發貓咪 90 天回洗優惠判斷</strong>（系統只認得
               「洗澡」分類的正式服務項目，匯入資料是統一歸類成「其他」），只保證「這是既有客戶」

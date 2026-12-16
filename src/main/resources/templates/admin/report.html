@@ -150,7 +150,7 @@
               <li th:each="s : ${report.sources}" th:attr="data-label=${s.label},data-amount=${s.amount},data-color='#9c846e'"></li>
             </ul>
             <div class="fr-note" th:if="${report.retailRevenue > 0}"
-                 th:text="${'其中零售商品營收 $' + #numbers.formatInteger(report.retailRevenue, 1, 'COMMA') + '（服務類別的業績請看員工績效的積分統計）'}"></div>
+                 th:text="${'其中零售商品營收 $' + #numbers.formatInteger(report.retailRevenue, 1, 'COMMA') + (@storeProfileService.current().pointsEnabled ? '（服務類別的業績請看員工績效的積分統計）' : '')}"></div>
           </div>
         </div>
 

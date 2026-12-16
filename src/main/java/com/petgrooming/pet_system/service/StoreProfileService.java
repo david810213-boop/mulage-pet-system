@@ -12,6 +12,7 @@ import com.petgrooming.pet_system.repository.StoreProfileRepository;
 import com.petgrooming.pet_system.service.CloudinaryService.UploadResult;
 import com.petgrooming.pet_system.utils.ImageFileType;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -103,6 +104,7 @@ public class StoreProfileService {
         form.setLastBathDropoffTime(info.getLastBathDropoffTime());
         form.setLastHaircutDropoffTime(info.getLastHaircutDropoffTime());
         form.setThemeColor(info.getThemeColor());
+        form.setPointsEnabled(info.isPointsEnabled());
         form.getLiffIds().putAll(info.getLiffIds());
         return form;
     }
@@ -136,6 +138,7 @@ public class StoreProfileService {
             change(changes, "剪毛最後送到", p.getLastHaircutDropoffTime(), form.getLastHaircutDropoffTime(),
                     p::setLastHaircutDropoffTime);
             change(changes, "主色", p.getThemeColor(), lowerCase(form.getThemeColor()), p::setThemeColor);
+            changePoints(changes, p, form.getPointsEnabled());
             for (LiffPage page : LiffPage.values()) {
                 change(changes, "LIFF ID（" + page.getLabel() + "）", p.getLiffIds().get(page), liffIds.get(page), id -> {
                     if (id == null) {
@@ -147,6 +150,17 @@ public class StoreProfileService {
             }
         });
         return changes;
+    }
+
+    private static void changePoints(List<String> changes, StoreProfile p, Boolean enabled) {
+        if (enabled == null || enabled == p.usesPoints()) {
+            return;
+        }
+        changes.add("員工積分與獎金：" + (enabled ? "不使用 → 使用" : "使用 → 不使用"));
+        p.setPointsEnabled(enabled);
+        if (enabled) {
+            p.setPointsSince(LocalDate.now());
+        }
     }
 
     /** 換 Logo 或圖示，換好後刪掉舊的圖。 */
@@ -302,6 +316,7 @@ public class StoreProfileService {
                 .lastBathDropoffTime(p.getLastBathDropoffTime()).lastHaircutDropoffTime(p.getLastHaircutDropoffTime())
                 .logoUrl(p.getLogoUrl()).iconUrl(p.getIconUrl()).themeColor(p.getThemeColor())
                 .liffIds(Map.copyOf(p.getLiffIds()))
+                .pointsEnabled(p.usesPoints()).pointsSince(p.getPointsSince())
                 .build();
     }
 }

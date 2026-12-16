@@ -2,14 +2,17 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.MobilePendingOperatorGroupView;
 import com.petgrooming.pet_system.dto.PendingOperatorMatrixResponse;
+import com.petgrooming.pet_system.dto.StoreInfo;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.model.WalkInOrderItem;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderItemRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,7 @@ public class PendingOperatorMatrixService {
     private final AppointmentItemRepository appointmentItemRepository;
     private final AppointmentRepository appointmentRepository;
     private final PetBreedLabeler petBreedLabeler;
+    private final StoreProfileService storeProfileService; // 有沒有使用積分
 
     // 矩陣固定欄位順序：跟店家截圖的洗澡/吹毛/基美/剪毛/AD/HC/局部修剪/特殊項目一致，
     // 特殊項目多留一欄（SPECIAL2）給重疊的特殊項目用。CHECKIN/CHECKOUT/COMPLETE 是內部
@@ -47,6 +51,10 @@ public class PendingOperatorMatrixService {
     @Transactional(readOnly = true)
     public List<PendingOperatorMatrixResponse> buildWalkInMatrix() {
         List<PendingOperatorMatrixResponse> result = new ArrayList<>();
+        StoreInfo store = storeProfileService.current();
+        if (!store.isPointsEnabled()) {
+            return result;
+        }
         Map<Long, List<WalkInOrderItem>> byOrder = walkInOrderItemRepository.findByOperatorStaffIsNull()
                 .stream()
                 .filter(i -> i.getPoints() > 0)
@@ -56,7 +64,7 @@ public class PendingOperatorMatrixService {
         var orderById = orders.stream().collect(Collectors.toMap(o -> o.getId(), o -> o));
         for (var entry : byOrder.entrySet()) {
             var order = orderById.get(entry.getKey());
-            if (order == null)
+            if (order == null || !store.countsPoints(serviceDate(order)))
                 continue;
             result.add(PendingOperatorMatrixResponse.builder()
                     .sourceLabel("現場開單")
@@ -71,6 +79,10 @@ public class PendingOperatorMatrixService {
     @Transactional(readOnly = true)
     public List<PendingOperatorMatrixResponse> buildAppointmentMatrix() {
         List<PendingOperatorMatrixResponse> result = new ArrayList<>();
+        StoreInfo store = storeProfileService.current();
+        if (!store.isPointsEnabled()) {
+            return result;
+        }
         Map<Long, List<AppointmentItem>> byAppointment = appointmentItemRepository.findByOperatorStaffIsNull()
                 .stream()
                 .filter(i -> i.getPoints() > 0)
@@ -80,7 +92,7 @@ public class PendingOperatorMatrixService {
         var appointmentById = appointments.stream().collect(Collectors.toMap(a -> a.getId(), a -> a));
         for (var entry : byAppointment.entrySet()) {
             var appointment = appointmentById.get(entry.getKey());
-            if (appointment == null)
+            if (appointment == null || !store.countsPoints(appointment.getDate()))
                 continue;
             result.add(PendingOperatorMatrixResponse.builder()
                     .sourceLabel("預約現場開單")
@@ -98,6 +110,10 @@ public class PendingOperatorMatrixService {
     @Transactional(readOnly = true)
     public List<MobilePendingOperatorGroupView> buildMobileGroups() {
         List<MobilePendingOperatorGroupView> result = new ArrayList<>();
+        StoreInfo store = storeProfileService.current();
+        if (!store.isPointsEnabled()) {
+            return result;
+        }
 
         Map<Long, List<AppointmentItem>> byAppointment = appointmentItemRepository.findByOperatorStaffIsNull()
                 .stream()
@@ -116,7 +132,7 @@ public class PendingOperatorMatrixService {
         var appointmentById = appointments.stream().collect(Collectors.toMap(a -> a.getId(), a -> a));
         for (var entry : byAppointment.entrySet()) {
             var appointment = appointmentById.get(entry.getKey());
-            if (appointment == null || appointment.isCancelled())
+            if (appointment == null || appointment.isCancelled() || !store.countsPoints(appointment.getDate()))
                 continue;
             result.add(MobilePendingOperatorGroupView.builder()
                     .kind("A")
@@ -139,14 +155,14 @@ public class PendingOperatorMatrixService {
         var orderById = orders.stream().collect(Collectors.toMap(o -> o.getId(), o -> o));
         for (var entry : byOrder.entrySet()) {
             var order = orderById.get(entry.getKey());
-            if (order == null)
+            if (order == null || !store.countsPoints(serviceDate(order)))
                 continue;
             result.add(MobilePendingOperatorGroupView.builder()
                     .kind("W")
                     .orderId(order.getId())
                     .code("現場單#" + order.getId())
                     .petName(PetBreedLabeler.label(breeds, order.getMember(), order.getPetName()))
-                    .date(order.getCreatedAt() != null ? order.getCreatedAt().toLocalDate() : null)
+                    .date(serviceDate(order))
                     .lines(entry.getValue().stream()
                             .map(i -> MobilePendingOperatorGroupView.Line.builder()
                                     .itemId(i.getId())
@@ -162,6 +178,10 @@ public class PendingOperatorMatrixService {
         result.sort(Comparator.comparing(MobilePendingOperatorGroupView::getDate,
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return result;
+    }
+
+    private static LocalDate serviceDate(WalkInOrder order) {
+        return order.getCreatedAt() != null ? order.getCreatedAt().toLocalDate() : null;
     }
 
     // 把同一張單「未填經手人」的項目，依 performanceCategory 塞進固定欄位；

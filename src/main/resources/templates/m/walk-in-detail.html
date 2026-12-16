@@ -41,7 +41,7 @@
           <span th:text="${it.name}">中型犬-中長毛-精緻洗</span>
           <small th:if="${it.retail}">零售商品</small>
           <small th:if="${!it.retail and it.operatorFilled}" class="op" th:text="'經手人：' + ${it.operator}">經手人：小芸</small>
-          <small th:if="${!it.retail and !it.operatorFilled}" class="op missing">還沒填經手人</small>
+          <small th:if="${!it.retail and !it.operatorFilled and @storeProfileService.current().pointsEnabled}" class="op missing">還沒填經手人</small>
         </span>
         <span class="pr" th:text="${#numbers.formatInteger(it.price, 1, 'COMMA')}">900</span>
       </div>
