@@ -22,8 +22,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Component
 public class TestData {
 
-    /** 測試用時段一律放在遙遠的未來，避免與種子資料或「禁止預約過去日期」規則衝突。 */
-    private static final LocalDate FAR_FUTURE = LocalDate.of(2099, 1, 4);
+    /**
+     * 測試用時段一律放在遙遠的未來，避免與種子資料或「禁止預約過去日期」規則衝突。
+     * 從 LineMessageGoldenTest 固定使用的 2099-06-01 隔天開始往後取，才不會撞到那天已經約滿的時段。
+     */
+    private static final LocalDate FAR_FUTURE = LocalDate.of(2099, 6, 2);
     private static final AtomicInteger DAY_OFFSET = new AtomicInteger();
 
     /** 預約時的契約簽名：服務端只檢查是 data:image 開頭且長度足夠。 */
