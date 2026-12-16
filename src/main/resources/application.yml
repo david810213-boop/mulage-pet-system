@@ -156,4 +156,8 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # 資料遷移跑完才算健康：店家規則存在資料庫，部署時太早接流量會有幾秒鐘用到還沒寫入的規則
+    readinessstate:
+      enabled: true
 
