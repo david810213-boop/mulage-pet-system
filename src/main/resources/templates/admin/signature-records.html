@@ -1,0 +1,71 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head
+    th:replace="~{fragments/header :: common-head('簽名紀錄 | 慕沐村 Mulage pet')}"
+  ></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+
+      <div class="content">
+        <div class="page-header" style="margin-bottom: 1.2rem">
+          <h2 style="margin: 0">簽名紀錄</h2>
+          <p style="font-size: 13px; color: var(--brown-light); margin: 6px 0 0">
+            契約與核對簽名的留存證明，只能查看、不能修改。退款重開後再簽一次會多一筆，舊的仍會保留。
+          </p>
+        </div>
+
+        <form method="get" action="/admin/signature-records"
+          style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 1.2rem">
+          <select name="orderType" style="width: auto; padding: 7px 10px; font-size: 13px">
+            <option value="APPOINTMENT" th:selected="${orderType == 'APPOINTMENT'}">預約（AP 後面的數字）</option>
+            <option value="WALK_IN" th:selected="${orderType == 'WALK_IN'}">現場單</option>
+          </select>
+          <input type="number" name="orderId" min="1" th:value="${orderId}" placeholder="單號"
+            style="width: 110px; padding: 7px 10px; font-size: 13px" />
+          <button type="submit" class="btn">查詢</button>
+          <a href="/admin/signature-records" class="btn btn-outline" style="text-decoration: none" th:if="${orderId != null}">看全部</a>
+        </form>
+
+        <table>
+          <thead>
+            <tr>
+              <th>單號</th>
+              <th>用途</th>
+              <th>簽名人</th>
+              <th>簽名時間</th>
+              <th>契約版本</th>
+              <th>操作帳號</th>
+              <th>簽名</th>
+              <th>內容驗證</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:if="${records.isEmpty()}">
+              <td colspan="8" class="empty">沒有簽名紀錄</td>
+            </tr>
+            <tr th:each="r : ${records}">
+              <td th:text="${r.orderCode()}"></td>
+              <td th:text="${r.kind.label}"></td>
+              <td th:text="${r.signerName} ?: '非會員'"></td>
+              <td th:text="${#temporals.format(r.signedAt, 'yyyy/MM/dd HH:mm:ss')}"></td>
+              <td th:text="${r.documentVersion} ?: '—'"></td>
+              <td th:text="${r.operatorName} ?: '—'"></td>
+              <td><img th:src="${r.signatureImage}" alt="簽名" style="max-width: 140px; max-height: 60px; background: #fff" /></td>
+              <td>
+                <span th:if="${r.intact}" class="badge" th:title="${r.evidenceSha256}">完整</span>
+                <span th:unless="${r.intact}" style="color: #8b3a3a; font-weight: 600">與存檔時不符</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="display: flex; gap: 10px; align-items: center; margin-top: 1rem; font-size: 13px" th:if="${totalPages > 1}">
+          <a th:if="${page > 1}" th:href="@{/admin/signature-records(page=${page - 1})}">上一頁</a>
+          <span th:text="${page} + ' / ' + ${totalPages}"></span>
+          <a th:if="${page < totalPages}" th:href="@{/admin/signature-records(page=${page + 1})}">下一頁</a>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

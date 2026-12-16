@@ -126,4 +126,24 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("select a from Appointment a where a.user.username = :username "
             + "and a.shampooFormula is not null and a.shampooFormula <> '' order by a.date desc, a.id desc")
     List<Appointment> findWithShampooFormulaByUsername(@Param("username") String username);
+
+    /** 各會員還保留著、尚未折抵或退還的訂金，算法同 {@link Appointment#depositCredit()}。 */
+    @Query("""
+            select a.user.id as userId, a.user.username as username, a.user.name as name,
+                   sum(a.depositPaid - a.depositApplied - a.depositRefundAmount - a.depositForfeitedAmount) as amount
+            from Appointment a
+            where a.depositPaid - a.depositApplied - a.depositRefundAmount - a.depositForfeitedAmount > 0
+            group by a.user.id, a.user.username, a.user.name
+            """)
+    List<MemberAmount> sumDepositCreditByMember();
+
+    /** 各會員已取消、店家還沒退的訂金。 */
+    @Query("""
+            select a.user.id as userId, a.user.username as username, a.user.name as name,
+                   sum(a.depositRefundAmount) as amount
+            from Appointment a
+            where a.depositRefundStatus = com.petgrooming.pet_system.enums.DepositRefundStatus.PENDING
+            group by a.user.id, a.user.username, a.user.name
+            """)
+    List<MemberAmount> sumPendingRefundByMember();
 }

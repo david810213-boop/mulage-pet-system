@@ -237,6 +237,7 @@ public class UserService {
         // 電話也能搜（輸入 3 碼以上數字，忽略 - 與空白）
         String digits = kw.replaceAll("[^0-9]", "");
         return getAllCustomers().stream()
+                .filter(u -> !u.isAnonymized())
                 .filter(u -> (u.getName() != null && u.getName().toLowerCase().contains(kw))
                         || u.getUsername().toLowerCase().contains(kw)
                         || (digits.length() >= 3 && u.getPhone() != null

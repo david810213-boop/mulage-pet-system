@@ -6,8 +6,6 @@ import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.DepositRequest;
 import com.petgrooming.pet_system.dto.PetRequest;
-import com.petgrooming.pet_system.dto.PetResponse;
-import com.petgrooming.pet_system.dto.WalletResponse;
 import com.petgrooming.pet_system.enums.CatCoatCategory;
 import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.UserRole;
@@ -52,17 +50,10 @@ public class WalletMvcController {
                                 @CurrentUser User loginUser) {
         model.addAttribute("user", loginUser);
 
-        var allCustomers = userService.getAllCustomers(); // 下面 UserService 補這個方法
+        var allCustomers = userService.getAllCustomers();
 
-        // 搜尋範圍擴大到寵物名稱、手機號碼，先把每位顧客的寵物名單準備好
-        // （寵物名稱要拿來比對關鍵字，也要顯示在列表上，一次查好兩用）
-        var petsByUsername = new HashMap<String, List<String>>();
-        for (var c : allCustomers) {
-            petsByUsername.put(c.getUsername(),
-                    petService.getMyPets(c.getUsername()).stream()
-                            .map(PetResponse::getName)
-                            .toList());
-        }
+        // 寵物名稱要拿來比對關鍵字，也要顯示在列表上
+        var petsByUsername = petService.petNamesByOwner(allCustomers);
 
         var customers = allCustomers;
         if (keyword != null && !keyword.isBlank()) {
@@ -76,10 +67,7 @@ public class WalletMvcController {
                     .toList();
         }
         // 帶入每位顧客的錢包資料，讓列表可直接標示低餘額（< $2,000）會員
-        var walletsByUsername = new HashMap<String, WalletResponse>();
-        for (var c : customers) {
-            walletsByUsername.put(c.getUsername(), walletService.getWallet(c.getUsername()));
-        }
+        var walletsByUsername = walletService.getWallets(customers);
 
         model.addAttribute("customers", customers);
         model.addAttribute("keyword", keyword);

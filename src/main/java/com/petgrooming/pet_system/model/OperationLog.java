@@ -133,6 +133,8 @@ public class OperationLog {
             Map.entry("SET_COAT_TYPE", "設定毛長"),
             Map.entry("SET_NOTE", "設定備註"),
             Map.entry("UPDATE_PROFILE", "更新個人資料"),
+            Map.entry("ANONYMIZE_MEMBER", "會員匿名化"),
+            Map.entry("EXPORT_ALL_DATA", "匯出全店資料"),
             Map.entry("UPLOAD_PET_PHOTO", "上傳毛孩照片"),
             Map.entry("UPLOAD_GROOMING_NOTE_PHOTO", "上傳美容紀錄照片"),
             // 會員錢包

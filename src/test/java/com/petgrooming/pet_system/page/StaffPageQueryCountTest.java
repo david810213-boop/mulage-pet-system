@@ -75,6 +75,24 @@ class StaffPageQueryCountTest extends IntegrationTestBase {
     }
 
     @Test
+    void walletListQueryCountDoesNotGrowWithMembers() throws Exception {
+        User staff = testData.staff();
+        membersWithPets(3);
+        measure(staff, "/admin/wallets"); // 先跑一次，排除第一次載入的快取差異
+        QueryCounter.Usage before = measure(staff, "/admin/wallets");
+        membersWithPets(10);
+        QueryCounter.Usage after = measure(staff, "/admin/wallets");
+        System.out.println("[量測] /admin/wallets：加入 10 位會員前 " + before.statements() + " 條 SQL，之後 " + after.statements() + " 條");
+        assertThat(after.statements()).isLessThanOrEqualTo(before.statements());
+    }
+
+    private void membersWithPets(int n) {
+        for (int i = 0; i < n; i++) {
+            testData.dog(testData.customer());
+        }
+    }
+
+    @Test
     void dashboardTodayAndDetailDoNotLoadHistory() throws Exception {
         User staff = testData.staff();
         Long detailId = history(1).get(0);
