@@ -20,6 +20,7 @@
 - **CI**：GitHub Actions（`.github/workflows/ci.yml`），push 到 `main`、`redesign`、`refactor/**`、`feature/**`、`perf/**` 時執行 `mvn verify`；測試以 Testcontainers 啟動 MySQL 8，本機跑測試需要 Docker。測試結果與失敗原因會以註記（annotation）顯示在 GitHub 的 Checks 頁
 - **靜態分析**：`mvn verify` 同時執行 Checkstyle（`config/checkstyle/checkstyle.xml`，Google Style 為基礎、縮排 4 格）與 SpotBugs（排除規則見 `config/spotbugs/exclude.xml`），Checks 頁會列出各規則件數。**SpotBugs 已清到 0 件，有新問題會讓建置失敗**；Checkstyle 目前只產生報告，新寫的程式不要增加件數，某條規則清到 0 件後把它的 severity 改成 error 鎖住
 - **資安掃描**：`security.yml`（Gitleaks 掃完整歷史、Semgrep、OWASP Dependency-Check）、`codeql.yml`（CodeQL）；Find Security Bugs 併在 SpotBugs 裡，有新問題會讓建置失敗。設定步驟、誤報處理、限流與 CSP 的緊急開關見 `docs/資安掃描與金鑰外洩處理.md`
+- **啟動測試**：`startup.yml` 用跟 Railway 相同的指令打包並啟動，確認能從上一版的資料庫升級、通過健康檢查；合併到 `main` 前一定要是綠色。`target/` 只能有一個 jar（Railway 執行 `java -jar target/*jar`），加 Maven 外掛時要確認沒有把 jar 複製進去
 - **API 文件**：springdoc-openapi，預設關閉；本機設定環境變數 `API_DOCS_ENABLED=true`，用 `mvn spring-boot:run -Papi-docs` 啟動後登入，開 `/swagger-ui.html`（畫面套件只在 `api-docs` profile，正式站不打包）。REST controller 用 `@Tag` 分組，請求 DTO 欄位用 `@Schema(description = ...)` 說明（取代欄位後面的行尾註解）
 - **正式環境**：Railway，`MySQL` 服務 + `mulage-pet-system`（App）服務，兩者已同區域（跨區延遲問題已解決，查詢效能現況見第六節）
 - **本機資料庫**：Docker 容器 `pet-mysql`，對外 **port 3307**（容器內部仍是 3306）；⚠️ 這台電腦另外還有一個**原生 MySQL（port 3306）**，連線前務必先確認 port
