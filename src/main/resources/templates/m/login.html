@@ -2,10 +2,10 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-Hant-TW">
 <head th:replace="~{m/fragments/app :: head('登入')}"></head>
 <body class="login-page">
-<main class="login-wrap">
+<main class="login-wrap" th:with="storeInfo=${@storeProfileService.current()}">
   <div class="login-brand">
-    <img th:src="${@storeProfileService.current().uploadedIcon(192) ?: '/pwa/icon-192.png'}" alt="" />
-    <h1 th:text="${@storeProfileService.current().shortName}">店名</h1>
+    <img th:src="${storeInfo.uploadedIcon(192) ?: '/pwa/icon-192.png'}" alt="" />
+    <h1 th:text="${storeInfo.shortName}">店名</h1>
     <p>員工登入</p>
   </div>
 

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
-<head>
+<head th:with="storeInfo=${@storeProfileService.current()}">
   <meta charset="UTF-8">
-  <link rel="icon" th:href="${@storeProfileService.current().faviconUrl}">
-  <title th:text="${'登入 | ' + @storeProfileService.current().displayName}">登入</title>
+  <link rel="icon" th:href="${storeInfo.faviconUrl}">
+  <title th:text="${'登入 | ' + storeInfo.displayName}">登入</title>
   
   <style>
     /* 🎨 帶入全站奶油共用變數 */
