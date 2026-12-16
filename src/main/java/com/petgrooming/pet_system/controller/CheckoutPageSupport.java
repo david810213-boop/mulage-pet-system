@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.controller;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.service.CheckoutPreviewService.WalletPreview;
+import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -28,6 +29,16 @@ final class CheckoutPageSupport {
         model.addAttribute("walletDiscount", preview.discount());
         model.addAttribute("walletDiscountActive", preview.discountActive());
         model.addAttribute("walletFinalAmount", preview.finalAmount());
+    }
+
+    /** 網頁版結帳頁各付款方式的應收金額（已扣訂金折抵）與其中的尾數折讓；wallet 為 null 表示不能用儲值金。 */
+    static void addCollectAmounts(Model model, CheckoutAmount standard, CheckoutAmount wallet, int depositCredit) {
+        model.addAttribute("standardCollect", Math.max(0, standard.amount() - depositCredit));
+        model.addAttribute("standardTail", standard.tailRoundingOrZero());
+        if (wallet != null) {
+            model.addAttribute("walletCollect", Math.max(0, wallet.amount() - depositCredit));
+            model.addAttribute("walletTail", wallet.tailRoundingOrZero());
+        }
     }
 
     /**

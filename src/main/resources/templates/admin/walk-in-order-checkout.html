@@ -148,6 +148,19 @@
             </p>
           </div>
 
+          <div class="card" th:if="${standardCollect != null}" style="margin-bottom: 1rem;">
+            <h3 style="font-size: 15px; margin-bottom: 10px;">💵 應收金額</h3>
+            <p style="margin: 0; font-size: 14px;">原價合計 $<span th:text="${order.totalAmount}"></span></p>
+            <p style="margin: 4px 0 0; font-size: 14px;">
+              現金／Line Pay／匯款：實收 <strong th:text="'$' + ${standardCollect}"></strong>
+              <span th:if="${standardTail > 0}" style="color: #2e7d32;" th:text="'（已扣尾數折讓 $' + ${standardTail} + '）'"></span>
+            </p>
+            <p th:if="${walletCollect != null}" style="margin: 4px 0 0; font-size: 14px;">
+              儲值金：扣 <strong th:text="'$' + ${walletCollect}"></strong>（含會員折扣）
+              <span th:if="${walletTail > 0}" style="color: #2e7d32;" th:text="'（已扣尾數折讓 $' + ${walletTail} + '）'"></span>
+            </p>
+          </div>
+
           <div class="card">
             <form method="post" th:action="@{/admin/walk-in-orders/{id}/checkout(id=${order.id})}">
               <div class="field">

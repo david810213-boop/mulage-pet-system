@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.PetDiscountStatusResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class PetDiscountStatusService {
     private final CatRewashDiscountService catRewashDiscountService;
     private final FirstVisitConfirmService firstVisitConfirmService;
     private final WalletService walletService;
+    private final TailRoundingService tailRoundingService;
 
     /**
      * @param referenceDate 計算距上次洗澡天數的基準日：應該用顧客實際選的預約日期，
@@ -57,7 +59,8 @@ public class PetDiscountStatusService {
                 ? SpecialOffer.FIRST_VISIT_TO_CONFIRM
                 : specialOffer(isCat, isDog, firstVisitEligible, rewashEligible);
         return new PetDiscountStatusResponse(petType, firstVisitEligible, rewashEligible, lastBathDaysAgo,
-                memberDiscountRate, offer.label(), offer.rate(), offer.categories(), offer.tierAddons());
+                memberDiscountRate, offer.label(), offer.rate(), offer.categories(), offer.tierAddons(),
+                isCat && offer.rate() != null && tailRoundingService.isEnabled() ? StoreRules.TAIL_ROUNDING_UNIT : null);
     }
 
     private record SpecialOffer(String label, Double rate, List<String> categories, boolean tierAddons) {

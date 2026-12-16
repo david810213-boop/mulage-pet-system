@@ -28,6 +28,7 @@ import com.petgrooming.pet_system.service.WalkInOrderOperatorService;
 import com.petgrooming.pet_system.service.WalkInPaymentService;
 import com.petgrooming.pet_system.service.WalletService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
+import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -329,7 +330,9 @@ public class MobileWalkInOrderController {
         }
         PetResponse pet = safePet(id);
         Map<String, Object> row = walkInViews.toRow(o);
-        Integer walletAmount = walkInPaymentService.previewWalletAmount(id);
+        CheckoutAmount standard = walkInPaymentService.previewStandard(id);
+        CheckoutAmount walletCharge = walkInPaymentService.previewWallet(id).orElse(null);
+        Integer walletAmount = walletCharge != null ? walletCharge.amount() : null;
 
         model.addAttribute("user", user);
         model.addAttribute("base", "/m/walk-in/" + id);
@@ -339,7 +342,9 @@ public class MobileWalkInOrderController {
         model.addAttribute("avInitial", row.get("initial"));
         model.addAttribute("lines", view.fromWalkIn(o.getItems(), true));
         model.addAttribute("baseAmount", o.getTotalAmount());
-        model.addAttribute("standardAmount", walkInPaymentService.previewStandardAmount(id));
+        model.addAttribute("standardAmount", standard.amount());
+        model.addAttribute("standardTail", standard.tailRoundingOrZero());
+        model.addAttribute("walletTail", walletCharge != null ? walletCharge.tailRoundingOrZero() : 0);
         model.addAttribute("walletAmount", walletAmount);
         model.addAttribute("walletEnough", false);
         model.addAttribute("walletBalance", 0);

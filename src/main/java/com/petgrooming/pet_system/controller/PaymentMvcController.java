@@ -177,12 +177,8 @@ public class PaymentMvcController {
                 : Math.max(0, appointment.getDepositShare() - appointment.getDepositPaid());
         model.addAttribute("depositCredit", credit);
         model.addAttribute("depositUnpaid", unpaid);
-        model.addAttribute("standardCollect",
-                Math.max(0, paymentService.previewStandardAmount(appointment.getId()) - credit));
-        if (appointment.getUser() != null) {
-            model.addAttribute("walletCollect",
-                    Math.max(0, paymentService.previewWalletAmount(appointment.getId()) - credit));
-        }
+        CheckoutPageSupport.addCollectAmounts(model, paymentService.previewStandard(appointment.getId()),
+                appointment.getUser() != null ? paymentService.previewWallet(appointment.getId()) : null, credit);
     }
 
     // ── POST /payments/checkout/{appointmentId}/add-retail-item ────────────

@@ -30,6 +30,11 @@ public interface SpecialDiscountPolicy {
         return appliesTo(category);
     }
 
+    /** 打折後是否去尾數（捨去到 50 元的倍數）。店家規定只有貓咪的促銷要，見 docs/adr/0015-tail-rounding.md。 */
+    default boolean roundsTail() {
+        return false;
+    }
+
     /** 這筆預約結帳時是否有資格。 */
     boolean isEligible(Appointment appointment);
 

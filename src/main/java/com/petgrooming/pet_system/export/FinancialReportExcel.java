@@ -57,6 +57,11 @@ public final class FinancialReportExcel {
             row.createCell(0).setCellValue("付款方式 " + s.label());
             row.createCell(1).setCellValue(String.valueOf(s.amount()));
         }
+        if (report.getTailRoundingTotal() > 0) {
+            var row = sheet.createRow(rowIndex++);
+            row.createCell(0).setCellValue("尾數折讓（業績已扣除）");
+            row.createCell(1).setCellValue(String.valueOf(report.getTailRoundingTotal()));
+        }
         writeDiscountRows(sheet, rowIndex, report.getDiscounts());
         ExcelSupport.setColumnWidths(sheet, 32, 24);
     }
