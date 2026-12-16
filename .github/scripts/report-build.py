@@ -75,7 +75,7 @@ def report_static_analysis() -> None:
         pass
 
     try:
-        root = ET.parse("target/spotbugsXml.xml").getroot()
+        root = ET.parse("target/spotbugs/spotbugsXml.xml").getroot()
         bugs = list(root.iter("BugInstance"))
         patterns = Counter(bug.get("type") for bug in bugs)
         top = "、".join(f"{name} {count}" for name, count in patterns.most_common(8))
