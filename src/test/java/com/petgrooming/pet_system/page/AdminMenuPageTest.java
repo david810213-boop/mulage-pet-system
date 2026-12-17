@@ -48,7 +48,8 @@ class AdminMenuPageTest extends IntegrationTestBase {
                 if (group.pages().size() == 1) {
                     continue;
                 }
-                response.andExpect(content().string(containsString("aria-current=\"page\">" + page.label() + "</a>")));
+                response.andExpect(content().string(containsString(
+                        "aria-current=\"page\" class=\"is-active\">" + page.label() + "</a>")));
                 for (AdminMenuGroup.Page sibling : group.pages()) {
                     response.andExpect(content().string(containsString("<a href=\"" + sibling.path() + "\"")));
                 }

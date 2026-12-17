@@ -1,10 +1,10 @@
 <!doctype html>
-<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
-  <head th:replace="~{fragments/header :: common-head(${@storeProfileService.current().assistantName + '對話紀錄'})}"></head>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW" th:with="assistant=${@storeProfileService.current().assistantName}">
+  <head th:replace="~{fragments/header :: common-head(${assistant + '對話紀錄'})}"></head>
   <body>
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
-      <div class="content" th:with="assistant=${@storeProfileService.current().assistantName}">
+      <div class="content">
         <div th:replace="~{fragments/admin-tabs :: tabs('/admin/assistant-logs')}"></div>
         <h2 style="margin-bottom: 4px"><th:block th:text="${assistant}">AI 小助手</th:block>對話紀錄</h2>
         <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem">
