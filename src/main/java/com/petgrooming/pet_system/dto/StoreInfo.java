@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.dto;
 import com.petgrooming.pet_system.enums.LiffPage;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Locale;
 import java.util.Map;
 import lombok.Builder;
 import lombok.Value;
@@ -14,6 +15,7 @@ public class StoreInfo {
 
     private static final String DEFAULT_ICON = "/pwa/icon-192.png";
     private static final String UPLOADED_PREFIX = "https://";
+    private static final int VIP_NAME_MAX = 10;
 
     /** 店家是否已經填過設定。 */
     boolean configured;
@@ -72,6 +74,17 @@ public class StoreInfo {
         return liffIds.values().stream().findFirst()
                 .map(id -> id.substring(0, id.indexOf('-')))
                 .orElse("");
+    }
+
+    /** 店名的第一個字，沒有上傳圖示時當作標誌。 */
+    public String getMark() {
+        return shortName.substring(0, shortName.offsetByCodePoints(0, 1));
+    }
+
+    /** LIFF 首頁儲值卡上的字樣。店名太長時手機上會跟右邊的會員卡名稱擠成兩行，只留 VIP。 */
+    public String getVipLabel() {
+        String name = englishName == null ? "" : englishName.replaceFirst("(?i)\\s+pet$", "");
+        return name.length() > VIP_NAME_MAX ? "VIP" : (name + " VIP").strip().toUpperCase(Locale.ROOT);
     }
 
     public String getFaviconUrl() {

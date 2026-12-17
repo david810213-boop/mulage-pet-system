@@ -914,8 +914,7 @@ img.grayscale {
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   margin-bottom: 10px;
 }
-.nav-brand::before {
-  content: "慕";
+.nav-brand-mark {
   width: 32px;
   height: 32px;
   border-radius: 50%;

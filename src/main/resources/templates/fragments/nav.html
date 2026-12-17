@@ -15,10 +15,12 @@
       >
         ≡
       </button>
-      <a href="/dashboard" class="nav-brand">
+      <a href="/dashboard" class="nav-brand" th:with="store=${@storeProfileService.current()}, icon=${store.uploadedIcon(96)}">
+        <img th:if="${icon}" class="nav-brand-mark" th:src="${icon}" alt="" />
+        <span th:unless="${icon}" class="nav-brand-mark" aria-hidden="true" th:text="${store.mark}">店</span>
         <div class="nav-brand-info">
-          <div class="name" th:text="${@storeProfileService.current().shortName}">店名</div>
-          <div class="latin" th:if="${@storeProfileService.current().englishName}" th:text="${#strings.toUpperCase(@storeProfileService.current().englishName)}">STORE</div>
+          <div class="name" th:text="${store.shortName}">店名</div>
+          <div class="latin" th:if="${store.englishName}" th:text="${#strings.toUpperCase(store.englishName)}">STORE</div>
         </div>
       </a>
 
