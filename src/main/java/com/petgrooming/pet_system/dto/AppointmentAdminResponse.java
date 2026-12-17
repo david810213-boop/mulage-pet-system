@@ -43,6 +43,7 @@ public class AppointmentAdminResponse {
     private String cancelledBy;
     private String cancelReason;
     private Integer lateCancelCharge;
+    private boolean noShow; // 顧客未到且沒有事先告知
     private boolean finalCheckDone;
     private String finalCheckNote;
     private boolean checkinOrderConfirmed;
@@ -86,6 +87,7 @@ public class AppointmentAdminResponse {
         res.setCancelledBy(a.getCancelledBy());
         res.setCancelReason(a.getCancelReason());
         res.setLateCancelCharge(a.getLateCancelCharge());
+        res.setNoShow(a.isNoShow());
         res.setFinalCheckDone(a.isFinalCheckDone());
         res.setFinalCheckNote(a.getFinalCheckNote());
         res.setCheckinOrderConfirmed(a.isCheckinOrderConfirmed());

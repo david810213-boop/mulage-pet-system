@@ -423,9 +423,9 @@
           window.currentUserName = (data && data.user && data.user.name) || "";
 
           // 店家可在後台暫停顧客線上預約（先由員工代客預約），暫停時只顯示公告
-          const closedMessage = await fetchClosedMessage();
-          if (closedMessage) {
-            renderClosed(closedMessage);
+          bookingRules = await fetchBookingRules();
+          if (!bookingRules.onlineBookingEnabled) {
+            renderClosed(bookingRules.closedMessage);
             return;
           }
 
@@ -438,7 +438,6 @@
           groomingItems = items;
 
           renderForm();
-          loadBookingWindow();
           preselectPetFromUrl();
 
           // 簽名檔要抓的 <img>/<p> 元素是 renderForm() 動態產生的 HTML，
@@ -509,20 +508,11 @@
         return res.json();
       }
 
-      // 回傳暫停公告文字；開放中或查詢失敗回傳 null（送出時後端仍會檢查）
-      async function fetchClosedMessage() {
-        try {
-          const res = await fetch("/api/appointments/booking-window", { headers: authHeaders() });
-          const raw = await res.text();
-          let info = null;
-          try { info = JSON.parse(raw); } catch (e) { info = null; }
-          if (res.ok && info && info.onlineBookingEnabled === false) {
-            return info.closedMessage || "目前線上預約暫停開放，請聯繫官方 LINE 客服，由專人協助預約";
-          }
-        } catch (e) {
-          // 查不到狀態就照常顯示預約表單
-        }
-        return null;
+      // 預約規則與預約須知（後台「預約與訂金規則」）。預約須知要顧客同意才能送出，讀不到就不顯示表單
+      async function fetchBookingRules() {
+        const res = await fetch("/api/appointments/booking-window", { headers: authHeaders() });
+        if (!res.ok) throw new Error("取得預約規則失敗");
+        return res.json();
       }
 
       function renderClosed(msg) {
@@ -544,33 +534,24 @@
           '<div class="loading-page" style="color:#8B0000">' + msg + "</div>";
       }
 
-      // 線上只開放預約三日後的時段（店家公告《預約須知》），三日內請聯繫官方 LINE。
-      // 先用手機日期算出預設值，再以後端 /api/appointments/booking-window 為準（手機時間可能不準）。
-      function localDateStrPlusDays(days) {
-        const d = new Date();
-        d.setDate(d.getDate() + days);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return `${y}-${m}-${day}`;
-      }
-      let earliestDate = localDateStrPlusDays(3);
+      let bookingRules = null;
       let depositPreviewAmount = 0;
 
-      async function loadBookingWindow() {
-        try {
-          const res = await fetch("/api/appointments/booking-window", { headers: authHeaders() });
-          const raw = await res.text();
-          let data = null;
-          try { data = JSON.parse(raw); } catch (e) { data = null; }
-          if (res.ok && data && data.earliestDate) {
-            earliestDate = data.earliestDate;
-            const input = document.getElementById("dateInput");
-            if (input) input.min = earliestDate;
-          }
-        } catch (e) {
-          // 抓不到就沿用手機日期算出的預設值，送出時後端仍會檢查
-        }
+      // 標題的「預約須知｜訂金及取消規範」在句子裡寫成「預約須知（訂金及取消規範）」
+      function agreedNoticeName() {
+        const [name, detail] = bookingRules.noticeTitle.split("｜");
+        return detail ? `${name}（${detail}）` : name;
+      }
+
+      function noticeHtml() {
+        return bookingRules.notice.map((section, i) => {
+          const last = i === bookingRules.notice.length - 1;
+          return `<p style="font-weight:700; color:#26332B; margin:0 0 4px;">${escapeHtml(section.title)}</p>` +
+            section.paragraphs.map((text, j) => {
+              const margin = j < section.paragraphs.length - 1 ? "0 0 6px" : last ? "0" : "0 0 10px";
+              return `<p style="margin:${margin};">${escapeHtml(text).replace(/\n/g, "<br />")}</p>`;
+            }).join("");
+        }).join("");
       }
 
       // 選好毛孩與日期後試算訂金，顯示在預約須知上方，讓家長送出前就知道要不要付訂金
@@ -578,7 +559,7 @@
         const box = document.getElementById("depositPreview");
         if (!box) return;
         depositPreviewAmount = 0;
-        if (!selectedPetId || !selectedDate || selectedDate < earliestDate) {
+        if (!selectedPetId || !selectedDate || selectedDate < bookingRules.earliestDate) {
           box.style.display = "none";
           return;
         }
@@ -600,7 +581,7 @@
             box.innerHTML =
               "此筆預約需預付訂金 <b>NT$ " + Number(data.amount).toLocaleString() + "</b>" +
               (data.reason ? "（" + escapeHtml(data.reason) + "）" : "") +
-              "<br />送出後請於 24 小時內完成匯款，確認收到訂金後預約即成立；訂金將於當日服務結帳時折抵。";
+              "<br />送出後請於 " + bookingRules.depositPaymentHours + " 小時內完成匯款，確認收到訂金後預約即成立；訂金將於當日服務結帳時折抵。";
             box.style.display = "block";
           } else if (data.exempt) {
             box.innerHTML = "儲值金會員免付訂金 ♡";
@@ -658,8 +639,8 @@
         <h3>𖥸 選擇日期與時段</h3>
         <div class="field">
           <label>預約日期 <span class="req">*</span></label>
-          <input type="date" id="dateInput" min="${earliestDate}" onchange="onDateChange()" />
-          <div style="font-size:11.5px; color:#a29a8c; margin-top:4px;">線上系統開放預約三日後的時段；如需預約三日內的時段，請聯繫官方 LINE 客服，由專人協助安排。同一天預約多隻毛孩、其中有 17 公斤以上中長毛／長毛的狗狗時，時段需間隔 2 小時以上。${dropoffHint()}</div>
+          <input type="date" id="dateInput" min="${bookingRules.earliestDate}" onchange="onDateChange()" />
+          <div style="font-size:11.5px; color:#a29a8c; margin-top:4px;">${escapeHtml(bookingRules.dateHint)}${dropoffHint()}</div>
         </div>
         <div class="field" id="slotsField" style="display:none">
           <label>可預約時段 <span class="req">*</span></label>
@@ -683,23 +664,14 @@
       </div>
 
       <div class="form-card">
-        <h3>𖥸 預約須知｜訂金及取消規範</h3>
+        <h3>𖥸 ${escapeHtml(bookingRules.noticeTitle)}</h3>
         <div id="depositPreview" style="display:none; margin-bottom:12px; padding:10px 12px; background:#FDF3E3; border:1px solid #E4CFA0; border-radius:8px; font-size:13px; line-height:1.7; color:#8a6f3f;"></div>
         <div style="background:#FBF9F5; border:1px solid #DBD3C4; border-radius:8px; padding:14px 16px; max-height:320px; overflow-y:auto; font-size:12.5px; line-height:1.8; color:#6b645c;">
-          <p style="font-weight:700; color:#26332B; margin:0 0 4px;">一、預約方式</p>
-          <p style="margin:0 0 10px;">・線上系統開放預約三日後的時段。<br />・如需預約三日內的時段，請聯繫官方 LINE 客服，由專人協助安排。<br />・同一天預約多隻毛孩，若有 17 公斤以上中長毛／長毛的狗狗，時段需間隔 2 小時以上；需要更近的時段，請聯繫官方 LINE 客服協助預約。</p>
-          <p style="font-weight:700; color:#26332B; margin:0 0 4px;">二、訂金收取規範</p>
-          <p style="margin:0 0 6px;">以下預約情況需預付訂金（儲值金會員免付）：<br />・同一天預約兩位以上貓咪或狗狗。<br />・首次體驗服務的大型犬（23 公斤以上）。</p>
-          <p style="margin:0 0 6px;">訂金計算方式：<br />・大型犬：$1,000／1 位<br />・貓咪或小狗：2 位 $1,000、3 位 $1,500、4 位 $2,000、5 位 $2,500，每增加一位，訂金加收 $500。<br />・首次體驗的大型犬與其他毛孩同日預約時，訂金分別計算。</p>
-          <p style="margin:0 0 10px;">送出預約後請於 24 小時內完成匯款，逾期未付款，預約將自動取消。訂金將於當日服務結帳時折抵消費金額。</p>
-          <p style="font-weight:700; color:#26332B; margin:0 0 4px;">三、取消預約及訂金退還</p>
-          <p style="margin:0 0 6px;">如需取消已支付訂金的預約，請提前透過官方 LINE 客服告知。已支付訂金的預約，依取消時間辦理退款：</p>
-          <p style="margin:0 0 6px;">・預約前 72 小時以上取消：退還 100% 訂金。<br />・預約前 72 小時內取消：退還 50% 訂金。<br />・預約前 24 小時內取消或未到店：訂金恕不退還。</p>
-          <p style="margin:0;">已支付訂金的預約，可於預約前 72 小時以上透過官方 LINE 改期一次，訂金保留至新日期。</p>
+          ${noticeHtml()}
         </div>
         <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:#6b645c; cursor:pointer;">
           <input type="checkbox" id="depositNoticeAgree" style="width:16px; height:16px; accent-color:#A67C52;" />
-          我已閱讀並同意預約須知（訂金及取消規範）
+          我已閱讀並同意${escapeHtml(agreedNoticeName())}
         </label>
       </div>
 
@@ -781,8 +753,7 @@
         return "EXTRA_LARGE";
       }
 
-      // 假日限定套餐——固定週六、週日算假日（跟後端
-      // AppointmentService 判斷邏輯一致）。用字串直接組 Date 物件避免時區
+      // 假日限定套餐——固定週六、週日算假日，有沒有這個限制由店家設定。用字串直接組 Date 物件避免時區
       // 轉換造成日期跑掉（"2026-08-30" 這種純日期字串在部分瀏覽器會被當成
       // UTC 午夜解析，跨到前一天，所以拆開年月日自己組本地時間的 Date）。
       function isHolidayDate(dateStr) {
@@ -895,7 +866,7 @@
       }
 
       // ── 初次預約只選時段 ───────────────────
-      let isFirstVisit = false;
+      let isFirstVisit = false; // 第一次來，而且店家設定只選時段、到店再報價
       let pendingFirstVisit = false;
 
       async function loadFirstVisitStatus(petId) {
@@ -1061,7 +1032,7 @@
         // 現場開單/核對時不受這條限制，維持原本可以自由加選單項的彈性。
         // 不在畫面上明講這條規則（店家不希望顧客知道
         // 假日只能選套餐是刻意的機制），單純把不符合的項目隱藏，不額外顯示提示文字。
-        const isHoliday = isHolidayDate(selectedDate);
+        const isHoliday = bookingRules.weekendPackagesOnly && isHolidayDate(selectedDate);
 
         // 已鎖定的話，畫面上方顯示固定套餐卡片，並自動把該項目勾選起來。
         // 直接從記憶體裡的 groomingItems 清單找出對應項目（用 id 比對），
@@ -1227,10 +1198,10 @@
             '<div class="slots-empty">⚠️ 不能預約已經過去的日期，請重新選擇</div>';
           return;
         }
-        if (selectedDate < earliestDate) {
+        if (selectedDate < bookingRules.earliestDate) {
           refreshDepositPreview();
           container.innerHTML =
-            '<div class="slots-empty">⚠️ 線上系統開放預約三日後的時段，如需預約三日內的時段，請' + escapeHtml(window.STORE.contactText) + '，由專人協助安排</div>';
+            '<div class="slots-empty">⚠️ ' + escapeHtml(bookingRules.tooEarlyMessage) + "</div>";
           return;
         }
 
@@ -1507,7 +1478,7 @@
         }
         const noticeBox = document.getElementById("depositNoticeAgree");
         if (!noticeBox || !noticeBox.checked) {
-          showToast("請閱讀並同意預約須知（訂金及取消規範）", "error");
+          showToast("請閱讀並同意" + agreedNoticeName(), "error");
           return;
         }
 
@@ -1606,7 +1577,7 @@
               預約編號 ${escapeHtml(appointmentCode)}<br />
               ${
                 awaitingDeposit
-                  ? `<strong>本次預約需預付訂金${depositPreviewAmount > 0 ? " NT$ " + Number(depositPreviewAmount).toLocaleString() : ""}</strong>，請於 24 小時內完成匯款，並到「我的預約」填寫匯款帳號後五碼；確認收到訂金後預約即成立，逾期未付款將自動取消。`
+                  ? `<strong>本次預約需預付訂金${depositPreviewAmount > 0 ? " NT$ " + Number(depositPreviewAmount).toLocaleString() : ""}</strong>，請於 ${bookingRules.depositPaymentHours} 小時內完成匯款，並到「我的預約」填寫匯款帳號後五碼；確認收到訂金後預約即成立，逾期未付款將自動取消。`
                   : `<strong>預約尚未完成，待店家確認中</strong>，請以收到店家確認訊息後為預訂成功。`
               }
             </p>

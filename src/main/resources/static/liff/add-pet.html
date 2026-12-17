@@ -343,7 +343,7 @@
       <div class="field">
         <label
           >毛孩體重（kg）<span class="req">*</span>
-          <span class="hint">狗 ≤ 15kg 為小型，貓未滿 5.9kg 為小貓</span>
+          <span class="hint" id="weightHint"></span>
         </label>
         <input
           type="number"
@@ -515,6 +515,7 @@
             return;
           }
           jwtToken = data.token;
+          loadWeightHint();
 
           // 家長手機不用再重複填一次，直接沿用「編輯個人信息」裡
           // 已經填過的電話，這裡靜默抓取，不另外顯示欄位讓使用者填寫。
@@ -713,6 +714,20 @@
           return res.ok ? await res.json() : [];
         } catch (e) {
           return [];
+        }
+      }
+
+      // 幾公斤算大型由店家設定；查不到時不顯示說明，不影響新增毛孩
+      async function loadWeightHint() {
+        try {
+          const res = await fetch("/api/appointments/booking-window", {
+            headers: { Authorization: "Bearer " + jwtToken },
+          });
+          if (res.ok) {
+            document.getElementById("weightHint").textContent = (await res.json()).petSizeHint;
+          }
+        } catch (e) {
+          // 只是說明文字
         }
       }
 

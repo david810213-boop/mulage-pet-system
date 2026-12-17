@@ -86,6 +86,8 @@ public class OperationLog {
             Map.entry("ADJUST_PRICE", "調整項目金額"),
             Map.entry("CREATE_MEMBER_TIER", "新增會員卡等級"),
             Map.entry("UPDATE_MEMBER_TIER", "更新會員卡等級"),
+            Map.entry("UPDATE_BOOKING_POLICY", "更新預約與訂金規則"),
+            Map.entry("CLEAR_NO_SHOWS", "清除未到紀錄"),
             Map.entry("DELETE_MEMBER_TIER", "刪除會員卡等級"),
             Map.entry("UPDATE_MIN_TOP_UP", "更新最低儲值金額"),
             Map.entry("FIRST_VISIT_CONFIRM_ON", "開啟首次體驗確認"),

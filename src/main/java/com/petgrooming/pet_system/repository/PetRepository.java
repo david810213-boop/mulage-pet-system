@@ -1,8 +1,10 @@
 package com.petgrooming.pet_system.repository;
 
+import com.petgrooming.pet_system.enums.PetSizeCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.Pet;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -40,6 +42,15 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
 
     @Query("SELECT MAX(p.lastBathBeforeSystem) FROM Pet p WHERE p.owner.id = :ownerId AND p.name = :name")
     Optional<LocalDate> findLastBathBeforeSystem(@Param("ownerId") Long ownerId, @Param("name") String name);
+
+    /** 體型分界改了之後重算；沒填體重的維持原樣。 */
+    @Modifying
+    @Query("UPDATE Pet p SET p.sizeCategory = :size WHERE p.petType = :type AND p.weight < :kg")
+    int updateSizeBelow(@Param("type") PetType type, @Param("kg") double kg, @Param("size") PetSizeCategory size);
+
+    @Modifying
+    @Query("UPDATE Pet p SET p.sizeCategory = :size WHERE p.petType = :type AND p.weight >= :kg")
+    int updateSizeFrom(@Param("type") PetType type, @Param("kg") double kg, @Param("size") PetSizeCategory size);
 
     // 依寵物名稱模糊搜尋（現場開單/預約用，自動對應家長）
     List<Pet> findByNameContainingIgnoreCase(String namePart);

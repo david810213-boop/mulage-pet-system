@@ -101,7 +101,7 @@ public class Appointment {
     @Column(name = "cancel_reason")
     private String cancelReason;
 
-    /** 儲值金會員臨時取消（預約前 24 小時內）或未到店時，店員從儲值金扣的金額；沒有扣為 null。 */
+    /** 儲值金會員臨時取消或未到店時，店員從儲值金扣的金額；沒有扣為 null。 */
     @Column(name = "late_cancel_charge")
     private Integer lateCancelCharge;
 
@@ -109,6 +109,11 @@ public class Appointment {
     public int cancellationIncome() {
         return depositForfeitedAmount + (lateCancelCharge != null ? lateCancelCharge : 0);
     }
+
+    /** 店員取消時標記顧客未到、且沒有事先告知；之後的預約是否收訂金見 BookingPolicy.depositAfterNoShow。 */
+    @Column(name = "no_show", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean noShow = false;
 
     // 記錄由誰取消（顯示用文字，例如「會員自行取消」「員工：王小美」）
     @Column(name = "cancelled_by")
@@ -219,6 +224,11 @@ public class Appointment {
     @Column(name = "deposit_large_first_visit", nullable = false, columnDefinition = "boolean default false")
     @Builder.Default
     private boolean depositLargeFirstVisit = false;
+
+    // 建立預約當下判斷：會員已經有未到紀錄（之後清除紀錄或再次未到，不影響已經送出的預約）
+    @Column(name = "deposit_after_no_show", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean depositAfterNoShow = false;
 
     // 待付訂金的付款期限，逾期由排程自動取消
     @Column(name = "deposit_due_at")

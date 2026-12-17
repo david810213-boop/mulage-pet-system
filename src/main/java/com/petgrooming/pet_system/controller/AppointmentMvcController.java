@@ -13,6 +13,7 @@ import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.BookingPolicyService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentListService;
@@ -63,6 +64,7 @@ public class AppointmentMvcController {
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
     private final RetailProductService retailProductService; // 核對頁編輯訂單
+    private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
     private final GroomingMenuFilter groomingMenuFilter; // 菜單篩選抽成共用元件，手機版也要用
 
     // ── GET /appointments ──────────────────────────────────────────────────
@@ -111,6 +113,7 @@ public class AppointmentMvcController {
         model.addAttribute("status", status);
         model.addAttribute("paidStatus", paidStatus);
         model.addAttribute("keyword", keyword);
+        model.addAttribute("noShowDeposit", bookingPolicyService.current().getDepositAfterNoShow());
         return "appointments/list";
     }
 
@@ -419,11 +422,13 @@ public class AppointmentMvcController {
     @PostMapping("/{id}/cancel")
     public String cancel(@PathVariable Long id,
                          @RequestParam(required = false) String reason,
+                         @RequestParam(required = false) Boolean noShow,
                          RedirectAttributes redirectAttributes,
                          @CurrentUser User user) {
         try {
             var req = new CancelAppointmentRequest();
             req.setReason(reason);
+            req.setNoShow(noShow);
             appointmentService.cancel(id, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CANCEL", "預約 #" + id, reason);
             redirectAttributes.addFlashAttribute("successMsg", "預約已取消");

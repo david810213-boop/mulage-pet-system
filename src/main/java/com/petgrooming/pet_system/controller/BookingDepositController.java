@@ -1,18 +1,21 @@
 package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
+import com.petgrooming.pet_system.dto.BookingWindowResponse;
 import com.petgrooming.pet_system.dto.DepositPaymentRequest;
 import com.petgrooming.pet_system.dto.DepositPreviewResponse;
 import com.petgrooming.pet_system.dto.DepositStatusResponse;
 import com.petgrooming.pet_system.exception.AuthException;
-import com.petgrooming.pet_system.service.AppointmentService;
+import com.petgrooming.pet_system.model.BookingPolicy;
 import com.petgrooming.pet_system.service.BookingDepositService;
+import com.petgrooming.pet_system.service.BookingPolicyService;
+import com.petgrooming.pet_system.service.BookingRuleText;
 import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.OperationLogService;
+import com.petgrooming.pet_system.service.StoreProfileService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -33,16 +36,21 @@ public class BookingDepositController {
 
     private final BookingDepositService bookingDepositService;
     private final OnlineBookingService onlineBookingService;
+    private final BookingPolicyService bookingPolicyService;
+    private final StoreProfileService storeProfileService;
     private final OperationLogService operationLogService;
 
-    /** 線上預約是否開放與最早可預約日期（三日後），LIFF 預約頁進入時檢查、日期選擇器用。 */
+    /** 線上預約是否開放、最早可預約日期與預約須知，LIFF 預約頁進入時讀取。 */
     @GetMapping("/api/appointments/booking-window")
-    public ResponseEntity<Map<String, Object>> bookingWindow() {
+    public BookingWindowResponse bookingWindow() {
         boolean enabled = onlineBookingService.isEnabled();
-        return ResponseEntity.ok(Map.of(
-                "earliestDate", AppointmentService.earliestOnlineBookingDate().toString(),
-                "onlineBookingEnabled", enabled,
-                "closedMessage", enabled ? "" : OnlineBookingService.CLOSED_MESSAGE));
+        BookingPolicy policy = bookingPolicyService.current();
+        BookingRuleText text = new BookingRuleText(policy);
+        return new BookingWindowResponse(bookingPolicyService.earliestOnlineDate(), enabled,
+                enabled ? "" : OnlineBookingService.CLOSED_MESSAGE,
+                text.tooEarly(storeProfileService.current().getContactText()), text.dateHint(),
+                policy.isWeekendPackagesOnly(), policy.getDepositPaymentHours(), text.petSizeHint(),
+                text.noticeTitle(), text.notice());
     }
 
     @GetMapping("/api/me/deposits/preview")

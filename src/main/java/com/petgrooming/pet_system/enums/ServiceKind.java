@@ -12,7 +12,7 @@ public enum ServiceKind {
     TRIM("洗澡＋剪毛"),
     ADDON("加購");
 
-    /** 小型犬的體重上限（公斤），跟 PetSizeCategory 的分界相同。 */
+    /** 小型犬的體重上限（公斤），對應預設的體型分界。 */
     private static final double SMALL_DOG_MAX_KG = 16;
 
     private final String label;

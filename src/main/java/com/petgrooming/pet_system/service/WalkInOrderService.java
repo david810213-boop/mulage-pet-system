@@ -57,6 +57,7 @@ public class WalkInOrderService {
     private final RetailProductService retailProductService; // 零售商品加購
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
     private final CatOverweightFeeService catOverweightFeeService; // 貓咪超重加價
+    private final BookingPolicyService bookingPolicyService; // 大貓、小貓的體重分界
 
     // ── 建立現場單 ───────────────────────────────────────────────────────
     /**
@@ -145,7 +146,7 @@ public class WalkInOrderService {
         requireExistingCustomerIfRestricted(gi, order.getMember(), petName);
         var components = groomingItemComponentRepository.findByGroomingItemId(gi.getId());
 
-        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet);
+        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet, bookingPolicyService.sizes());
         String name = components.isEmpty() ? gi.getName() : gi.getName() + "（" + main.category().getLabel() + "）";
         WalkInOrderItem item = WalkInOrderItem.builder()
                 .groomingItemId(gi.getId())
@@ -161,7 +162,8 @@ public class WalkInOrderService {
         order.addItem(item);
 
         for (var component : components) {
-            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet);
+            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet,
+                    bookingPolicyService.sizes());
             order.addItem(WalkInOrderItem.builder()
                     .groomingItemId(gi.getId())
                     .itemName(gi.getName() + "（" + adjusted.category().getLabel() + "）")
@@ -334,7 +336,7 @@ public class WalkInOrderService {
         boolean hasCustomPrice = customPrice != null && customPrice >= 0;
         Pet pet = petComboLockService.findPet(order.getMember(), order.getPetName()).orElse(null);
         Map<Long, Integer> locked = hasCustomPrice ? Map.of() : petComboLockService.lockedPrices(pet);
-        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet);
+        var main = CatSizeCategories.adjust(gi.getPerformanceCategory(), gi.getPoints(), pet, bookingPolicyService.sizes());
         String baseName = itemComponents.isEmpty() ? gi.getName()
                 : gi.getName() + "（" + main.category().getLabel() + "）";
         String mainItemName = hasCustomPrice ? baseName + "（自訂價格）"
@@ -357,7 +359,8 @@ public class WalkInOrderService {
 
         // 套餐化——展開副組成
         for (var component : itemComponents) {
-            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet);
+            var adjusted = CatSizeCategories.adjust(component.getPerformanceCategory(), component.getPoints(), pet,
+                    bookingPolicyService.sizes());
             WalkInOrderItem sub = WalkInOrderItem.builder()
                     .groomingItemId(gi.getId())
                     .itemName(gi.getName() + "（" + adjusted.category().getLabel() + "）")

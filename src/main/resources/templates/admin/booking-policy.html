@@ -1,0 +1,184 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('預約與訂金規則')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 860px">
+        <style>
+          .bp-card { margin-bottom: 1.25rem; }
+          .bp-title { font-size: 16px; margin: 0 0 4px; }
+          .bp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; margin-top: 12px; }
+          .bp-field label { display: block; font-size: 14px; font-weight: 600; color: var(--brown-dark); margin-bottom: 4px; }
+          .bp-field input[type="number"], .bp-field input[type="text"], .bp-field textarea { width: 100%; margin: 0; }
+          .bp-wide { grid-column: 1 / -1; }
+          .bp-hint { font-size: 12.5px; color: var(--brown-light); margin-top: 4px; line-height: 1.6; }
+          .bp-field label.bp-check { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+          .bp-check input { width: 17px; height: 17px; margin: 2px 0 0; flex: none; }
+          .bp-notice { max-height: 360px; overflow-y: auto; background: #fbf9f5; border: 1px solid var(--cream-300); border-radius: 8px; padding: 14px 16px; font-size: 13px; line-height: 1.8; }
+          .bp-notice b { display: block; margin-top: 8px; color: var(--brown-dark); }
+          .bp-notice p { white-space: pre-line; margin: 0 0 6px; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h2 style="margin: 0">📅 預約與訂金規則</h2>
+          <a href="/admin" class="btn">← 回後台</a>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}" role="alert"></div>
+
+        <p class="bp-hint" style="margin: 0 0 1rem">
+          儲存後，顧客預約頁的說明與預約須知會跟著改。已經送出的預約不會重新計算，除非當天的預約有增減、取消或改期。
+        </p>
+
+        <form method="post" th:action="@{/admin/booking-policy}">
+          <div class="card bp-card">
+            <h3 class="bp-title">顧客線上預約</h3>
+            <div class="bp-hint">只限制顧客自己在 LINE 預約，員工代客預約不受限制。</div>
+            <div class="bp-grid">
+              <div class="bp-field">
+                <label for="onlineMinDaysAhead">最早可以預約幾天後</label>
+                <input type="number" id="onlineMinDaysAhead" name="onlineMinDaysAhead" min="0" max="60" required th:value="${form.onlineMinDaysAhead}" />
+                <div class="bp-hint">1 是隔天起。填 0 會開放當天，當天的預約送出後直接成立，不用店家確認。</div>
+              </div>
+              <div class="bp-field">
+                <label for="largeCoatedGapMinutes">大型長毛犬要間隔幾分鐘</label>
+                <input type="number" id="largeCoatedGapMinutes" name="largeCoatedGapMinutes" min="0" max="480" step="30" required th:value="${form.largeCoatedGapMinutes}" />
+                <div class="bp-hint">同一位會員同一天預約多隻、其中有 17 公斤以上中長毛或長毛的狗。填 0 不限制。</div>
+              </div>
+              <div class="bp-field bp-wide">
+                <label class="bp-check"><input type="checkbox" name="firstVisitAssessment" value="true" th:checked="${form.firstVisitAssessment}" />第一次來的毛孩只選時段，到店後再決定項目與報價</label>
+                <div class="bp-hint">不勾選時，第一次來的毛孩也可以直接選服務項目。</div>
+              </div>
+              <div class="bp-field bp-wide">
+                <label class="bp-check"><input type="checkbox" name="weekendPackagesOnly" value="true" th:checked="${form.weekendPackagesOnly}" />週六、週日不能只預約單項加購</label>
+                <div class="bp-hint">週末的預約頁只列出完整的洗澡、剪毛服務與依體型的加購。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bp-card">
+            <h3 class="bp-title">什麼時候要付訂金</h3>
+            <div class="bp-hint">金額填 0 就是不收這一種。三種都是 0 時，顧客預約完全不會看到訂金。</div>
+            <div class="bp-grid">
+              <div class="bp-field">
+                <label for="depositPerPet">同一天預約兩位以上，每位（元）</label>
+                <input type="number" id="depositPerPet" name="depositPerPet" min="0" max="100000" required th:value="${form.depositPerPet}" />
+              </div>
+              <div class="bp-field">
+                <label for="depositAfterNoShow">曾經無故未到，之後每筆（元）</label>
+                <input type="number" id="depositAfterNoShow" name="depositAfterNoShow" min="0" max="100000" required th:value="${form.depositAfterNoShow}" />
+                <div class="bp-hint">員工取消預約時勾選「顧客未到」就會留下紀錄，會員頁可以清除。</div>
+              </div>
+              <div class="bp-field">
+                <label for="depositLargeDogFirstVisit">第一次來的大型犬，每位（元）</label>
+                <input type="number" id="depositLargeDogFirstVisit" name="depositLargeDogFirstVisit" min="0" max="100000" required th:value="${form.depositLargeDogFirstVisit}" />
+              </div>
+              <div class="bp-field">
+                <label for="depositLargeDogMinKg">幾公斤以上算這裡的大型犬</label>
+                <input type="number" id="depositLargeDogMinKg" name="depositLargeDogMinKg" min="1" max="100" step="0.1" required th:value="${form.depositLargeDogMinKg}" />
+              </div>
+              <div class="bp-field">
+                <label for="depositPaymentHours">幾小時內要匯款</label>
+                <input type="number" id="depositPaymentHours" name="depositPaymentHours" min="1" max="720" required th:value="${form.depositPaymentHours}" />
+                <div class="bp-hint">逾期沒有回報匯款，預約會自動取消。</div>
+              </div>
+              <div class="bp-field bp-wide">
+                <label class="bp-check"><input type="checkbox" name="depositWalletExempt" value="true" th:checked="${form.depositWalletExempt}" />錢包有儲值金的會員不用付訂金</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bp-card">
+            <h3 class="bp-title">取消與改期</h3>
+            <div class="bp-hint">時間都是從預約開始往前算。店家因素取消一律全額退訂金。</div>
+            <div class="bp-grid">
+              <div class="bp-field">
+                <label for="fullRefundHours">幾小時前取消，訂金全額退</label>
+                <input type="number" id="fullRefundHours" name="fullRefundHours" min="1" max="720" required th:value="${form.fullRefundHours}" />
+                <div class="bp-hint">已付訂金的預約，也要在這個時間之前才能改期。</div>
+              </div>
+              <div class="bp-field">
+                <label for="partialRefundHours">幾小時前取消，訂金退一部分</label>
+                <input type="number" id="partialRefundHours" name="partialRefundHours" min="0" max="720" required th:value="${form.partialRefundHours}" />
+                <div class="bp-hint">比這個時間更晚取消或未到店就不退。</div>
+              </div>
+              <div class="bp-field">
+                <label for="partialRefundPercent">退一部分時，退百分之幾</label>
+                <input type="number" id="partialRefundPercent" name="partialRefundPercent" min="0" max="100" required th:value="${form.partialRefundPercent}" />
+              </div>
+              <div class="bp-field">
+                <label for="maxReschedules">已付訂金可以改期幾次</label>
+                <input type="number" id="maxReschedules" name="maxReschedules" min="0" max="99" th:value="${form.maxReschedules}" />
+                <div class="bp-hint">留空是不限次數，0 是不能改期。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bp-card">
+            <h3 class="bp-title">儲值金會員臨時取消扣款</h3>
+            <div class="bp-hint">
+              免付訂金的儲值金會員臨時取消或未到店時，員工可以從儲值金扣款，系統會依比例帶入建議金額。
+              啟用後請在最下面的補充說明寫清楚，顧客預約前才看得到。
+            </div>
+            <div class="bp-grid">
+              <div class="bp-field">
+                <label for="lateCancelPercent">扣主要服務原價的百分之幾</label>
+                <input type="number" id="lateCancelPercent" name="lateCancelPercent" min="0" max="100" required th:value="${form.lateCancelPercent}" />
+                <div class="bp-hint">填 0 不扣款。加購項目不計算在內。</div>
+              </div>
+              <div class="bp-field">
+                <label for="lateCancelHours">幾小時內算臨時取消</label>
+                <input type="number" id="lateCancelHours" name="lateCancelHours" min="1" max="720" required th:value="${form.lateCancelHours}" />
+                <div class="bp-hint">這段時間內，有儲值金的會員不能自己在 LINE 取消，要由員工處理。</div>
+              </div>
+              <div class="bp-field">
+                <label for="lateCancelBaseName">主要服務的名稱</label>
+                <input type="text" id="lateCancelBaseName" name="lateCancelBaseName" maxlength="20" required th:value="${form.lateCancelBaseName}" />
+                <div class="bp-hint">只用在員工取消畫面的說明文字。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card bp-card">
+            <h3 class="bp-title">體型分界</h3>
+            <div class="bp-hint">毛孩檔案顯示的大型、小型。修改後，已經登記的毛孩會依體重重新分類。價格由品種價目表的體重級距決定，不受這裡影響。</div>
+            <div class="bp-grid">
+              <div class="bp-field">
+                <label for="largeDogFromKg">狗幾公斤以上算大型</label>
+                <input type="number" id="largeDogFromKg" name="largeDogFromKg" min="1" max="100" step="0.1" required th:value="${form.largeDogFromKg}" />
+              </div>
+              <div class="bp-field">
+                <label for="largeCatFromKg">貓幾公斤以上算大貓</label>
+                <input type="number" id="largeCatFromKg" name="largeCatFromKg" min="1" max="100" step="0.1" required th:value="${form.largeCatFromKg}" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card bp-card">
+            <h3 class="bp-title">預約須知補充說明</h3>
+            <div class="bp-field">
+              <textarea name="extraNotice" rows="5" maxlength="1000" aria-label="預約須知補充說明"
+                        placeholder="例如：遲到超過 20 分鐘，當天預約會取消。" th:text="${form.extraNotice}"></textarea>
+              <div class="bp-hint">附在預約須知最後面，換行會保留。沒有就留空。</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">儲存規則</button>
+        </form>
+
+        <div class="card bp-card" style="margin-top: 1.5rem">
+          <h3 class="bp-title">顧客目前看到的預約須知</h3>
+          <div class="bp-hint" style="margin-bottom: 10px">儲存後這裡會更新。</div>
+          <div class="bp-notice">
+            <th:block th:each="section : ${rules.notice()}">
+              <b th:text="${section.title}">一、預約方式</b>
+              <p th:each="text : ${section.paragraphs}" th:text="${text}">・線上系統開放預約隔天起的時段。</p>
+            </th:block>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

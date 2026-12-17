@@ -55,6 +55,7 @@ public class BookingDepositService {
     private final StoreSettingsService storeSettingsService;
     private final GoogleCalendarService googleCalendarService;
     private final AppointmentNotificationService notificationService;
+    private final BookingPolicyService bookingPolicyService;
 
     // ── 建立預約 ────────────────────────────────────────────────────────
 
@@ -66,15 +67,19 @@ public class BookingDepositService {
      */
     @Transactional
     public int applyAfterBooking(Appointment saved, Pet pet, boolean returningPet) {
-        userRepository.lockById(saved.getUser().getId());
-        saved.setDepositLargeFirstVisit(!returningPet && DepositPolicy.isLargeDog(pet.getPetType(), pet.getWeight()));
-        List<Appointment> group = recalculate(saved.getUser().getId(), saved.getDate());
+        Long userId = saved.getUser().getId();
+        userRepository.lockById(userId);
+        DepositPolicy rules = rules();
+        DepositPolicy.Booking booking = bookingOf(rules, userId, pet, returningPet);
+        saved.setDepositLargeFirstVisit(booking.largeFirstVisit());
+        saved.setDepositAfterNoShow(booking.afterNoShow());
+        List<Appointment> group = recalculate(userId, saved.getDate());
         int outstanding = outstanding(group);
         if (outstanding > 0) {
             LocalDateTime now = LocalDateTime.now();
             saved.setStatus(AppointmentStatus.AWAITING_DEPOSIT);
             saved.setConfirmedTime(null);
-            saved.setDepositDueAt(DepositPolicy.paymentDueAt(now, startOf(saved)));
+            saved.setDepositDueAt(rules.paymentDueAt(now, startOf(saved)));
         }
         appointmentRepository.saveAll(group);
         return outstanding;
@@ -84,23 +89,24 @@ public class BookingDepositService {
     @Transactional(readOnly = true)
     public DepositPreviewResponse preview(String username, Long petId, LocalDate date) {
         User user = getUser(username);
-        if (date == null || petId == null) {
+        DepositPolicy rules = rules();
+        if (date == null || petId == null || !rules.policy().isDepositEnabled()) {
             return new DepositPreviewResponse(0, false, null);
         }
-        if (hasStoredValue(user.getId())) {
+        if (isExemptMember(rules, user.getId())) {
             return new DepositPreviewResponse(0, true, "儲值金會員免付訂金");
         }
         Pet pet = petRepository.findById(petId)
                 .filter(p -> p.getOwner().getId().equals(user.getId()))
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到寵物"));
         boolean returning = petConsumptionHistoryService.hasPriorPaidService(user.getId(), pet.getName(), null);
-        boolean largeFirst = !returning && DepositPolicy.isLargeDog(pet.getPetType(), pet.getWeight());
+        DepositPolicy.Booking booking = bookingOf(rules, user.getId(), pet, returning);
 
         List<Appointment> group = activeGroup(user.getId(), date);
-        List<Boolean> flags = new ArrayList<>(group.stream().map(Appointment::isDepositLargeFirstVisit).toList());
-        flags.add(largeFirst);
+        List<DepositPolicy.Booking> bookings = new ArrayList<>(group.stream().map(BookingDepositService::bookingOf).toList());
+        bookings.add(booking);
         boolean waived = group.stream().anyMatch(Appointment::isDepositWaived);
-        List<Integer> shares = DepositPolicy.shares(flags, waived);
+        List<Integer> shares = rules.shares(bookings, waived);
         int required = 0;
         int paid = 0;
         for (int i = 0; i < group.size(); i++) {
@@ -111,10 +117,14 @@ public class BookingDepositService {
         }
         required += shares.get(shares.size() - 1);
         int amount = Math.max(0, required - paid);
-        String reason = amount == 0 ? null
-                : largeFirst && flags.size() == 1 ? "首次體驗的大型犬需預付訂金"
-                : "同一天預約 " + flags.size() + " 位需預付訂金";
-        return new DepositPreviewResponse(amount, false, reason);
+        return new DepositPreviewResponse(amount, false, amount == 0 ? null : reason(booking, bookings.size()));
+    }
+
+    private static String reason(DepositPolicy.Booking booking, int count) {
+        if (count > 1) {
+            return "同一天預約 " + count + " 位需預付訂金";
+        }
+        return booking.largeFirstVisit() ? "首次體驗的大型犬需預付訂金" : "先前有預約未到的紀錄，需預付訂金";
     }
 
     // ── 顧客回報匯款 ────────────────────────────────────────────────────
@@ -324,7 +334,7 @@ public class BookingDepositService {
 
     /** 取消當下保留的訂金可以退多少。 */
     public DepositPolicy.Refund quoteCancel(Appointment a, boolean storeCause) {
-        return DepositPolicy.refundOnCancel(a.depositCredit(), startOf(a), LocalDateTime.now(), storeCause);
+        return rules().refundOnCancel(a.depositCredit(), startOf(a), LocalDateTime.now(), storeCause);
     }
 
     /**
@@ -410,6 +420,24 @@ public class BookingDepositService {
 
     // ── 內部計算 ────────────────────────────────────────────────────────
 
+    private DepositPolicy rules() {
+        return new DepositPolicy(bookingPolicyService.current());
+    }
+
+    private DepositPolicy.Booking bookingOf(DepositPolicy rules, Long userId, Pet pet, boolean returningPet) {
+        return new DepositPolicy.Booking(
+                !returningPet && rules.isLargeDog(pet.getPetType(), pet.getWeight()),
+                rules.policy().getDepositAfterNoShow() > 0 && appointmentRepository.existsByUserIdAndNoShowTrue(userId));
+    }
+
+    private static DepositPolicy.Booking bookingOf(Appointment a) {
+        return new DepositPolicy.Booking(a.isDepositLargeFirstVisit(), a.isDepositAfterNoShow());
+    }
+
+    private boolean isExemptMember(DepositPolicy rules, Long userId) {
+        return rules.policy().isDepositWalletExempt() && hasStoredValue(userId);
+    }
+
     private List<Appointment> activeGroup(Long userId, LocalDate date) {
         return appointmentRepository.findByUserIdAndDateAndStatusNotOrderByIdAsc(
                 userId, date, AppointmentStatus.CANCELLED);
@@ -434,10 +462,10 @@ public class BookingDepositService {
         if (group.isEmpty()) {
             return;
         }
+        DepositPolicy rules = rules();
         boolean exempt = group.stream().anyMatch(Appointment::isDepositWaived)
-                || hasStoredValue(group.get(0).getUser().getId());
-        List<Integer> shares = DepositPolicy.shares(
-                group.stream().map(Appointment::isDepositLargeFirstVisit).toList(), exempt);
+                || isExemptMember(rules, group.get(0).getUser().getId());
+        List<Integer> shares = rules.shares(group.stream().map(BookingDepositService::bookingOf).toList(), exempt);
         for (int i = 0; i < group.size(); i++) {
             group.get(i).setDepositShare(shares.get(i));
         }
@@ -546,7 +574,8 @@ public class BookingDepositService {
                 bank == null ? null : bank.getBankName(),
                 bank == null ? null : bank.getAccountNumber(),
                 bank == null ? null : bank.getAccountHolder(),
-                bank == null ? null : bank.getQrCodeUrl());
+                bank == null ? null : bank.getQrCodeUrl(),
+                bookingPolicyService.text().refundSummary());
     }
 
     private User getUser(String username) {

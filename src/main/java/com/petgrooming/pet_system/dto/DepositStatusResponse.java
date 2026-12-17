@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
  * @param paymentPending 已回報匯款、店家核帳中
  * @param pendingAmount  核帳中的金額
  * @param lastRejectReason 最近一次被駁回的原因（沒有則為 null）
+ * @param refundSummary  取消時怎麼退款
  */
 public record DepositStatusResponse(
         LocalDate date,
@@ -26,5 +27,6 @@ public record DepositStatusResponse(
         String bankName,
         String accountNumber,
         String accountHolder,
-        String qrCodeUrl) {
+        String qrCodeUrl,
+        String refundSummary) {
 }

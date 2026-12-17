@@ -1020,7 +1020,7 @@
           ${d.dueAt && d.outstanding > 0 ? `<div style="color:#8B0000;">請於 ${formatDue(d.dueAt)} 前完成匯款，逾期未付款預約將自動取消。</div>` : ""}
           ${d.outstanding > 0 ? bank : ""}
           ${action}
-          <p style="font-size:12px; color:#a29a8c; margin:10px 0 0;">訂金將於當日服務結帳時折抵消費金額。取消規範：預約前 72 小時以上取消退還 100%、72 小時內退還 50%、24 小時內恕不退還。</p>
+          <p style="font-size:12px; color:#a29a8c; margin:10px 0 0;">訂金將於當日服務結帳時折抵消費金額。${escapeHtml(d.refundSummary)}</p>
           <button type="button" onclick="closeDepositPanel()" style="width:100%; margin-top:10px; padding:10px; border:1px solid #DBD3C4; border-radius:8px; background:#fff;">關閉</button>`;
         const btn = document.getElementById("depSubmitBtn");
         if (btn) btn.addEventListener("click", () => submitDepositPayment(d.date));

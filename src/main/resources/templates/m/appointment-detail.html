@@ -107,6 +107,7 @@
   <section class="panel" th:if="${a.cancelled}">
     <div class="panel-title">取消紀錄</div>
     <p><span th:text="${a.cancelledBy}"></span><th:block th:if="${a.cancelReason != null}">：<span th:text="${a.cancelReason}"></span></th:block></p>
+    <p th:if="${a.noShow}">顧客未到、沒有事先告知</p>
     <p th:if="${a.lateCancelCharge != null and a.lateCancelCharge > 0}" th:text="'臨時取消已從儲值金扣 NT$ ' + ${a.lateCancelCharge}"></p>
   </section>
 </main>
@@ -176,16 +177,16 @@
     <label class="field" style="display:flex;gap:8px;align-items:center" th:if="${a.depositCredit > 0}">
       <input type="checkbox" name="storeCause" value="true" />店家因素取消（臨時公休等），訂金全額退還
     </label>
-    <div class="field" th:if="${walletBalance != null and walletBalance > 0}">
+    <label class="field" style="display:flex;gap:8px;align-items:center" th:if="${bookingPolicy.depositAfterNoShow > 0}">
+      <input type="checkbox" name="noShow" value="true" />
+      <span th:text="'顧客未到、沒有事先告知（之後每筆預約收訂金 NT$ ' + ${bookingPolicy.depositAfterNoShow} + '）'">顧客未到、沒有事先告知</span>
+    </label>
+    <div class="field" th:if="${lateCancel != null}">
       <label for="cCharge">臨時取消扣儲值金（選填）</label>
-      <input type="number" name="lateCancelCharge" id="cCharge" min="0" th:max="${walletBalance}" step="1"
-             inputmode="numeric" placeholder="不扣請留空"
-             th:value="${lateCancelSuggested != null and lateCancelSuggested > 0}
-                 ? ${lateCancelSuggested > walletBalance ? walletBalance : lateCancelSuggested} : ''" />
-      <p style="margin:6px 0 0;font-size:13px;color:var(--mute)"
-         th:text="(${lateCancelWindow} ? '已在預約前 24 小時內，系統已帶入原價精緻洗的三成，可以修改；不扣請清空。' : '')
-             + '儲值金會員 24 小時內取消或未到店：扣原價精緻洗費用的三成。目前餘額 NT$ ' + ${walletBalance} + '。'">
-        儲值金會員 24 小時內取消或未到店：扣原價精緻洗費用的三成。</p>
+      <input type="number" name="lateCancelCharge" id="cCharge" min="0" th:max="${lateCancel.balance}" step="1"
+             inputmode="numeric" placeholder="不扣請留空" th:value="${lateCancel.suggested > 0} ? ${lateCancel.suggested} : ''" />
+      <p style="margin:6px 0 0;font-size:13px;color:var(--mute)" th:text="${lateCancel.hint}">
+        儲值金會員臨時取消或未到店，扣主要服務的一定比例。</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn sec" data-close-sheet>返回</button>
@@ -198,7 +199,7 @@
   <div class="grab"></div>
   <h3 id="hResched">改期</h3>
   <p style="margin:0 0 12px;font-size:14px;color:var(--mute)"
-     th:text="${a.depositCredit > 0} ? '已付訂金的預約限預約前 72 小時以上改期，且只能改一次，訂金會轉到新日期。' : '服務時長維持不變，會檢查新時段的名額。'">
+     th:text="${a.depositCredit > 0} ? ${rescheduleHint} : '服務時長維持不變，會檢查新時段的名額。'">
     服務時長維持不變，會檢查新時段的名額。</p>
   <form method="post" th:action="@{/m/appointments/{id}/reschedule(id=${a.id})}" class="js-once">
     <div class="field">
