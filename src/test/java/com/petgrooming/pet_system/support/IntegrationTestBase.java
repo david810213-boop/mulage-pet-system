@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.support;
 
+import java.util.TimeZone;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -23,6 +24,8 @@ public abstract class IntegrationTestBase {
             .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci");
 
     static {
+        // 正式站的時區在 PetSystemApplication.main 設定，測試不會經過；主機是 UTC 時，台灣凌晨的日期會差一天
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Taipei"));
         MYSQL.start();
     }
 
