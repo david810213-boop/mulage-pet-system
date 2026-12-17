@@ -3,9 +3,9 @@ package com.petgrooming.pet_system.controller;
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.WalletResponse;
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalletService;
@@ -52,7 +52,7 @@ public class AdminMemberEditMvcController {
     }
 
     @PostMapping("/card")
-    public String updateCard(@PathVariable String username, @RequestParam MemberCardTier tier,
+    public String updateCard(@PathVariable String username, @RequestParam String tier,
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                              LocalDate activatedAt,
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -98,7 +98,7 @@ public class AdminMemberEditMvcController {
     }
 
     private static String describe(WalletResponse w) {
-        if (w.getCardTier() == MemberCardTier.NONE) return "無會員卡";
+        if (Wallet.NO_CARD.equals(w.getCardTier())) return "無會員卡";
         return w.getCardTierLabel() + (w.getCardExpiresAt() == null ? "（無期限）" : "（到期 " + w.getCardExpiresAt() + "）");
     }
 

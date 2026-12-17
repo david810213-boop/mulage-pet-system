@@ -1,13 +1,13 @@
 package com.petgrooming.pet_system.service;
 
-import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.DepositRequest;
 import com.petgrooming.pet_system.dto.WalletResponse;
 import com.petgrooming.pet_system.dto.WalletTransactionResponse;
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import com.petgrooming.pet_system.enums.WalletTransactionType;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.WalletException;
+import com.petgrooming.pet_system.model.MemberTier;
+import com.petgrooming.pet_system.model.MemberTiers;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.model.WalletTransaction;
@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -35,25 +36,31 @@ public class WalletService {
     private final UserService userService;
     private final EntityManager entityManager;
     private final IdempotencyService idempotencyService;
+    private final MemberTierService memberTierService;
 
     // ── 查詢錢包 ────────────────────────────────────────────────────────────
     public WalletResponse getWallet(String username) {
         Wallet wallet = getOrCreateWallet(username);
-        return WalletResponse.from(wallet);
+        return toResponse(wallet);
     }
 
     /** 一次查好多位會員的錢包（key 為會員帳號）；還沒有錢包的以餘額 0、無會員卡顯示，不在清單頁建立資料。 */
     @Transactional(readOnly = true)
     public Map<String, WalletResponse> getWallets(Collection<User> members) {
+        MemberTiers tiers = memberTierService.tiers();
         Map<String, WalletResponse> wallets = new HashMap<>();
         for (User member : members) {
-            wallets.put(member.getUsername(), WalletResponse.from(Wallet.builder().build()));
+            wallets.put(member.getUsername(), WalletResponse.from(Wallet.builder().build(), tiers));
         }
         if (!members.isEmpty()) {
             walletRepository.findByUserIds(members.stream().map(User::getId).toList())
-                    .forEach(w -> wallets.put(w.getUser().getUsername(), WalletResponse.from(w)));
+                    .forEach(w -> wallets.put(w.getUser().getUsername(), WalletResponse.from(w, tiers)));
         }
         return wallets;
+    }
+
+    private WalletResponse toResponse(Wallet wallet) {
+        return WalletResponse.from(wallet, memberTierService.tiers());
     }
 
     // ── 查詢異動紀錄 ────────────────────────────────────────────────────────
@@ -65,8 +72,8 @@ public class WalletService {
 
     // ── 儲值（店家操作）────────────────────────────────────────────────────
     // 由店家後台幫顧客儲值，顧客自己不能直接操作（避免繞過實體金流）。
-    // 店家人工儲值不限金額（2026-12-02 店家決定，例如補匯入差額）；未滿 5,000 時 fromAmount 是 NONE，
-    // 不會改會員等級、也不送村民贈點。顧客 LINE 儲值申請仍在 TopUpService 檢查最低 5,000。
+    // 店家人工儲值不限金額（例如補匯入差額）；未達最低等級的門檻時不會改會員等級、也不贈點。
+    // 顧客 LINE 儲值申請仍在 TopUpService 檢查最低金額。
     @Transactional
     public WalletResponse deposit(String username, DepositRequest req) {
         int amount = req.getAmount() != null ? req.getAmount() : 0;
@@ -83,21 +90,21 @@ public class WalletService {
         recordTransaction(wallet, WalletTransactionType.DEPOSIT, amount,
                 req.getNote() != null ? req.getNote() : "儲值 $" + amount);
 
-        // 3. 村民優惠方案：單筆儲值落在村民級距（5,000～7,999）時贈點；
-        //    普卡以上的會員卡還在有效期內就不送，店家認定已有折扣不再重複優惠
-        MemberCardTier newTier = MemberCardTier.fromAmount(amount);
-        if (newTier == MemberCardTier.VILLAGE && !hasActiveDiscountCard(wallet)) {
-            wallet.setBalance(wallet.getBalance() + StoreRules.VILLAGE_DEPOSIT_BONUS);
-            recordTransaction(wallet, WalletTransactionType.DEPOSIT_BONUS, StoreRules.VILLAGE_DEPOSIT_BONUS,
-                    "村民優惠方案贈點 $" + StoreRules.VILLAGE_DEPOSIT_BONUS);
-            log.info("使用者 {} 單筆儲值村民方案，贈送 {} 元", username, StoreRules.VILLAGE_DEPOSIT_BONUS);
-        }
+        // 3. 這個等級有贈點時加贈；已經有更高的折扣卡而且還在有效期內就不送，不重複優惠
+        MemberTiers tiers = memberTierService.tiers();
+        Optional<MemberTier> newTier = tiers.forAmount(amount);
+        newTier.filter(tier -> tier.getBonus() > 0 && !hasBetterDiscountCard(wallet, tier, tiers)).ifPresent(tier -> {
+            wallet.setBalance(wallet.getBalance() + tier.getBonus());
+            recordTransaction(wallet, WalletTransactionType.DEPOSIT_BONUS, tier.getBonus(),
+                    tier.getName() + "贈點 $" + tier.getBonus());
+            log.info("使用者 {} 單筆儲值取得 {}，贈送 {} 元", username, tier.getName(), tier.getBonus());
+        });
 
         // 4. 依本次單筆儲值金額更新會員卡等級與有效期限
-        applyTierRule(wallet, newTier);
+        newTier.ifPresent(tier -> applyTierRule(wallet, tier, tiers));
 
         walletRepository.save(wallet);
-        return WalletResponse.from(wallet);
+        return toResponse(wallet);
     }
 
     // ── 消費扣款（結帳時由 PaymentService 呼叫）──────────────────────────
@@ -189,38 +196,40 @@ public class WalletService {
         walletRepository.save(wallet);
         log.info("[錢包] 會員 {} 店家調整 {}{}，調整後餘額 {}，原因：{}",
                 username, amount > 0 ? "+" : "", amount, after, reason.trim());
-        return WalletResponse.from(wallet);
+        return toResponse(wallet);
     }
 
     /**
      * 管理員直接修改會員卡等級與期限（更正匯入錯誤、店家特別處理）。不動餘額。
-     * 村民優惠方案沒有期限，到期日一律清空；改成「無」時起算日與到期日都清空。
+     * 沒有期限的等級，到期日一律清空；改成「無」時起算日與到期日都清空。
      */
     @Transactional
-    public WalletResponse updateCard(String username, MemberCardTier tier, LocalDate activatedAt,
-                                     LocalDate expiresAt) {
-        if (tier == null) {
-            throw new WalletException("請選擇會員卡等級");
-        }
+    public WalletResponse updateCard(String username, String tierCode, LocalDate activatedAt, LocalDate expiresAt) {
+        MemberTiers tiers = memberTierService.tiers();
         Wallet wallet = lockWallet(username);
-        if (tier == MemberCardTier.NONE) {
-            activatedAt = null;
-            expiresAt = null;
-        } else if (tier == MemberCardTier.VILLAGE) {
-            expiresAt = null;
+        if (Wallet.NO_CARD.equals(tierCode)) {
+            wallet.setCardActivatedAt(null);
+            wallet.setCardExpiresAt(null);
         } else {
-            if (expiresAt == null) {
-                throw new WalletException("請填寫到期日（村民優惠方案以外的會員卡都有期限）");
+            MemberTier tier = tiers.find(tierCode).orElseThrow(() -> new WalletException("請選擇會員卡等級"));
+            if (tier.getValidMonths() != null) {
+                checkCardPeriod(tier, activatedAt, expiresAt);
             }
-            if (activatedAt != null && expiresAt.isBefore(activatedAt)) {
-                throw new WalletException("到期日不能早於起算日");
-            }
+            wallet.setCardActivatedAt(activatedAt);
+            wallet.setCardExpiresAt(tier.getValidMonths() == null ? null : expiresAt);
         }
-        wallet.setCardTier(tier);
-        wallet.setCardActivatedAt(activatedAt);
-        wallet.setCardExpiresAt(expiresAt);
+        wallet.setCardTier(tierCode);
         walletRepository.save(wallet);
-        return WalletResponse.from(wallet);
+        return WalletResponse.from(wallet, tiers);
+    }
+
+    private static void checkCardPeriod(MemberTier tier, LocalDate activatedAt, LocalDate expiresAt) {
+        if (expiresAt == null) {
+            throw new WalletException("請填寫到期日（" + tier.getName() + "有使用期限）");
+        }
+        if (activatedAt != null && expiresAt.isBefore(activatedAt)) {
+            throw new WalletException("到期日不能早於起算日");
+        }
     }
 
     /**
@@ -257,46 +266,45 @@ public class WalletService {
                 });
     }
 
-    // ── 私有：會員卡等級規則─────────────────
-    // 規則：
-    //   ① 單筆未滿 5,000（NONE）：不影響等級與期限。
+    // ── 私有：會員卡等級規則 ────────────────────────────────────────────
+    // 規則（等級高低依門檻比較，門檻、折扣、期限由店家在「會員卡設定」決定）：
+    //   ① 單筆未達任何等級的門檻：不影響等級與期限。
     //   ② 目前沒有卡、或卡已過期：等級直接改成本次單筆金額對應的等級（可能比以前低），
-    //      有效期限從今天重新算一年。
-    //   ③ 卡還有效、本次等級 ≥ 目前等級：升級（或同級續卡），有效期限從今天重新算一年。
+    //      有效期限從今天重新算。
+    //   ③ 卡還有效、本次等級 ≥ 目前等級：升級（或同級續卡），有效期限從今天重新算。
     //   ④ 卡還有效、本次等級 < 目前等級：等級與期限都不變（不會因為小額儲值被降級，
     //      也不會用小額儲值延長高等級的期限）。
-    // 例：2026-09-30 儲值 15,000 → 金卡 9 折，到 2027-09-29
-    //     2026-10-30 再儲 5,000 → 維持金卡 9 折，期限仍是 2027-09-29（④），不另贈 200 元
-    //     2026-10-30 改儲 50,000 → 升 VIP 85 折，期限重算到 2027-10-29（③）
-    //   ⑤ 村民優惠方案沒有折扣，所以「沒有期限」（到期日留空）；
-    //      到期日是「起算日＋1 年－1 天」（9/30 儲值 → 隔年 9/29）。
-    private static boolean hasActiveDiscountCard(Wallet wallet) {
-        return wallet.isCardActive() && wallet.getCardTier().ordinal() > MemberCardTier.VILLAGE.ordinal();
+    // 例（門檻 15,000 是 9 折、50,000 是 85 折、5,000 贈 200，期限一年）：
+    //     2026-09-30 儲值 15,000 → 9 折，到 2027-09-29
+    //     2026-10-30 再儲 5,000 → 維持 9 折，期限仍是 2027-09-29（④），不另贈 200 元
+    //     2026-10-30 改儲 50,000 → 升為 85 折，期限重算到 2027-10-29（③）
+    //   ⑤ 沒有期限的等級，到期日留空；其他等級的到期日是「起算日＋有效月數－1 天」（9/30 儲值 → 隔年 9/29）。
+    private static boolean hasBetterDiscountCard(Wallet wallet, MemberTier newTier, MemberTiers tiers) {
+        return tiers.activeTier(wallet)
+                .filter(current -> current.hasDiscount() && current.getMinAmount() > newTier.getMinAmount()).isPresent();
     }
 
-    private void applyTierRule(Wallet wallet, MemberCardTier newTier) {
-        if (newTier == MemberCardTier.NONE) return;
-
-        MemberCardTier oldTier = wallet.getCardTier();
-        boolean active = wallet.isCardActive();
-        if (active && newTier.ordinal() < oldTier.ordinal()) {
+    private void applyTierRule(Wallet wallet, MemberTier newTier, MemberTiers tiers) {
+        Optional<MemberTier> active = tiers.activeTier(wallet);
+        if (active.isPresent() && newTier.getMinAmount() < active.get().getMinAmount()) {
             log.info("使用者 {} 本次儲值等級 {} 低於目前有效等級 {}，等級與期限不變",
-                    wallet.getUser().getUsername(), newTier.getLabel(), oldTier.getLabel());
+                    wallet.getUser().getUsername(), newTier.getName(), active.get().getName());
             return;
         }
 
+        String oldTier = tiers.nameOf(wallet.getCardTier());
         LocalDate today = LocalDate.now();
-        wallet.setCardTier(newTier);
+        wallet.setCardTier(newTier.getCode());
         wallet.setCardActivatedAt(today);
-        wallet.setCardExpiresAt(newTier == MemberCardTier.VILLAGE ? null : cardExpiryFrom(today));
+        wallet.setCardExpiresAt(newTier.getValidMonths() == null ? null : cardExpiryFrom(today, newTier.getValidMonths()));
         log.info("使用者 {} 會員卡：{} → {}（{}），到期日：{}", wallet.getUser().getUsername(),
-                oldTier.getLabel(), newTier.getLabel(), active ? "有效期內" : "新開卡／過期重辦",
+                oldTier, newTier.getName(), active.isPresent() ? "有效期內" : "新開卡／過期重辦",
                 wallet.getCardExpiresAt());
     }
 
-    // 2026-09-30 → 2027-09-29（起算日＋1 年－1 天；閏年 2/29 起算會落在隔年 2/27）
-    public static LocalDate cardExpiryFrom(LocalDate start) {
-        return start.plusYears(1).minusDays(1);
+    // 2026-09-30 起算 12 個月 → 2027-09-29（閏年 2/29 起算會落在隔年 2/27）
+    public static LocalDate cardExpiryFrom(LocalDate start, int validMonths) {
+        return start.plusMonths(validMonths).minusDays(1);
     }
 
     // ── 私有：記錄交易（帶餘額快照）────────────────────────────────────

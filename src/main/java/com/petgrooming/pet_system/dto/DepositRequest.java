@@ -11,7 +11,7 @@ public class DepositRequest {
     // 店家後台人工儲值不限金額（補匯入差額等）；顧客 LINE 儲值申請的最低金額另在 CreateTopUpRequest 檢查
     @NotNull(message = "儲值金額不能為空")
     @Min(value = 1, message = "儲值金額要大於 0")
-    @Schema(description = "儲值金額（店家人工儲值不限金額；未滿 5,000 不影響會員等級）", example = "8000")
+    @Schema(description = "儲值金額（店家人工儲值不限金額；未達最低等級門檻時不影響會員等級）", example = "8000")
     private Integer amount;
 
     @Schema(description = "備註（選填）")

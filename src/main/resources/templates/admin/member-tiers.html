@@ -1,0 +1,168 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('會員卡設定')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 960px">
+        <style>
+          .mt-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 0 0 1.25rem; }
+          .mt-card { padding: 16px 18px; margin-bottom: 12px; }
+          .mt-card.off { opacity: 0.75; }
+          .mt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 600; color: var(--brown-dark); }
+          .mt-tag { font-size: 12px; font-weight: 400; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; color: var(--brown-light); }
+          .mt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; }
+          .mt-grid label { display: block; font-size: 13px; color: var(--brown-mid); margin: 0; }
+          .mt-grid input[type="text"], .mt-grid input[type="number"] { display: block; width: 100%; margin: 4px 0 0; padding: 7px 10px; font-size: 14px; }
+          .mt-grid small { display: block; font-size: 12px; color: var(--brown-light); margin-top: 2px; }
+          .mt-grid label.mt-check, .mt-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+          .mt-check input { width: 16px; height: 16px; margin: 0; }
+          .mt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+          .mt-message { font-size: 13px; }
+        </style>
+
+        <h2 style="margin: 0 0 1rem">💳 會員卡設定</h2>
+        <p class="mt-hint">
+          顧客單筆儲值達到門檻就取得該等級，有效期限從儲值當天起算；有效期內儲值較低金額不會降級。
+          <b>修改折扣會立即影響已經持有這張卡的會員。</b>只想讓之後儲值的人適用新規則時，請把原本的等級取消「開放取得」，再新增一個等級；
+          已經持有的會員會維持原本的優惠到期滿。
+        </p>
+
+        <form class="card mt-card" id="minForm">
+          <div class="mt-head">LINE 申請儲值的單筆最低金額</div>
+          <div class="mt-actions" style="margin-top: 0">
+            <input type="number" name="amount" min="1" required aria-label="單筆最低金額" th:value="${minTopUp}" style="width: 140px; margin: 0; padding: 7px 10px" />
+            <button type="submit" class="btn">儲存</button>
+            <span class="mt-message" role="status"></span>
+          </div>
+          <p class="mt-hint" style="margin: 8px 0 0">員工在「儲值管理」幫顧客儲值不受這個金額限制。</p>
+        </form>
+
+        <form class="card mt-card mt-tier" th:each="t : ${tiers}" th:classappend="${t.available} ? '' : 'off'"
+              th:attr="data-id=${t.id},data-holders=${t.holders},data-name=${t.name},data-discount=${t.discountPercent}">
+          <div class="mt-head">
+            <span th:text="${t.name}">金卡</span>
+            <span class="mt-tag" th:text="${t.holders} + ' 位會員持有'">3 位會員持有</span>
+            <span class="mt-tag" th:unless="${t.available}">已停用</span>
+          </div>
+          <div th:replace="~{:: fields(${t})}"></div>
+          <div class="mt-actions">
+            <button type="submit" class="btn">儲存</button>
+            <button type="button" class="btn" data-delete style="color: #c62828" th:if="${t.holders == 0}">刪除</button>
+            <span class="mt-message" role="status"></span>
+          </div>
+        </form>
+
+        <div class="card mt-card" th:if="${tiers.isEmpty()}" style="color: var(--brown-light)">
+          還沒有會員卡等級。沒有設定時，儲值只會增加餘額，不會有折扣或贈點。
+        </div>
+
+        <form class="card mt-card mt-tier" id="newTier">
+          <div class="mt-head">新增等級</div>
+          <div th:replace="~{:: fields(null)}"></div>
+          <div class="mt-actions">
+            <button type="submit" class="btn btn-primary">新增</button>
+            <span class="mt-message" role="status"></span>
+          </div>
+        </form>
+
+        <th:block th:if="${false}">
+          <div class="mt-grid" th:fragment="fields(t)">
+            <label>等級名稱
+              <input type="text" name="name" maxlength="20" required th:value="${t?.name}" />
+            </label>
+            <label>單筆儲值門檻（元）
+              <input type="number" name="minAmount" min="1" required th:value="${t?.minAmount}" />
+            </label>
+            <label>服務折扣
+              <input type="number" name="discountPercent" min="50" max="100" required th:value="${t == null ? 100 : t.discountPercent}" />
+              <small>95 是 95 折，90 是 9 折，100 是不打折</small>
+            </label>
+            <label>每次儲值加贈（元）
+              <input type="number" name="bonus" min="0" required th:value="${t == null ? 0 : t.bonus}" />
+              <small>0 是不送</small>
+            </label>
+            <label>有效月數
+              <input type="number" name="validMonths" min="1" max="120" th:value="${t == null ? 12 : t.validMonths}" />
+              <small>12 是一年，留空是沒有期限</small>
+            </label>
+            <label>買商品折扣
+              <input type="number" name="retailPercent" min="50" max="99" th:value="${t?.retailPercent}" />
+              <small>95 是 95 折，留空是不打折</small>
+            </label>
+            <label class="mt-check"><input type="checkbox" name="memberPrice" th:checked="${t != null and t.memberPrice}" />適用商品各自的會員價</label>
+            <label class="mt-check"><input type="checkbox" name="available" th:checked="${t == null or t.available}" />開放取得</label>
+          </div>
+        </th:block>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function message(form, text, isError) {
+          var node = form.querySelector(".mt-message");
+          node.textContent = text;
+          node.style.color = isError ? "#c62828" : "#2e7d32";
+        }
+
+        function send(form, url, method, body, okText) {
+          message(form, "儲存中…", false);
+          return fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: body ? JSON.stringify(body) : undefined
+          }).then(function (res) {
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = JSON.parse(text); } catch (e) { data = null; }
+              if (!res.ok) throw new Error((data && data.message) || "儲存失敗，請稍後再試");
+              message(form, okText, false);
+              return true;
+            });
+          }).catch(function (e) { message(form, e.message, true); return false; });
+        }
+
+        function number(form, name) {
+          var value = form.elements[name].value.trim();
+          return value === "" ? null : Number(value);
+        }
+
+        document.getElementById("minForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          send(this, "/api/admin/member-tiers/min-top-up", "PUT", { amount: number(this, "amount") }, "已儲存");
+        });
+
+        document.querySelectorAll(".mt-tier").forEach(function (form) {
+          var id = form.dataset.id;
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var body = {
+              name: form.elements.name.value.trim(),
+              minAmount: number(form, "minAmount"),
+              discountPercent: number(form, "discountPercent"),
+              bonus: number(form, "bonus"),
+              validMonths: number(form, "validMonths"),
+              retailPercent: number(form, "retailPercent"),
+              memberPrice: form.elements.memberPrice.checked,
+              available: form.elements.available.checked
+            };
+            var holders = Number(form.dataset.holders || 0);
+            if (holders > 0 && body.discountPercent !== Number(form.dataset.discount)
+                && !confirm("目前有 " + holders + " 位會員持有「" + form.dataset.name + "」，修改折扣會立即影響他們之後的結帳。確定要修改嗎？")) {
+              return;
+            }
+            send(form, "/api/admin/member-tiers" + (id ? "/" + id : ""), id ? "PUT" : "POST", body, "已儲存")
+              .then(function (ok) { if (ok) location.reload(); });
+          });
+          var remove = form.querySelector("[data-delete]");
+          if (remove) {
+            remove.addEventListener("click", function () {
+              if (!confirm("刪除「" + form.dataset.name + "」？")) return;
+              send(form, "/api/admin/member-tiers/" + id, "DELETE", null, "已刪除")
+                .then(function (ok) { if (ok) location.reload(); });
+            });
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

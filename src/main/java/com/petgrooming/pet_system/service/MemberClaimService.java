@@ -1,10 +1,10 @@
 package com.petgrooming.pet_system.service;
 
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.MemberException;
 import com.petgrooming.pet_system.model.DepositPayment;
+import com.petgrooming.pet_system.model.MemberTiers;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.Wallet;
@@ -44,6 +44,7 @@ public class MemberClaimService {
     private final SignatureRecordRepository signatureRecordRepository;
     private final PetRepository petRepository;
     private final WalletRepository walletRepository;
+    private final MemberTierService memberTierService;
     private final WalkInOrderRepository walkInOrderRepository;
     private final TopUpRequestRepository topUpRequestRepository;
     private final DepositPaymentRepository depositPaymentRepository;
@@ -293,13 +294,12 @@ public class MemberClaimService {
             }
             Wallet targetWallet = existingTarget.get();
             boolean hasBalance = importedWallet.getBalance() != null && importedWallet.getBalance() > 0;
-            boolean hasCard = importedWallet.getCardTier() != null
-                    && importedWallet.getCardTier() != MemberCardTier.NONE;
+            boolean hasCard = importedWallet.hasCard();
             if (hasBalance) {
                 int targetBalance = targetWallet.getBalance() != null ? targetWallet.getBalance() : 0;
                 targetWallet.setBalance(targetBalance + importedWallet.getBalance());
             }
-            if (hasCard && isBetterCard(importedWallet, targetWallet)) {
+            if (hasCard && isBetterCard(importedWallet, targetWallet, memberTierService.tiers())) {
                 targetWallet.setCardTier(importedWallet.getCardTier());
                 targetWallet.setCardActivatedAt(importedWallet.getCardActivatedAt());
                 targetWallet.setCardExpiresAt(importedWallet.getCardExpiresAt());
@@ -323,12 +323,12 @@ public class MemberClaimService {
     }
 
     // 兩張會員卡比較：有效的優先 → 等級高的優先 → 到期日晚的優先
-    private boolean isBetterCard(Wallet candidate, Wallet current) {
-        if (current.getCardTier() == null || current.getCardTier() == MemberCardTier.NONE) return true;
-        boolean candActive = candidate.isCardActive();
-        boolean currActive = current.isCardActive();
+    private static boolean isBetterCard(Wallet candidate, Wallet current, MemberTiers tiers) {
+        if (!current.hasCard()) return true;
+        boolean candActive = tiers.activeTier(candidate).isPresent();
+        boolean currActive = tiers.activeTier(current).isPresent();
         if (candActive != currActive) return candActive;
-        int byTier = Integer.compare(candidate.getCardTier().ordinal(), current.getCardTier().ordinal());
+        int byTier = tiers.compare(candidate.getCardTier(), current.getCardTier());
         if (byTier != 0) return byTier > 0;
         if (candidate.getCardExpiresAt() == null) return false;
         return current.getCardExpiresAt() == null || candidate.getCardExpiresAt().isAfter(current.getCardExpiresAt());

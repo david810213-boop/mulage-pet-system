@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 會員卡等級對照表：員工儲值頁使用，內容來自「會員卡設定」 -->
+<table th:fragment="table(tiers)">
+  <thead>
+    <tr><th>等級</th><th>單筆儲值門檻</th><th>服務折扣</th><th>儲值贈點</th><th>有效期限</th><th>買商品</th></tr>
+  </thead>
+  <tbody>
+    <tr th:each="t : ${tiers}">
+      <td th:text="${t.name}">金卡</td>
+      <td th:text="'$' + ${#numbers.formatInteger(t.minAmount, 0, 'COMMA')}">$15,000</td>
+      <td th:text="${t.discountPercent == 100 ? '—' : (t.discountPercent % 10 == 0 ? t.discountPercent / 10 : t.discountPercent) + '折'}">9折</td>
+      <td th:text="${t.bonus == 0 ? '—' : '贈 $' + t.bonus}">—</td>
+      <td th:text="${t.validMonths == null ? '無期限' : t.validMonths + ' 個月'}">12 個月</td>
+      <td th:text="${t.retailPercent != null ? ((t.retailPercent % 10 == 0 ? t.retailPercent / 10 : t.retailPercent) + '折') : (t.memberPrice ? '會員價' : '—')}">會員價</td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

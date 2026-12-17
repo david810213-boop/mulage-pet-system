@@ -3,9 +3,12 @@ package com.petgrooming.pet_system.controller;
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.enums.UserRole;
+import com.petgrooming.pet_system.model.MemberTier;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.MemberImportService;
+import com.petgrooming.pet_system.service.MemberTierService;
 import com.petgrooming.pet_system.service.OperationLogService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,6 +25,13 @@ public class MemberImportMvcController {
 
     private final MemberImportService memberImportService;
     private final OperationLogService operationLogService;
+    private final MemberTierService memberTierService;
+
+    /** 說明文字要列出可以填的等級，匯入後回到同一頁也需要。 */
+    @ModelAttribute("tiers")
+    public List<MemberTier> tiers() {
+        return memberTierService.tiers().all();
+    }
 
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @GetMapping

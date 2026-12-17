@@ -8,6 +8,7 @@ import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.MemberTierService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.CustomerAnalysisService;
@@ -40,6 +41,7 @@ public class CustomerAnalysisMvcController {
     private final UserService userService;
     private final PetService petService;
     private final WalletService walletService;
+    private final MemberTierService memberTierService;
     private final AppointmentQueryService appointmentQueryService;
     private final GroomingNotePhotoService groomingNotePhotoService;
     private final MemberConsumptionService memberConsumptionService;
@@ -105,7 +107,7 @@ public class CustomerAnalysisMvcController {
         // 貓咪品種下拉選單資料來源 + 毛髮分類選項，供編輯基本資料表單使用
         model.addAttribute("catBreeds", petService.listCatBreedOptions());
         model.addAttribute("catCoatCategories", CatCoatCategory.values());
-        model.addAttribute("cardTiers", com.petgrooming.pet_system.enums.MemberCardTier.values());
+        model.addAttribute("cardTiers", memberTierService.tiers().all());
         var groomingNotesByPetId = new HashMap<Long, List<PetGroomingNote>>();
         // 消費項目明細整合顯示在美容歷史卡片旁——依寵物名稱把上面已經整理好的
         // 消費紀錄（records）分組。沿用既有的「用寵物名稱文字比對」慣例

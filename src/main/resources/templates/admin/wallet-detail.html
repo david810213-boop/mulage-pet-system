@@ -195,42 +195,13 @@
                 <button
                   type="button"
                   class="btn btn-outline"
-                  onclick="setAmount(5000)"
+                  th:each="t : ${topUpRules.tiers}"
+                  th:attr="data-amount=${t.minAmount}"
+                  onclick="setAmount(this.dataset.amount)"
                   style="padding: 4px 10px; font-size: 13px"
+                  th:text="'$' + ${#numbers.formatInteger(t.minAmount, 0, 'COMMA')}"
                 >
                   $5,000
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline"
-                  onclick="setAmount(8000)"
-                  style="padding: 4px 10px; font-size: 13px"
-                >
-                  $8,000
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline"
-                  onclick="setAmount(15000)"
-                  style="padding: 4px 10px; font-size: 13px"
-                >
-                  $15,000
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline"
-                  onclick="setAmount(30000)"
-                  style="padding: 4px 10px; font-size: 13px"
-                >
-                  $30,000
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-outline"
-                  onclick="setAmount(50000)"
-                  style="padding: 4px 10px; font-size: 13px"
-                >
-                  $50,000
                 </button>
               </div>
 
@@ -239,7 +210,7 @@
                 id="amountInput"
                 name="amount"
                 min="1"
-                placeholder="輸入儲值金額（未滿 5,000 不影響會員等級）"
+                placeholder="輸入儲值金額（未達最低等級門檻不影響會員等級）"
                 style="
                   padding: 8px 12px;
                   border: 1px solid var(--cream-300);
@@ -277,52 +248,12 @@
           <h3 style="margin-bottom: 12px; font-size: 15px; color: #666">
             📋 會員等級說明
           </h3>
-          <table>
-            <thead>
-              <tr>
-                <th>等級</th>
-                <th>單筆儲值門檻</th>
-                <th>服務折扣</th>
-                <th>商品會員價</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>村民優惠方案</td>
-                <td>$5,000</td>
-                <td>贈 $200</td>
-                <td>—</td>
-              </tr>
-              <tr>
-                <td>普卡</td>
-                <td>$8,000</td>
-                <td>95折</td>
-                <td>✓</td>
-              </tr>
-              <tr>
-                <td>金卡</td>
-                <td>$15,000</td>
-                <td>9折</td>
-                <td>✓</td>
-              </tr>
-              <tr>
-                <td>鑽石卡</td>
-                <td>$30,000</td>
-                <td>88折</td>
-                <td>✓</td>
-              </tr>
-              <tr>
-                <td>慕沐村VIP</td>
-                <td>$50,000</td>
-                <td>85折</td>
-                <td>✓</td>
-              </tr>
-            </tbody>
-          </table>
+          <table th:replace="~{fragments/tier-perks :: table(${topUpRules.tiers})}"></table>
           <p style="font-size: 12.5px; color: #888; margin-top: 8px; line-height: 1.6">
-            顧客 LINE 儲值申請單筆最低 $5,000；店家這裡人工儲值不限金額（例如補匯入差額），未滿 $5,000 不影響會員等級、不送贈點。等級依「單筆」儲值金額決定，單筆達到門檻即從儲值當天起算一年
-            （例：9/30 儲值 → 隔年 9/29 到期）；有效期內儲值較低金額，等級與期限不變；過期後再儲值，
-            改為本次金額對應的等級。村民優惠方案無折扣、無期限，每次單筆 $5,000～$7,999 都贈 $200。
+            顧客 LINE 儲值申請單筆最低 <span th:text="'$' + ${#numbers.formatInteger(topUpRules.minTopUp, 0, 'COMMA')}">$5,000</span>；店家這裡人工儲值不限金額（例如補匯入差額），未達最低等級的門檻不影響會員等級、不送贈點。等級依「單筆」儲值金額決定，達到門檻即從儲值當天起算有效期限
+            （例：一年期的卡，9/30 儲值 → 隔年 9/29 到期）；有效期內儲值較低金額，等級與期限不變；過期後再儲值，
+            改為本次金額對應的等級。有贈點的等級每次儲值都會送，但已經有更高等級的折扣卡而且還在有效期內時不另贈。
+            <a th:if="${user.role.name() == 'ADMIN'}" href="/admin/member-tiers">修改會員卡設定</a>
           </p>
         </div>
 

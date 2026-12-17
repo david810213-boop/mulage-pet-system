@@ -231,13 +231,13 @@ public class WalkInOrderService {
 
     // 建立一筆零售商品的訂單項目快照，供開單當下加購、結帳頁加購共用同一份邏輯，
     // 避免兩處各寫一次、日後改欄位漏改其中一邊。
-    // 會員卡有效的會員、商品有設會員價時用會員價（沒綁會員的現場單一律售價）。
+    // 會員卡有效的會員依等級設定用會員價或商品折扣（沒綁會員的現場單一律售價）。
     private WalkInOrderItem buildRetailOrderItem(RetailProduct product, User member) {
-        boolean memberPrice = retailProductService.memberPriceApplies(product, member);
+        var price = retailProductService.priceFor(product, member);
         return WalkInOrderItem.builder()
                 .retailProductId(product.getId())
-                .itemName(memberPrice ? product.getName() + "（會員價）" : product.getName())
-                .price(memberPrice ? product.getMemberPrice() : product.getPrice())
+                .itemName(price.member() ? product.getName() + "（會員價）" : product.getName())
+                .price(price.amount())
                 .points(0.0)
                 .performanceCategory(PerformanceCategory.OTHER)
                 .discountEligible(false) // 零售商品不參與會員折扣／回洗優惠，維持原價

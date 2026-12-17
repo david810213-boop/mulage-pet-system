@@ -5,12 +5,13 @@ import com.petgrooming.pet_system.dto.MemberImportResult;
 import com.petgrooming.pet_system.dto.MemberImportRow;
 import com.petgrooming.pet_system.dto.SimpleImportResult;
 import com.petgrooming.pet_system.dto.WalletImportRow;
-import com.petgrooming.pet_system.enums.MemberCardTier;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.PetSizeCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
+import com.petgrooming.pet_system.model.MemberTier;
+import com.petgrooming.pet_system.model.MemberTiers;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.Wallet;
@@ -23,6 +24,7 @@ import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalletRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -58,6 +60,7 @@ public class MemberImportService {
     private final PetService petService; // 重用 resolveCatCoatCategory
     private final PasswordEncoder passwordEncoder;
     private final WalletRepository walletRepository; // 儲值餘額匯入
+    private final MemberTierService memberTierService; // 會員卡等級對照
     private final WalletTransactionRepository walletTransactionRepository; // 匯入餘額留一筆異動，日後查得到匯入金額
     private final WalkInOrderRepository walkInOrderRepository; // 消費紀錄匯入
 
@@ -164,6 +167,7 @@ public class MemberImportService {
         List<String> errors = new ArrayList<>();
         int succeeded = 0;
 
+        MemberTiers tiers = memberTierService.tiers();
         for (WalletImportRow row : rows) {
             String phone = normalizePhone(row.getPhone());
             int balance;
@@ -176,16 +180,19 @@ public class MemberImportService {
             }
 
             // 會員等級＋到期日：兩欄都空白 = 不處理等級；有填等級就一定要有到期日
-            MemberCardTier tier = MemberCardTier.fromLabel(row.getTierRaw());
-            if (tier == null) {
+            Optional<String> tierCode = tiers.codeFromText(row.getTierRaw());
+            if (tierCode.isEmpty()) {
                 errors.add("第 " + row.getRowNumber() + " 列：會員等級看不懂：" + row.getTierRaw()
-                        + "（可填：村民優惠方案、普卡、金卡、鑽石卡、慕沐村VIP，沒有等級留空白）");
+                        + "（可填：" + tiers.all().stream().map(MemberTier::getName).collect(Collectors.joining("、"))
+                        + "，沒有等級留空白）");
                 continue;
             }
+            MemberTier tier = tiers.find(tierCode.get()).orElse(null); // null 是沒有會員卡
+            Integer validMonths = tier == null ? null : tier.getValidMonths();
             LocalDate expiresAt = null;
-            if (tier == MemberCardTier.VILLAGE) {
-                // 村民優惠方案沒有期限，到期日填了也忽略
-            } else if (tier != MemberCardTier.NONE) {
+            if (tier != null && validMonths == null) {
+                // 沒有期限的等級，到期日填了也忽略
+            } else if (tier != null) {
                 expiresAt = parseLenientDate(row.getExpiresRaw());
                 if (expiresAt == null) {
                     errors.add("第 " + row.getRowNumber() + " 列：有填會員等級但到期日空白或格式錯誤（要 2026-09-30 或 2026/9/30）："
@@ -207,12 +214,13 @@ public class MemberImportService {
             Wallet wallet = walletRepository.findByUserId(user.getId())
                     .orElseGet(() -> walletRepository.save(Wallet.builder().user(user).balance(0).build()));
             wallet.setBalance(wallet.getBalance() + balance);
-            if (tier != MemberCardTier.NONE) {
-                // 紙本只有到期日，開卡日用「到期日＋1 天往前推一年」回推（到期日＝起算日＋1 年－1 天）；
-                // 村民優惠方案沒有期限，開卡日記匯入當天
-                wallet.setCardTier(tier);
+            if (tier != null) {
+                // 紙本只有到期日，開卡日用「到期日＋1 天往前推有效月數」回推（到期日的算法見 WalletService.cardExpiryFrom）；
+                // 沒有期限的等級，開卡日記匯入當天
+                wallet.setCardTier(tier.getCode());
                 wallet.setCardExpiresAt(expiresAt);
-                wallet.setCardActivatedAt(expiresAt != null ? expiresAt.plusDays(1).minusYears(1) : LocalDate.now());
+                wallet.setCardActivatedAt(expiresAt != null ? expiresAt.plusDays(1).minusMonths(validMonths)
+                        : LocalDate.now());
             }
             walletRepository.save(wallet);
             if (balance != 0) {

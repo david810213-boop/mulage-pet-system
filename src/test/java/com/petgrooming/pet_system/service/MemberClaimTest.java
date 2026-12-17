@@ -270,7 +270,7 @@ class MemberClaimTest extends IntegrationTestBase {
                 .balance(3000)
                 .cardTier(MemberCardTier.GOLD)
                 .cardActivatedAt(LocalDate.now())
-                .cardExpiresAt(WalletService.cardExpiryFrom(LocalDate.now()))
+                .cardExpiresAt(WalletService.cardExpiryFrom(LocalDate.now(), 12))
                 .build());
         return imported;
     }

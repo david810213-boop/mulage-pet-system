@@ -374,9 +374,10 @@
           // 2. 真正向後端發送請求（循序呼叫，獲取錢包與交易紀錄）
           const wallet = await api("/api/wallet");
           const txList = await api("/api/wallet/transactions");
+          const rules = await api("/api/wallet/top-up-rules");
 
           // 3. 成功拿到資料後，渲染畫面
-          render(wallet, txList);
+          render(wallet, txList, rules);
           loadMyTopUps(); // 載入儲值申請狀態
           loadBankAccountInfo(); // 載入匯款帳號資訊 + 收款 QR Code（原本是寫死的假資料）
         } catch (e) {
@@ -386,16 +387,74 @@
       }
 
       // --- UI 渲染邏輯 ---
-      function tierClass(tier) {
-        const map = {
-          NONE: "none",
-          VILLAGE: "village",
-          NORMAL: "normal",
-          GOLD: "gold",
-          DIAMOND: "diamond",
-          VIP: "vip",
-        };
-        return map[tier] || "none";
+      // 等級由店家自訂，配色依高低順序套用
+      const TIER_CLASSES = ["village", "normal", "gold", "diamond", "vip"];
+      function tierClass(wallet, tiers) {
+        if (wallet.cardTier === "NONE") return "none";
+        const rank = tiers.filter((t) => t.minAmount < wallet.cardTierMinAmount).length;
+        return TIER_CLASSES[Math.min(rank, TIER_CLASSES.length - 1)];
+      }
+
+      // 95 → 95折、90 → 9折
+      function percentLabel(percent) {
+        return (percent % 10 === 0 ? percent / 10 : percent) + "折";
+      }
+
+      function tierPerk(t) {
+        const perks = [];
+        if (t.discountPercent < 100) perks.push(percentLabel(t.discountPercent));
+        if (t.bonus) perks.push("贈$" + t.bonus.toLocaleString());
+        if (t.retailPercent) perks.push("商品" + percentLabel(t.retailPercent));
+        return perks.join("・") || "—";
+      }
+
+      function termLabel(months) {
+        if (months === 12) return "一年";
+        return " " + (months % 12 === 0 ? months / 12 + " 年" : months + " 個月");
+      }
+
+      // 等級說明：期限、贈點都依店家目前的設定組成
+      function rulesText(rules) {
+        const tiers = rules.tiers;
+        let text = `單筆儲值最低 $${rules.minTopUp.toLocaleString()}`;
+        if (!tiers.length) return text + "。";
+        text += "，依「單筆」金額決定等級";
+        const terms = [...new Set(tiers.filter((t) => t.validMonths).map((t) => t.validMonths))];
+        if (terms.length === 1) text += `，達到門檻即從儲值當天起算${termLabel(terms[0])}`;
+        text += "；有效期內儲值較低金額，等級與期限不變。";
+        if (terms.length > 1) {
+          text += tiers.filter((t) => t.validMonths).map((t) => `${t.name}效期${termLabel(t.validMonths)}`).join("、") + "。";
+        }
+        tiers.forEach((t) => {
+          if (!t.validMonths) text += `${t.name}無期限${t.bonus ? "，" : "。"}`;
+          if (!t.bonus) return;
+          if (t.validMonths) text += t.name;
+          text += `每次儲值都贈 $${t.bonus.toLocaleString()}`;
+          const better = tiers.find((other) => other.minAmount > t.minAmount && other.discountPercent < 100);
+          text += better ? `（${better.name}以上會員卡有效期內儲值不另贈）。` : "。";
+        });
+        return text;
+      }
+
+      // 有設定等級時選門檻金額；還沒設定等級的店家讓顧客自己填
+      function amountField(rules) {
+        const style = "width:100%; padding:11px 13px; border:1px solid var(--line-soft); border-radius:var(--radius-sm); font-size:14.5px; background:#fffefd; font-family:'Huninn','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif;";
+        const options = rules.tiers.filter((t) => t.minAmount >= rules.minTopUp);
+        if (!options.length) {
+          return `<input id="topupAmount" type="number" inputmode="numeric" min="${rules.minTopUp}"
+                            placeholder="儲值金額（最低 $${rules.minTopUp.toLocaleString()}）" style="${style}" />`;
+        }
+        return `<select id="topupAmount" style="${style}">
+                            <option value="">請選擇儲值金額</option>
+                            ${options.map((t) => `<option value="${t.minAmount}">$${t.minAmount.toLocaleString()}（${escapeHtml(t.name)}）</option>`).join("")}
+                        </select>`;
+      }
+
+      // 店家設定的文字要當成純文字顯示
+      function escapeHtml(value) {
+        const div = document.createElement("div");
+        div.textContent = value == null ? "" : value;
+        return div.innerHTML;
       }
 
       function discountLabel(discount) {
@@ -403,34 +462,12 @@
         return Math.round(discount * 100) + "折";
       }
 
-      function render(wallet, txList) {
-        const tiers = [
-          {
-            key: "VILLAGE",
-            label: "村民優惠方案",
-            amount: "$5,000",
-            perk: "贈$200",
-          },
-          { key: "NORMAL", label: "普卡", amount: "$8,000", perk: "95折" },
-          { key: "GOLD", label: "金卡", amount: "$15,000", perk: "9折" },
-          { key: "DIAMOND", label: "鑽石卡", amount: "$30,000", perk: "88折" },
-          { key: "VIP", label: "慕沐村VIP", amount: "$50,000", perk: "85折" },
-        ];
-
-        const tierOrder = [
-          "NONE",
-          "VILLAGE",
-          "NORMAL",
-          "GOLD",
-          "DIAMOND",
-          "VIP",
-        ];
-        const currentRank = tierOrder.indexOf(wallet.cardTier);
-
-        const expireText = wallet.cardTier === "VILLAGE"
-          ? "無使用期限"
-          : wallet.cardActive
-          ? `有效期限至 ${wallet.cardExpiresAt}`
+      function render(wallet, txList, rules) {
+        const tiers = rules.tiers;
+        const expireText = wallet.cardActive
+          ? wallet.cardExpiresAt
+            ? `有效期限至 ${wallet.cardExpiresAt}`
+            : "無使用期限"
           : wallet.cardActivatedAt
             ? "會員資格已到期"
             : "尚未開卡";
@@ -442,14 +479,13 @@
         // 等級進度 HTML
         const tierHTML = tiers
           .map((t) => {
-            const rank = tierOrder.indexOf(t.key);
-            const active = rank <= currentRank && currentRank > 0;
+            const active = wallet.cardTier !== "NONE" && t.minAmount <= wallet.cardTierMinAmount;
             return `
                 <div class="tier-item ${active ? "active" : ""}">
                     <div class="dot"></div>
-                    <div class="name">${t.label}</div>
-                    <div class="amount">${t.amount}</div>
-                    <div class="perk">${t.perk}</div>
+                    <div class="name">${escapeHtml(t.name)}</div>
+                    <div class="amount">$${t.minAmount.toLocaleString()}</div>
+                    <div class="perk">${tierPerk(t)}</div>
                 </div>`;
           })
           .join("");
@@ -483,7 +519,7 @@
         document.getElementById("app").innerHTML = `
                 <div class="card-section">
                     <div class="card-tier">
-                        <div class="tier-badge ${tierClass(wallet.cardTier)}">${wallet.cardTierLabel}</div>
+                        <div class="tier-badge ${tierClass(wallet, tiers)}">${escapeHtml(wallet.cardTierLabel)}</div>
                         <div class="card-info">
                             <div class="discount">${discText}</div>
                             <div class="expire">${expireText}</div>
@@ -503,15 +539,7 @@
                         載入轉帳資訊中...
                     </div>
                     <div class="field" style="margin-bottom:10px;">
-                        <select id="topupAmount"
-                            style="width:100%; padding:11px 13px; border:1px solid var(--line-soft); border-radius:var(--radius-sm); font-size:14.5px; background:#fffefd; font-family:'Huninn','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif;">
-                            <option value="">請選擇儲值金額</option>
-                            <option value="5000">$5,000（村民優惠方案）</option>
-                            <option value="8000">$8,000（普卡）</option>
-                            <option value="15000">$15,000（金卡）</option>
-                            <option value="30000">$30,000（鑽石卡）</option>
-                            <option value="50000">$50,000（慕沐村VIP）</option>
-                        </select>
+                        ${amountField(rules)}
                     </div>
                     <div class="field" style="margin-bottom:10px;">
                         <input id="topupLast5" type="text" maxlength="5" placeholder="匯款帳號後五碼"
@@ -532,7 +560,7 @@
                     <h3>會員等級說明</h3>
                     ${tierHTML}
                     <div style="font-size:12px; color:#888; line-height:1.6; margin-top:10px;">
-                        單筆儲值最低 $5,000，依「單筆」金額決定等級，達到門檻即從儲值當天起算一年；有效期內儲值較低金額，等級與期限不變。村民優惠方案無期限，每次儲值都贈 $200（普卡以上會員卡有效期內儲值不另贈）。
+                        ${escapeHtml(rulesText(rules))}
                     </div>
                 </div>
 
@@ -567,7 +595,7 @@
         const last5 = document.getElementById("topupLast5").value.trim();
         const note = document.getElementById("topupNote").value.trim();
         if (!amount || amount <= 0) {
-          showToast("請選擇儲值金額");
+          showToast("請先選擇或填寫儲值金額");
           return;
         }
         const btn = document.getElementById("topupSubmitBtn");

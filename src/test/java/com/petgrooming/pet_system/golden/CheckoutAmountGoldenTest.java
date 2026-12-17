@@ -211,8 +211,8 @@ class CheckoutAmountGoldenTest extends IntegrationTestBase {
     private User member(Card card, int balance) {
         User user = testData.customer();
         boolean expired = card == Card.EXPIRED_VIP;
-        MemberCardTier tier = expired ? MemberCardTier.VIP : MemberCardTier.valueOf(card.name());
-        boolean hasExpiry = tier != MemberCardTier.NONE && tier != MemberCardTier.VILLAGE;
+        String tier = expired ? MemberCardTier.VIP : card.name();
+        boolean hasExpiry = !tier.equals(MemberCardTier.NONE) && !tier.equals(MemberCardTier.VILLAGE);
         LocalDate today = LocalDate.now();
         walletRepository.save(Wallet.builder().user(user).balance(balance).cardTier(tier)
                 .cardActivatedAt(hasExpiry ? today.minusMonths(6) : null)

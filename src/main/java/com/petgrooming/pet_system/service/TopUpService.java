@@ -1,6 +1,5 @@
 package com.petgrooming.pet_system.service;
 
-import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.DepositRequest;
 import com.petgrooming.pet_system.dto.CreateTopUpRequest;
 import com.petgrooming.pet_system.dto.TopUpRequestResponse;
@@ -29,7 +28,7 @@ import java.util.List;
  *   店家 reject()  → 標記駁回，餘額仍不動
  *
  * 重點：加值邏輯完全複用 WalletService.deposit()，
- * 這樣「村民方案贈點、會員卡升級」等既有規則不會有第二套實作導致行為分歧。
+ * 這樣「儲值贈點、會員卡升級」等既有規則不會有第二套實作導致行為分歧。
  */
 @Slf4j
 @Service
@@ -39,6 +38,7 @@ public class TopUpService {
     private final TopUpRequestRepository topUpRepository;
     private final UserRepository userRepository;
     private final WalletService walletService;
+    private final MemberTierService memberTierService; // 最低儲值金額
     private final IdempotencyService idempotencyService;
     private final LineNotifier lineNotifier;
 
@@ -47,8 +47,9 @@ public class TopUpService {
     public TopUpRequestResponse submit(String username, CreateTopUpRequest req) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new WalletException(ErrorCode.NOT_FOUND, "找不到使用者"));
-        if (req.getAmount() == null || req.getAmount() < StoreRules.MIN_DEPOSIT) {
-            throw new WalletException("單筆儲值最低 $5,000");
+        int minTopUp = memberTierService.minTopUp();
+        if (req.getAmount() == null || req.getAmount() < minTopUp) {
+            throw new WalletException(String.format("單筆儲值最低 $%,d", minTopUp));
         }
         idempotencyService.claim("TOPUP_REQUEST", req.getIdempotencyKey());
 
