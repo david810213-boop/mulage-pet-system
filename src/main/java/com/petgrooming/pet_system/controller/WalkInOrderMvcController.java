@@ -362,6 +362,22 @@ public class WalkInOrderMvcController {
         return "redirect:/admin/walk-in-orders/" + id + "/" + from;
     }
 
+    /** 區間價與現場評估的項目，結帳前由店員填上實際金額。 */
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/{id}/adjust-price")
+    public String adjustPrice(@PathVariable Long id, @RequestParam Long itemId, @RequestParam int price,
+                              @RequestParam(defaultValue = "checkout") String from,
+                              RedirectAttributes ra, @CurrentUser User user) {
+        try {
+            String change = walkInOrderService.adjustPrice(id, itemId, price);
+            operationLogService.log(user, "WALKIN", "ADJUST_PRICE", "現場單 #" + id, change);
+            ra.addFlashAttribute("successMsg", "已更新金額");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("errorMsg", e.getMessage());
+        }
+        return "redirect:/admin/walk-in-orders/" + id + "/" + ("final-check".equals(from) ? from : "checkout");
+    }
+
     // ── POST /admin/walk-in-orders/{id}/checkout ────────────────────────────
     // 現場單串接結帳
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})

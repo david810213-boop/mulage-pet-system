@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.PerformanceRecord;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.Transaction;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
@@ -66,6 +67,7 @@ public class PaymentService {
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到使用者"));
         boolean isOwner = appointment.getUser().getId().equals(user.getId());
         ensureCheckoutAllowed(appointment, paid, user, isOwner);
+        PriceBounds.requireQuoted(appointmentItemRepository.findByAppointmentId(appointmentId));
         PaymentMethod method = req.getPaymentMethod();
         if (req.isUseWalletBalance()) {
             ensureWalletSplitAllowed(method, user.isStaffOrAdmin());

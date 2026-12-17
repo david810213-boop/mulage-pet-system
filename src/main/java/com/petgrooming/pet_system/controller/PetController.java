@@ -4,11 +4,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.dto.PetRequest;
 import com.petgrooming.pet_system.dto.PetResponse;
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PetException;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PetDiscountStatusService;
 import com.petgrooming.pet_system.service.PetService;
+import com.petgrooming.pet_system.service.PriceSheetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,7 @@ import java.util.Map;
 public class PetController {
 
     private final PetService petService;
+    private final PriceSheetService priceSheetService; // 品種建議清單
     private final OperationLogService operationLogService;
     private final PetDiscountStatusService petDiscountStatusService; // 寵物折扣狀態查詢
 
@@ -71,6 +74,12 @@ public class PetController {
         operationLogService.logByUsername(username, "CUSTOMER", "DELETE_PET",
                 "寵物 #" + petId, null);
         return ResponseEntity.noContent().build();
+    }
+
+    /** 新增／編輯毛孩時的品種建議清單，來自店家的品種價目表；沒有使用價目表時是空的。 */
+    @GetMapping("/api/pets/breeds")
+    public List<String> listBreeds(@RequestParam PetType petType) {
+        return priceSheetService.breedNames(petType);
     }
 
     // ── GET /api/pets/cat-breeds ────────────────────────────────────────────

@@ -22,6 +22,7 @@
       <span class="nm">
         <span th:text="${it.name}">中型犬-中長毛-精緻洗</span>
         <small th:if="${it.note != null}" th:classappend="${it.noteOk} ? 'ok'" th:text="${it.note}">首次體驗 9 折</small>
+        <th:block th:replace="~{fragments/price-adjust :: form(${base} + '/items/' + ${it.id} + '/price', ${it.id}, ${it}, 'pay')}"></th:block>
       </span>
       <span class="pr" th:text="${#numbers.formatInteger(it.price, 1, 'COMMA')}">900</span>
       <form th:if="${it.id != null}" method="post"

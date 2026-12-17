@@ -118,4 +118,39 @@ public class GroomingItem {
     @Column(name = "tier_addon", nullable = false, columnDefinition = "boolean default false")
     @Builder.Default
     private boolean tierAddon = false;
+
+    /** 區間價的最高價（price 是最低價），開單後由店員在區間內決定金額；固定價格時是 null。 */
+    @Column(name = "price_max")
+    private Integer priceMax;
+
+    // ── 品種價目表（見 docs/adr/0018-price-sheet.md）────────────────────────
+
+    /** 這個項目是哪一張品種價目表的一格；不屬於價目表時是 null。 */
+    @Column(name = "price_sheet_id")
+    private Long priceSheetId;
+
+    /** 價目表裡的服務名稱（例如「洗澡」）。有值代表要依毛孩的品種與體重決定能不能選。 */
+    @Column(name = "service_name", length = 40)
+    private String serviceName;
+
+    /** 適用體重：大於 minWeightKg、小於等於 maxWeightKg；null 是不限。 */
+    @Column(name = "min_weight_kg")
+    private Double minWeightKg;
+
+    @Column(name = "max_weight_kg")
+    private Double maxWeightKg;
+
+    /** 在價目表裡是第幾欄，編輯頁與選單照這個順序排。 */
+    @Column(name = "sheet_column")
+    private Integer sheetColumn;
+
+    /** 價目表沒有對應的品種或體重時用的項目，金額由店員現場評估後填寫。 */
+    @Column(name = "onsite_quote", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean onsiteQuote = false;
+
+    /** 要依毛孩的品種與體重決定能不能選的項目（價目表的格子與現場評估）。 */
+    public boolean isPetSpecific() {
+        return serviceName != null;
+    }
 }

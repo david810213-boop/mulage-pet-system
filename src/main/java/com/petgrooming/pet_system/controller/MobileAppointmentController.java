@@ -450,6 +450,15 @@ public class MobileAppointmentController {
                 user -> appointmentItemService.removeItem(id, itemId, user.getUsername()));
     }
 
+    @PostMapping("/appointments/{id}/items/{itemId}/price")
+    public String adjustPrice(@PathVariable Long id, @PathVariable Long itemId, @RequestParam int price,
+            @RequestParam(defaultValue = "check") String from,
+            HttpServletRequest request, RedirectAttributes redirectAttributes) {
+        return editItems(id, from, request, redirectAttributes, "已更新金額",
+                user -> operationLogService.log(user, "APPOINTMENT", "ADJUST_PRICE", "預約 #" + id,
+                        appointmentItemService.adjustPrice(id, itemId, price)));
+    }
+
     // ── 結帳 ────────────────────────────────────────────────────────────
     @GetMapping("/appointments/{id}/checkout")
     public String checkoutForm(@PathVariable Long id, Model model, @CurrentUser User user) {

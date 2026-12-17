@@ -96,7 +96,7 @@
 - **遇到編譯錯誤、環境設定問題、想查過去踩過的坑的完整記錄** → 讀 `docs/疑難排解與環境設定指南.md`
 - **CI 資安掃描失敗、金鑰外洩、限流或 CSP 擋到正常使用** → 讀 `docs/資安掃描與金鑰外洩處理.md`
 - **上線前檢查、資安待辦事項** → 讀 `docs/正式上線前準備工作清單.md`
-- **想知道某個設計為什麼這樣做**（Flyway 執行時機、悲觀鎖、例外設計、折扣擇優、快照、列舉、CSV 編碼、金流防重複送出、預約訂金、店家設定）→ 讀 `docs/adr/`
+- **想知道某個設計為什麼這樣做**（Flyway 執行時機、悲觀鎖、例外設計、折扣擇優、快照、列舉、CSV 編碼、金流防重複送出、預約訂金、店家設定、品種價目表）→ 讀 `docs/adr/`
 - **既有會員 CSV 匯入、LINE 自助認領** → 讀 `docs/既有會員資料匯入與LINE自助認領流程.md`
 
 ## 九、多店家重構（`goodday-Aria` 分支期間適用）
@@ -105,6 +105,7 @@
 - 新設定的初始值必須等於慕沐村現行數字，既有測試的預期結果不得修改。遷移檔從 V100 起編號，寫入慕沐村內容時一律加 `WHERE EXISTS (SELECT 1 FROM store_profile WHERE legacy_store = TRUE)`，不要用有沒有帳號判斷，否則會寫進已部署的新店（原因見 `docs/adr/0016-store-profile.md`）
 - 店名、電話、營業時間、官方 LINE、LIFF ID、Logo 不要寫死：程式讀 `StoreProfileService.current()`，後台頁面用 `${@storeProfileService.current().xxx}`（`th:href`、`th:src` 不能直接呼叫，先用 `th:with` 存成變數），LIFF 頁面用 `window.STORE` 與 `data-store` 屬性（見 `static/liff/store.js`）。頁面標題只寫功能名稱，店名由共用片段補上
 - 發給顧客的 LINE 通知不要在程式裡組文字：呼叫 `LineNotifier.toCustomer(type, customer, values)`，預設文字與可用變數放 `DefaultMessages`（只寫每家店都適用的內容，見 `docs/adr/0017-message-template.md`）
+- 毛孩能選哪些價目表項目只在 `PetMenuService` 比對，頁面看 `PetResponse.menuItemIds`，不要在前端另寫一份規則；顯示價格用 `GroomingItemResponse.priceLabel`，開單項目的金額範圍用 `PriceBounds`（見 `docs/adr/0018-price-sheet.md`）
 - 寫程式時遵守計畫第五節 5-2 的資安規定；送 PR 前跑完 5-3 的檢查流程（`mvn verify`、`/security-review`、`differential-review`）
 - 不得連線正式資料庫、不得自己合併 PR 或部署
 - Git commit 訊息不加 `Co-Authored-By`、`Claude-Session` 等標記

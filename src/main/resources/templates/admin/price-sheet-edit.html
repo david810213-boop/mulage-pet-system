@@ -1,0 +1,347 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('編輯品種價目表')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 1280px">
+        <style>
+          .pe-field { margin-bottom: 14px; }
+          .pe-field > label, .pe-legend { display: block; font-size: 14px; font-weight: 600; color: var(--brown-dark); margin-bottom: 4px; }
+          .pe-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 4px 0 0; }
+          .pe-check, .pe-field > label.pe-check { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--brown-dark); margin: 0; }
+          .pe-check input { width: 16px; height: 16px; margin: 0; }
+          .pe-scroll { overflow-x: auto; border: 1px solid var(--cream-300); border-radius: 8px; }
+          .pe-table { border-collapse: collapse; table-layout: fixed; width: max-content; }
+          .pe-table th, .pe-table td { border-bottom: 1px solid var(--cream-200); border-right: 1px solid var(--cream-200); padding: 8px; vertical-align: top; text-align: left; background: #fff; }
+          .pe-table th { white-space: normal; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--brown-dark); }
+          .pe-table th:first-child, .pe-table td:first-child { position: sticky; left: 0; z-index: 1; width: 128px; background: #faf6ef; }
+          .pe-table input[type="text"], .pe-table select, .pe-table textarea { display: block; width: 100%; min-height: 34px; margin: 0 0 6px; padding: 5px 8px; font-size: 13px; }
+          .pe-table td input[type="text"] { margin: 0; }
+          .pe-service { width: 184px; }
+          .pe-service textarea { min-height: 56px; resize: vertical; font-weight: 400; }
+          .pe-service .pe-check { display: flex; font-weight: 400; margin-bottom: 4px; }
+          .pe-bad { border-color: #c62828 !important; background: #fff3f2 !important; }
+          .pe-remove { border: none; background: none; color: #c62828; font-size: 12px; cursor: pointer; padding: 2px 0; }
+          .pe-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+          .pe-error { color: #c62828; font-size: 14px; min-height: 1.5em; margin: 0 0 8px; }
+          .pe-range { font-size: 12px; color: var(--brown-light); margin-top: 4px; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap: 8px; margin-bottom:1rem;">
+          <h2 style="margin: 0" th:text="${sheetId != null} ? '編輯價目表' : '新增價目表'">編輯價目表</h2>
+          <a th:href="@{/admin/price-sheets}" class="btn">← 回清單</a>
+        </div>
+
+        <div class="card" style="padding: 18px" id="editor" th:attr="data-id=${sheetId},data-copy=${copyId}">
+          <div class="pe-field" id="presetField" th:if="${sheetId == null and copyId == null}">
+            <span class="pe-legend">從範本開始（只帶入級距與欄位，價格自己填）</span>
+            <div class="pe-tools" style="margin: 0">
+              <button type="button" class="btn" data-preset="dog">狗：洗澡＋剪毛</button>
+              <button type="button" class="btn" data-preset="cat">貓：洗澡</button>
+              <button type="button" class="btn" data-preset="addon">加購（不分品種）</button>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 0 18px">
+            <div class="pe-field">
+              <label for="petType">物種</label>
+              <select id="petType" style="width: 110px"><option value="DOG">狗</option><option value="CAT">貓</option></select>
+            </div>
+            <div class="pe-field" style="flex: 1 1 240px">
+              <label for="name">價目表名稱</label>
+              <input type="text" id="name" maxlength="40" placeholder="例如：捲毛犬" />
+            </div>
+          </div>
+
+          <div class="pe-field">
+            <label for="breeds">適用品種</label>
+            <label class="pe-check" style="margin: 6px 0"><input type="checkbox" id="allBreeds" />不分品種都適用（例如只看體重的加購）</label>
+            <textarea id="breeds" style="width: 100%; min-height: 64px; margin: 0" placeholder="用頓號或換行分開，例如：貴賓、紅貴賓、比熊"></textarea>
+            <p class="pe-hint">要跟毛孩檔案上的品種文字相同才找得到價格，常見的別名也請一起填（「貴賓犬」的「犬」可以省略）。</p>
+          </div>
+
+          <span class="pe-legend">價格</span>
+          <p class="pe-hint" style="margin: 0 0 8px">
+            每格填一個金額；區間價填「最低-最高」，例如 800-900；沒有提供就留空，遇到時會變成「現場評估」。可以直接從 Excel 複製一整塊價格貼上。
+          </p>
+          <div class="pe-scroll"><table class="pe-table" id="grid"></table></div>
+          <div class="pe-tools">
+            <button type="button" class="btn" id="addRow">＋ 體重級距</button>
+            <button type="button" class="btn" id="addService">＋ 服務</button>
+          </div>
+
+          <p class="pe-error" id="error" role="alert"></p>
+          <button type="button" class="btn btn-primary" id="save">儲存價目表</button>
+        </div>
+      </div>
+    </div>
+    <script th:inline="javascript">
+      var KINDS = /*[[${kinds}]]*/ [];
+      var COATS = /*[[${coats}]]*/ [];
+    </script>
+    <!-- 這段有「[[」開頭的陣列，要關掉 Thymeleaf 的文字內嵌 -->
+    <script th:inline="none">
+      (function () {
+        var editor = document.getElementById("editor");
+        var grid = document.getElementById("grid");
+        var error = document.getElementById("error");
+        var byId = function (id) { return document.getElementById(id); };
+        // 畫面的內容都在 sheet，價格格子存使用者打的文字，儲存時才解析
+        var sheet = blank("DOG", [service("洗澡", "BATH")], ["5", "10", "15"]);
+        var dirty = false;
+
+        function service(name, kind) {
+          return { name: name, kind: kind, coat: "", bookable: true, memberDiscount: kind !== "ADDON", description: "" };
+        }
+        function blank(petType, services, limits) {
+          return {
+            petType: petType, name: "", allBreeds: false, breeds: "", services: services,
+            rows: limits.map(function (limit) { return { max: limit, cells: services.map(function () { return ""; }) }; })
+          };
+        }
+        var PRESETS = {
+          dog: function () { return blank("DOG", [service("洗澡", "BATH"), service("洗澡＋剪毛", "TRIM")], ["3", "6", "10", "15", "20", "25"]); },
+          cat: function () { return blank("CAT", [service("洗澡", "BATH")], ["6", "9", ""]); },
+          addon: function () {
+            var s = blank("DOG", [service("護毛 SPA", "ADDON")], ["6", "12", "18", "25", ""]);
+            s.allBreeds = true;
+            return s;
+          }
+        };
+
+        function el(tag, props, children) {
+          var node = document.createElement(tag);
+          Object.keys(props || {}).forEach(function (key) {
+            if (key === "class") node.className = props[key];
+            else if (key.indexOf("aria") === 0) node.setAttribute(key.replace("aria", "aria-").toLowerCase(), props[key]);
+            else node[key] = props[key];
+          });
+          (children || []).forEach(function (child) { node.append(child); });
+          return node;
+        }
+        function bind(node, event, apply) {
+          node.addEventListener(event, function () { dirty = true; apply(node); });
+          return node;
+        }
+        function select(options, value, label, apply) {
+          var node = el("select", { ariaLabel: label }, options.map(function (o) { return el("option", { value: o[0], textContent: o[1] }); }));
+          node.value = value;
+          return bind(node, "change", function () { apply(node.value); });
+        }
+        function check(text, value, apply) {
+          var box = bind(el("input", { type: "checkbox", checked: value }), "change", function (n) { apply(n.checked); });
+          return el("label", { class: "pe-check" }, [box, text]);
+        }
+        function removeButton(text, label, action) {
+          var node = el("button", { type: "button", class: "pe-remove", textContent: text, ariaLabel: label });
+          node.addEventListener("click", function () { dirty = true; action(); render(); });
+          return node;
+        }
+
+        // ── 畫面 ──────────────────────────────────────────────
+        function renderFields() {
+          byId("petType").value = sheet.petType;
+          byId("name").value = sheet.name;
+          byId("allBreeds").checked = sheet.allBreeds;
+          byId("breeds").value = sheet.breeds;
+          byId("breeds").hidden = sheet.allBreeds;
+        }
+        function headerCell(s, c) {
+          return el("th", { class: "pe-service" }, [
+            bind(el("input", { type: "text", value: s.name, maxLength: 30, placeholder: "服務名稱", ariaLabel: "服務名稱" }), "input", function (n) { s.name = n.value; }),
+            select(KINDS, s.kind, "服務種類", function (v) { s.kind = v; }),
+            sheet.petType === "DOG"
+              ? select([["", "不分毛長"]].concat(COATS.map(function (o) { return [o[0], "只限" + o[1]]; })), s.coat, "毛長", function (v) { s.coat = v; })
+              : "",
+            bind(el("textarea", { value: s.description, maxLength: 200, placeholder: "服務內容（選填，顧客看得到）", ariaLabel: "服務內容" }), "input", function (n) { s.description = n.value; }),
+            check("開放線上預約", s.bookable, function (v) { s.bookable = v; }),
+            check("可享會員卡折扣", s.memberDiscount, function (v) { s.memberDiscount = v; }),
+            sheet.services.length > 1 ? removeButton("刪除這項服務", "刪除" + s.name, function () {
+              sheet.services.splice(c, 1);
+              sheet.rows.forEach(function (row) { row.cells.splice(c, 1); });
+            }) : ""
+          ]);
+        }
+        function rangeText(r) {
+          var min = r > 0 ? parseFloat(sheet.rows[r - 1].max) : 0;
+          var max = parseFloat(sheet.rows[r].max);
+          if (isNaN(max)) return min ? "超過 " + min + " 公斤" : "不分體重";
+          return min ? "超過 " + min + "，到 " + max + " 公斤" : max + " 公斤以下";
+        }
+        function updateRanges() {
+          grid.querySelectorAll("[data-range]").forEach(function (node, r) { node.textContent = rangeText(r); });
+        }
+        function bodyRow(row, r) {
+          var limit = bind(el("input", { type: "text", inputMode: "decimal", value: row.max, placeholder: "不設上限", ariaLabel: "體重上限（公斤）" }), "input", function (n) {
+            row.max = n.value.trim();
+            updateRanges();
+          });
+          limit.dataset.limit = r;
+          var range = el("div", { class: "pe-range" });
+          range.dataset.range = r;
+          return el("tr", {}, [
+            el("td", {}, [limit, range, sheet.rows.length > 1 ? removeButton("刪除這個級距", "刪除第 " + (r + 1) + " 個級距", function () { sheet.rows.splice(r, 1); }) : ""])
+          ].concat(row.cells.map(function (value, c) {
+            var input = bind(el("input", { type: "text", value: value, placeholder: "—", ariaLabel: sheet.services[c].name + "，" + rangeText(r) }), "input", function (n) {
+              row.cells[c] = n.value;
+              n.classList.remove("pe-bad");
+            });
+            input.dataset.row = r;
+            input.dataset.col = c;
+            return el("td", {}, [input]);
+          })));
+        }
+        function render() {
+          renderFields();
+          grid.replaceChildren(
+            el("thead", {}, [el("tr", {}, [el("th", { textContent: "體重上限（公斤）" })].concat(sheet.services.map(headerCell)))]),
+            el("tbody", {}, sheet.rows.map(bodyRow)));
+          updateRanges();
+        }
+
+        // 從 Excel 複製的一塊儲存格：從目前這格往右下填
+        grid.addEventListener("paste", function (e) {
+          var start = e.target.dataset;
+          var text = (e.clipboardData || window.clipboardData).getData("text");
+          if (start.row === undefined || !/[\t\n]/.test(text.replace(/\r?\n$/, ""))) return;
+          e.preventDefault();
+          dirty = true;
+          text.replace(/\r?\n$/, "").split(/\r?\n/).forEach(function (line, i) {
+            var row = sheet.rows[Number(start.row) + i];
+            if (!row) return;
+            line.split("\t").forEach(function (value, j) {
+              var c = Number(start.col) + j;
+              if (c < row.cells.length) row.cells[c] = value.trim();
+            });
+          });
+          render();
+        });
+
+        // ── 讀取與儲存 ────────────────────────────────────────
+        function fromApi(data) {
+          return {
+            petType: data.petType, name: data.name, allBreeds: data.allBreeds, breeds: data.breeds.join("、"),
+            services: data.services.map(function (s) {
+              return Object.assign({}, s, { coat: s.coat || "", description: s.description || "" });
+            }),
+            rows: data.rows.map(function (row) {
+              return {
+                max: row.maxKg == null ? "" : String(row.maxKg),
+                cells: row.cells.map(function (c) { return c.price == null ? "" : c.price + (c.priceMax ? "-" + c.priceMax : ""); })
+              };
+            })
+          };
+        }
+        function parseCell(text) {
+          var value = text.replace(/[\s,$＄元]/g, "").replace(/[–—~～－]/g, "-");
+          if (!value || value === "-") return { price: null, priceMax: null };
+          var match = /^(\d+)(?:-(\d+))?$/.exec(value);
+          if (!match) return null;
+          return { price: Number(match[1]), priceMax: match[2] ? Number(match[2]) : null };
+        }
+        function toApi() {
+          var bad = null;
+          function fail(node, message) {
+            node.classList.add("pe-bad");
+            bad = bad || { node: node, message: message };
+          }
+          grid.querySelectorAll(".pe-bad").forEach(function (n) { n.classList.remove("pe-bad"); });
+          var rows = sheet.rows.map(function (row, r) {
+            var max = row.max === "" ? null : Number(row.max);
+            if (row.max !== "" && !(max > 0)) fail(grid.querySelector('[data-limit="' + r + '"]'), "體重上限要填大於 0 的數字");
+            return {
+              maxKg: max,
+              cells: row.cells.map(function (text, c) {
+                var cell = parseCell(text);
+                if (!cell) fail(grid.querySelector('[data-row="' + r + '"][data-col="' + c + '"]'), "「" + text + "」看不懂，請填一個金額，或用「最低-最高」表示區間");
+                return cell;
+              })
+            };
+          });
+          if (bad) {
+            bad.node.focus();
+            throw new Error(bad.message);
+          }
+          return {
+            petType: sheet.petType, name: sheet.name.trim(), allBreeds: sheet.allBreeds,
+            breeds: sheet.allBreeds ? [] : sheet.breeds.split(/[、,，;；\n]/).map(function (b) { return b.trim(); }).filter(Boolean),
+            services: sheet.services.map(function (s) {
+              return Object.assign({}, s, { coat: sheet.petType === "DOG" && s.coat ? s.coat : null });
+            }),
+            rows: rows
+          };
+        }
+        function request(url, options) {
+          return fetch(url, options).then(function (res) {
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = JSON.parse(text); } catch (e) { data = null; }
+              if (!res.ok) throw new Error((data && data.message) || "操作失敗，請稍後再試");
+              return data;
+            });
+          });
+        }
+
+        byId("petType").addEventListener("change", function () { dirty = true; sheet.petType = this.value; render(); });
+        bind(byId("name"), "input", function (n) { sheet.name = n.value; });
+        bind(byId("breeds"), "input", function (n) { sheet.breeds = n.value; });
+        bind(byId("allBreeds"), "change", function (n) { sheet.allBreeds = n.checked; byId("breeds").hidden = n.checked; });
+        byId("addRow").addEventListener("click", function () {
+          dirty = true;
+          sheet.rows.push({ max: "", cells: sheet.services.map(function () { return ""; }) });
+          render();
+          grid.querySelector('[data-limit="' + (sheet.rows.length - 1) + '"]').focus();
+        });
+        byId("addService").addEventListener("click", function () {
+          dirty = true;
+          sheet.services.push(service("", "BATH"));
+          sheet.rows.forEach(function (row) { row.cells.push(""); });
+          render();
+          grid.querySelector("thead th:last-child input").focus();
+        });
+        document.querySelectorAll("[data-preset]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            if (dirty && !confirm("換成範本會清掉目前填的內容，確定嗎？")) return;
+            sheet = PRESETS[button.dataset.preset]();
+            dirty = false;
+            render();
+          });
+        });
+        byId("save").addEventListener("click", function () {
+          var button = this;
+          var body;
+          error.textContent = "";
+          try { body = toApi(); } catch (e) { error.textContent = e.message; return; }
+          button.disabled = true;
+          var id = editor.dataset.id;
+          request("/api/admin/price-sheets" + (id ? "/" + id : ""), {
+            method: id ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          }).then(function () {
+            dirty = false;
+            try { sessionStorage.setItem("priceSheetDone", "已儲存「" + body.name + "」"); } catch (e) { /* 只是少一句提示 */ }
+            location.href = "/admin/price-sheets";
+          }).catch(function (e) {
+            error.textContent = e.message;
+            button.disabled = false;
+          });
+        });
+        window.addEventListener("beforeunload", function (e) { if (dirty) e.preventDefault(); });
+
+        render();
+        var source = editor.dataset.id || editor.dataset.copy;
+        if (source) {
+          byId("save").disabled = true;
+          request("/api/admin/price-sheets/" + source).then(function (data) {
+            sheet = fromApi(data);
+            if (!editor.dataset.id) { sheet.name = ""; sheet.breeds = ""; }
+            render();
+            byId("save").disabled = false;
+          }).catch(function (e) { error.textContent = e.message; });
+        }
+      })();
+    </script>
+  </body>
+</html>

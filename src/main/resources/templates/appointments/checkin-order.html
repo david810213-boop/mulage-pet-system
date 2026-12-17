@@ -108,7 +108,7 @@
                     />
                     <span th:text="${item.name}" style="font-weight: 500; color: var(--brown-dark)"></span>
                   </span>
-                  <span th:text="'$' + ${item.price != null ? #numbers.formatDecimal(item.price, 1, 0) : '0'}" style="color: #2e7d32; font-weight: 600"></span>
+                  <span th:text="${item.priceLabel}" style="color: #2e7d32; font-weight: 600"></span>
                   <select name="operatorStaffIds" class="op-select" disabled
                           style="flex-basis:100%; margin-top:8px; padding:5px 8px; font-size:12px; border:1px solid var(--cream-300); border-radius:6px;">
                     <option value="">經手人：稍後補填</option>
@@ -169,7 +169,7 @@
                       />
                       <span th:text="${item.name}" style="font-weight: 500; color: var(--brown-dark)"></span>
                     </span>
-                    <span th:text="'$' + ${item.price != null ? #numbers.formatDecimal(item.price, 1, 0) : '0'}" style="color: #2e7d32; font-weight: 600"></span>
+                    <span th:text="${item.priceLabel}" style="color: #2e7d32; font-weight: 600"></span>
                     <select name="operatorStaffIds" class="op-select" disabled
                             style="flex-basis:100%; margin-top:8px; padding:5px 8px; font-size:12px; border:1px solid var(--cream-300); border-radius:6px;">
                       <option value="">經手人：稍後補填</option>

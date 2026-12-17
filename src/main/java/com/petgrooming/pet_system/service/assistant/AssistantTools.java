@@ -249,7 +249,10 @@ public class AssistantTools {
 
     /** 「到店面議」的加購價格是 0（見 V22），不能報成 $0。 */
     private static String priceLabel(GroomingItemResponse item) {
-        if (item.getPrice() == null) return "現場報價";
+        if (item.getPrice() == null || item.isOnsiteQuote()) return "現場報價";
+        if (item.getPriceMax() != null) {
+            return item.getPriceLabel();
+        }
         if (item.isTierAddon() && item.getPrice() <= 0) return "到店面議";
         return "$" + item.getPrice().intValue();
     }

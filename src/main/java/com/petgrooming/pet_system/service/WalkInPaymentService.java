@@ -7,6 +7,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PaymentException;
 import com.petgrooming.pet_system.model.PerformanceRecord;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.model.WalkInOrderItem;
@@ -79,6 +80,7 @@ public class WalkInPaymentService {
         if (hasServiceItems && !order.isFinalCheckDone()) {
             throw new PaymentException("請先完成「結束服務」與「核對」後才能結帳");
         }
+        PriceBounds.requireQuoted(order.getItems());
 
         // 結帳成功才真的扣零售商品庫存（不管付款方式是不是匯款待對帳，
         // 因為顧客結完帳當下商品就會實際帶走，不是等匯款核對完成才拿走）。

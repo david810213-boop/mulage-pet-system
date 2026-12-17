@@ -153,6 +153,7 @@
             <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 12px">✏️ 編輯本次服務項目</h3>
             <div th:each="ci : ${checkinItems}" style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:13px;">
               <span th:text="${ci.itemName} + '　$' + ${ci.price}"></span>
+              <th:block th:replace="~{fragments/price-adjust :: form('/payments/checkout/' + ${appointment.id} + '/adjust-price', ${ci.id}, ${ci}, 'final-check')}"></th:block>
               <form method="post" th:action="@{/payments/checkout/{id}/remove-item(id=${appointment.id})}">
                 <input type="hidden" name="itemId" th:value="${ci.id}" />
                 <input type="hidden" name="from" value="final-check" />
@@ -171,7 +172,7 @@
                   <label style="font-size:12px;">新增服務項目</label>
                   <select name="groomingItemId" required>
                     <option th:each="g : ${groomingItems}" th:value="${g.id}"
-                            th:text="${g.name} + '（$' + ${#numbers.formatDecimal(g.price, 0, 0)} + '）'"></option>
+                            th:text="${g.name} + '（' + ${g.priceLabel} + '）'"></option>
                   </select>
                 </div>
                 <div class="field" style="margin:0; width:110px;">

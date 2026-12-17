@@ -90,7 +90,8 @@ public class DataBackfillRunner implements CommandLineRunner {
         List<GroomingItem> items = groomingItemRepository.findByIsDeletedFalse();
         int marked = 0;
         for (GroomingItem item : items) {
-            if (item.isBookable()) continue;
+            // 品種價目表的項目由店家自己決定開不開放線上預約
+            if (item.isBookable() || item.isPetSpecific()) continue;
             String name = item.getName() == null ? "" : item.getName();
             boolean match = BOOKABLE_KEYWORDS.stream().anyMatch(name::contains);
             if (match) {

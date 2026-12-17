@@ -873,6 +873,8 @@
         // 大美容「到店面議」的加購價格是 0，到店報價後由店員補收
         const priceHtml = item.tierAddon && Number(item.price) === 0
           ? `<div class="item-price" style="font-size:13px;">到店面議</div>`
+          : item.onsiteQuote || item.priceMax
+          ? `<div class="item-price">${escapeHtml(item.priceLabel)}</div>`
           : hasDiscount
           ? `<div class="item-price">
                <span style="text-decoration: line-through; color: #a89f8c; font-size: 12px; margin-right: 4px;">$${item.price}</span>
@@ -880,9 +882,9 @@
              </div>`
           : `<div class="item-price">$${item.price}</div>`;
         return `
-      <div class="item-row" data-item-id="${item.id}" data-requires-existing="${item.requiresExistingCustomer ? "true" : "false"}" data-applicable-pet-type="${item.applicablePetType || ""}" data-cat-coat-category="${item.catCoatCategory || ""}" data-dog-weight-tier="${item.dogWeightTier || ""}" data-dog-coat-length="${item.dogCoatLength || ""}" data-is-package="${item.isPackage ? "true" : "false"}" data-tier-addon="${item.tierAddon ? "true" : "false"}">
+      <div class="item-row" data-item-id="${item.id}" data-requires-existing="${item.requiresExistingCustomer ? "true" : "false"}" data-applicable-pet-type="${item.applicablePetType || ""}" data-cat-coat-category="${item.catCoatCategory || ""}" data-dog-weight-tier="${item.dogWeightTier || ""}" data-dog-coat-length="${item.dogCoatLength || ""}" data-is-package="${item.isPackage ? "true" : "false"}" data-tier-addon="${item.tierAddon ? "true" : "false"}" data-pet-specific="${item.petSpecific ? "true" : "false"}">
         <label class="item-check">
-          <input type="checkbox" value="${item.itemCode}" data-price="${item.price}" />
+          <input type="checkbox" value="${item.itemCode}" data-price="${item.price}" data-price-open="${item.onsiteQuote || item.priceMax ? "true" : "false"}" />
           <div>
             <div class="item-name">${escapeHtml(item.name)}${hasDiscount ? ` <span style="font-size:11px; color:#d9822b;">（${escapeHtml(resolved.label)}）</span>` : ""}</div>
             ${item.description ? `<div class="item-desc">${escapeHtml(item.description)}</div>` : ""}
@@ -1007,9 +1009,14 @@
         // 貓咪超重加價到店依實際體重開單，線上金額不含；毛孩檔案體重達門檻時先提醒
         const catWeightNoticeEl = document.getElementById("catWeightNotice");
         if (catWeightNoticeEl) {
-          const fee = petType === "CAT" ? catOverweightFee(pet && pet.weight) : 0;
-          catWeightNoticeEl.style.display = fee ? "block" : "none";
-          catWeightNoticeEl.textContent = fee
+          // 使用品種價目表的店家，體重已經反映在價格裡，沒有超重加價
+          const pricedBySheet = groomingItems.some((i) => i.petSpecific && i.applicablePetType === "CAT");
+          const fee = petType === "CAT" && !pricedBySheet ? catOverweightFee(pet && pet.weight) : 0;
+          const needsWeight = !!(pet && pet.menuNeedsWeight);
+          catWeightNoticeEl.style.display = fee || needsWeight ? "block" : "none";
+          catWeightNoticeEl.textContent = needsWeight
+            ? "這隻毛孩還沒填體重，無法顯示對應的價格，請先到「我的毛孩」補上體重再預約。"
+            : fee
             ? `貓咪體重 ${pet.weight} 公斤，到店會依實際體重加收超重費 $${fee}（5.9～7.9 公斤 $200、8 公斤以上 $400），下方金額未包含。`
             : "";
         }
@@ -1099,6 +1106,7 @@
             const itemDogCoat = row.dataset.dogCoatLength || "";
             const isPackage = row.dataset.isPackage === "true";
             const isTierAddon = row.dataset.tierAddon === "true";
+            const isPetSpecific = row.dataset.petSpecific === "true";
             const itemId = row.dataset.itemId;
             const cb = row.querySelector("input[type=checkbox]");
             const blockedByExisting = requiresExisting && !isExisting;
@@ -1126,7 +1134,10 @@
             }
             // 依體型的加購：不管有沒有鎖定，都依體重級距與毛長篩選；沒有體重就不顯示
             let blockedByAddonShape = false;
-            if (isTierAddon) {
+            if (isPetSpecific) {
+              // 品種價目表的項目：適不適用由後端依品種與體重比對好
+              blockedByAddonShape = !(pet && (pet.menuItemIds || []).some((id) => String(id) === itemId));
+            } else if (isTierAddon) {
               blockedByAddonShape =
                 !dogAddonTier ||
                 itemDogTier !== dogAddonTier ||
@@ -1451,7 +1462,9 @@
           document.body.appendChild(bar);
         }
         const total = currentTotal();
-        const amountText = isFirstVisit ? "現場報價" : "$" + total;
+        // 有區間價或現場評估的項目時，線上只能估最低金額
+        const openPrice = !!document.querySelector('#itemsContainer input[type=checkbox]:checked[data-price-open="true"]');
+        const amountText = isFirstVisit || (openPrice && !total) ? "現場報價" : "$" + total + (openPrice ? " 起" : "");
         bar.innerHTML = `
       <div class="summary-total">總金額<br><span class="amount">${amountText}</span></div>
       <button class="submit-btn" id="submitBtn" onclick="submitBooking()">確認預約</button>

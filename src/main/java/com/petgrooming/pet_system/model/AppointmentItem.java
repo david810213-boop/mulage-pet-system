@@ -24,7 +24,7 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AppointmentItem {
+public class AppointmentItem implements AdjustablePrice {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -81,6 +81,13 @@ public class AppointmentItem {
     @Column(name = "points_awarded", nullable = false, columnDefinition = "boolean default false")
     @Builder.Default
     private boolean pointsAwarded = false;
+
+    // 結帳前可以調整金額的範圍（開單當下從服務項目複製，見 PriceBounds）：兩個都是 null 代表固定價格
+    @Column(name = "price_min")
+    private Integer priceMin;
+
+    @Column(name = "price_max")
+    private Integer priceMax;
 
     public boolean isOperatorFilled() {
         return operatorStaff != null;

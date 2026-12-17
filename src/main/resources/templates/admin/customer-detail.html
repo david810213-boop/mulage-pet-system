@@ -1041,25 +1041,13 @@
                           style="width: 100%; padding: 4px; font-size: 12.5px"
                         >
                           <option value="">請選擇</option>
-                          <option
-                            th:each="b : ${catBreeds}"
-                            th:value="${b.breedName}"
-                            th:text="${b.breedName} + '（' + ${b.coatCategory.label} + '）'"
-                            th:selected="${b.breedName == p.breed}"
-                          ></option>
-                          <!-- 這隻貓現有品種不在對照表裡（例如舊資料、特殊貓種），
-                               補一個選項讓它至少能被選到、不會被下拉選單清空覆蓋掉。 -->
-                          <option
-                            th:if="${!catBreeds.![breedName].contains(p.breed)}"
-                            th:value="${p.breed}"
-                            th:text="${p.breed} + '（目前值，不在對照表）'"
-                            selected
-                          ></option>
+                          <th:block th:replace="~{fragments/breed-options :: cat(${p.breed}, ${catBreeds})}"></th:block>
                         </select>
                         <input
                           th:unless="${p.petType.name() == 'CAT'}"
                           type="text"
                           name="breed"
+                          list="dogBreeds"
                           th:value="${p.breed}"
                           required
                           style="width: 100%; padding: 4px; font-size: 12.5px"
@@ -1935,5 +1923,6 @@
         });
       })();
     </script>
+    <datalist th:replace="~{fragments/breed-options :: dogList}"></datalist>
   </body>
 </html>

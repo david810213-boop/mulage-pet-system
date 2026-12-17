@@ -1,0 +1,116 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('品種價目表')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 1100px">
+        <style>
+          .ps-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 0 0 1.25rem; }
+          .ps-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+          .ps-bar input[type="file"] { display: none; }
+          .ps-sheet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 18px; margin-bottom: 10px; }
+          .ps-main { flex: 1 1 320px; min-width: 0; }
+          .ps-name { font-weight: 600; color: var(--brown-dark); font-size: 15px; }
+          .ps-tag { font-size: 12px; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; color: var(--brown-light); margin-left: 6px; }
+          .ps-desc { font-size: 13px; color: var(--brown-mid); line-height: 1.7; overflow-wrap: anywhere; }
+          .ps-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+          .ps-actions .btn { padding: 6px 12px; font-size: 13px; }
+          .ps-status { font-size: 13px; min-height: 1.5em; margin: 0 0 8px; }
+        </style>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap: 8px; margin-bottom:1rem;">
+          <h2 style="margin: 0">📋 品種價目表</h2>
+          <a href="/admin#items" class="btn">← 服務項目</a>
+        </div>
+
+        <p class="ps-hint">
+          依品種、體重、毛長設定每項服務的價格。預約與開單時，系統會依毛孩檔案的品種與體重自動找到對應的價格；
+          <b>超過最高體重級距，或品種不在任何一張價目表上</b>，會顯示「現場評估」，由店員到店後填寫金額，結帳前都可以再修改。
+          不分體型的單項（例如剪指甲）請到「服務項目」新增。
+        </p>
+
+        <div class="ps-bar">
+          <a class="btn btn-primary" th:href="@{/admin/price-sheets/edit}">＋ 新增價目表</a>
+          <label class="btn" tabindex="0" id="importLabel">匯入 CSV<input type="file" id="importFile" accept=".csv,text/csv" /></label>
+          <a class="btn" th:href="@{/admin/price-sheets/export}">匯出 CSV</a>
+        </div>
+        <p class="ps-status" id="status" role="status" aria-live="polite"></p>
+
+        <div class="card" th:if="${sheets.isEmpty()}" style="text-align: center; padding: 2rem; color: var(--brown-light)">
+          還沒有價目表。新增第一張之後，顧客預約時就會依毛孩的品種與體重看到對應的價格。
+        </div>
+
+        <div class="card ps-sheet" th:each="s : ${sheets}">
+          <div class="ps-main">
+            <div class="ps-name">
+              <span th:text="${s.petType.description} + '｜' + ${s.name}">狗｜捲毛犬</span>
+              <span class="ps-tag" th:text="${s.priceCount} + ' 格價格'">24 格價格</span>
+            </div>
+            <div class="ps-desc" th:text="'品種：' + (${s.allBreeds} ? '不分品種都適用' : ${#strings.listJoin(s.breeds, '、')})">品種：貴賓、比熊</div>
+            <div class="ps-desc" th:text="'服務：' + ${#strings.listJoin(s.services, '、')}">服務：洗澡</div>
+          </div>
+          <div class="ps-actions">
+            <a class="btn" th:href="@{/admin/price-sheets/edit(id=${s.id})}">編輯</a>
+            <a class="btn" th:href="@{/admin/price-sheets/edit(copy=${s.id})}">複製</a>
+            <button type="button" class="btn" style="color: #c62828" data-delete
+                    th:attr="data-id=${s.id},data-name=${s.name}">刪除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var status = document.getElementById("status");
+
+        function show(text, isError) {
+          status.textContent = text;
+          status.style.color = isError ? "#c62828" : "#2e7d32";
+        }
+
+        function call(url, options, okText) {
+          return fetch(url, options).then(function (res) {
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = JSON.parse(text); } catch (e) { data = null; }
+              if (!res.ok) throw new Error((data && data.message) || "操作失敗，請稍後再試");
+              sessionStorage.setItem("priceSheetDone", okText(data));
+              location.reload();
+            });
+          }).catch(function (e) { show(e.message, true); });
+        }
+
+        try {
+          var done = sessionStorage.getItem("priceSheetDone");
+          if (done) { show(done, false); sessionStorage.removeItem("priceSheetDone"); }
+        } catch (e) { /* 不能用 sessionStorage 時只是少一句提示 */ }
+
+        document.querySelectorAll("[data-delete]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            var name = button.dataset.name;
+            if (!confirm("刪除「" + name + "」價目表？\n\n之後的預約與開單就沒有這些價格，已經建立的單據不受影響。")) return;
+            call("/api/admin/price-sheets/" + button.dataset.id, { method: "DELETE" },
+              function () { return "已刪除「" + name + "」"; });
+          });
+        });
+
+        var file = document.getElementById("importFile");
+        document.getElementById("importLabel").addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); }
+        });
+        file.addEventListener("change", function () {
+          if (!file.files.length) return;
+          var ok = confirm("匯入「" + file.files[0].name + "」？\n\n檔案裡有的價目表會整張換成檔案的內容，其他價目表不變。");
+          if (ok) {
+            var body = new FormData();
+            body.append("file", file.files[0]);
+            show("匯入中…", false);
+            call("/api/admin/price-sheets/import", { method: "POST", body: body },
+              function (data) { return "已匯入 " + data.count + " 張價目表"; });
+          }
+          file.value = "";
+        });
+      })();
+    </script>
+  </body>
+</html>

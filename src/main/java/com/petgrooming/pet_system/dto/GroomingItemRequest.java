@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.Data;
 
 @Data
@@ -23,6 +24,10 @@ public class GroomingItemRequest {
     @NotNull(message = "價格不能為空")
     @Positive(message = "價格必須大於 0")
     private Double price;
+
+    // 區間價的最高價，開單後由店員在區間內決定金額；固定價格不用填
+    @PositiveOrZero(message = "最高價不能是負數")
+    private Integer priceMax;
 
     // 是否可線上預約（大美容/小美容/精緻洗/定製洗 = true）
     private Boolean bookable = false;

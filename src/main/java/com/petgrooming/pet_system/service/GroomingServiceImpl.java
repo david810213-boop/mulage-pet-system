@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service; 
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors; 
 
@@ -25,6 +26,18 @@ public class GroomingServiceImpl implements GroomingService {
     private final GroomingItemRepository groomingItemRepository;
     private final GroomingItemComponentRepository groomingItemComponentRepository; // 判斷是不是完整套餐
 
+    private static final Comparator<GroomingItem> SHEET_ORDER = Comparator
+            .comparing(GroomingItem::getApplicablePetType)
+            .thenComparing(GroomingItem::isTierAddon)
+            .thenComparing(GroomingItem::getPriceSheetId, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(GroomingItem::getMinWeightKg, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(GroomingItem::getSheetColumn);
+
+    /** 品種價目表的項目排最前面：主要服務、再來加購，同一張表依體重與欄位排；其他項目維持原本的順序。 */
+    private static final Comparator<GroomingItem> MENU_ORDER = Comparator
+            .comparing((GroomingItem item) -> !item.isPetSpecific())
+            .thenComparing((a, b) -> a.isPetSpecific() && b.isPetSpecific() ? SHEET_ORDER.compare(a, b) : 0);
+
     /**
      * 新增美容服務項目
      */
@@ -42,6 +55,7 @@ public class GroomingServiceImpl implements GroomingService {
         item.setName(request.getName());
         item.setDescription(request.getDescription());
         item.setPrice(request.getPrice());
+        item.setPriceMax(checkedPriceMax(request.getPrice(), request.getPriceMax()));
         item.setDeleted(false); // 新增的項目預設就是直接上架使用
         item.setBookable(request.getBookable() != null && request.getBookable());
         item.setDiscountEligible(request.getDiscountEligible() == null || request.getDiscountEligible());
@@ -73,6 +87,7 @@ public class GroomingServiceImpl implements GroomingService {
         List<GroomingItem> items = groomingItemRepository.findByIsDeletedFalse();
         return items.stream()
                 .filter(GroomingServiceImpl::isCustomerFacingItem)
+                .sorted(MENU_ORDER)
                 .map(GroomingItemResponse::from)
                 .collect(Collectors.toList());
     }
@@ -92,6 +107,7 @@ public class GroomingServiceImpl implements GroomingService {
     @Transactional(readOnly = true)
     public List<GroomingItemResponse> getBookableItems() {
         return groomingItemRepository.findByBookableTrueAndIsDeletedFalse().stream()
+                .sorted(MENU_ORDER)
                 .map(this::toResponseWithPackageFlag)
                 .collect(Collectors.toList());
     }
@@ -103,7 +119,9 @@ public class GroomingServiceImpl implements GroomingService {
     // LIFF 預約頁依這個欄位在假日（週六日）把非套餐項目整列隱藏，只能選套餐。
     private GroomingItemResponse toResponseWithPackageFlag(GroomingItem item) {
         GroomingItemResponse res = GroomingItemResponse.from(item);
-        res.setIsPackage(!groomingItemComponentRepository.findByGroomingItemId(item.getId()).isEmpty());
+        // 品種價目表的主要服務都算完整套餐，只有加購不算
+        res.setIsPackage(item.isPetSpecific() ? !item.isTierAddon()
+                : !groomingItemComponentRepository.findByGroomingItemId(item.getId()).isEmpty());
         return res;
     }
 
@@ -115,10 +133,12 @@ public class GroomingServiceImpl implements GroomingService {
     public GroomingItemResponse updateItem(Long id, UpdateGroomingItemRequest request) {
         GroomingItem item = groomingItemRepository.findById(id)
                 .orElseThrow(() -> new GroomingItemException("修改失敗：找不到 ID 為 " + id + " 的美容項目"));
+        rejectPriceSheetItem(item);
 
         item.setName(request.getName());
         item.setDescription(request.getDescription());
         item.setPrice(request.getPrice());
+        item.setPriceMax(checkedPriceMax(request.getPrice(), request.getPriceMax()));
         if (request.getBookable() != null) item.setBookable(request.getBookable());
         if (request.getPoints() != null) item.setPoints(request.getPoints()); // 積分分類可個別調整
         if (request.getRequiresExistingCustomer() != null) item.setRequiresExistingCustomer(request.getRequiresExistingCustomer());
@@ -126,6 +146,24 @@ public class GroomingServiceImpl implements GroomingService {
         
         GroomingItem updatedItem = groomingItemRepository.save(item);
         return GroomingItemResponse.from(updatedItem);
+    }
+
+    /** 價目表的格子在這裡單獨改，下次儲存價目表時會被蓋掉，一律請店家到價目表改。 */
+    private static void rejectPriceSheetItem(GroomingItem item) {
+        if (item.isPetSpecific()) {
+            throw new GroomingItemException("「" + item.getName() + "」屬於品種價目表，請到「品種價目表」修改");
+        }
+    }
+
+    /** 區間價的最高價；沒填或跟價格相同就是固定價格。 */
+    private static Integer checkedPriceMax(Double price, Integer priceMax) {
+        if (priceMax == null || priceMax == Math.round(price)) {
+            return null;
+        }
+        if (priceMax < price) {
+            throw new GroomingItemException("最高價不能低於最低價");
+        }
+        return priceMax;
     }
 
     /**
@@ -136,6 +174,7 @@ public class GroomingServiceImpl implements GroomingService {
     public void deleteItem(Long id) {
         GroomingItem item = groomingItemRepository.findById(id)
                 .orElseThrow(() -> new GroomingItemException("刪除失敗：找不到 ID 為 " + id + " 的美容項目"));
+        rejectPriceSheetItem(item);
 
         item.setDeleted(true); 
         groomingItemRepository.save(item);

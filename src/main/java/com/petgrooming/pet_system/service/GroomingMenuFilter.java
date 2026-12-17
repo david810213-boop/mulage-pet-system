@@ -88,6 +88,10 @@ public class GroomingMenuFilter {
 
         return base.stream()
                 .filter(i -> {
+                    // 品種價目表的項目：能不能選已經由 PetMenuService 比對好
+                    if (i.isPetSpecific()) {
+                        return pet.getMenuItemIds().contains(i.getId());
+                    }
                     if (i.getDogWeightTier() != null) {
                         // 已鎖定固定套餐：套餐只顯示鎖定的那一項，加購照體型與毛長篩選
                         if (lockedItemId != null && !i.isTierAddon()) return i.getId().equals(lockedItemId);
@@ -165,11 +169,17 @@ public class GroomingMenuFilter {
         copy.setIsPackage(item.getIsPackage());
         copy.setDiscountEligible(item.isDiscountEligible());
         copy.setTierAddon(item.isTierAddon());
+        copy.setPetSpecific(item.isPetSpecific());
+        copy.setServiceName(item.getServiceName());
+        copy.setPriceLabel(GroomingItemResponse.priceLabel(price, null, false));
         return copy;
     }
 
-    /** 狗狗沒有鎖定固定套餐、又還沒填體重時，無法判斷適用的套餐，頁面須提醒店員先填寫體重。 */
+    /** 還沒填體重、無法判斷適用的套餐或價格時，頁面須提醒店員先填寫體重。 */
     public boolean needsWeight(String petType, PetResponse pet) {
+        if (pet != null && pet.isMenuNeedsWeight()) {
+            return true;
+        }
         return pet != null
                 && "DOG".equalsIgnoreCase(petType)
                 && pet.getLockedGroomingItemId() == null

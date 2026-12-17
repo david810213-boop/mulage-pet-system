@@ -61,6 +61,7 @@ public class AppointmentService {
     private final BookingDepositService bookingDepositService; // 預約訂金
     private final WalletService walletService; // 儲值金會員臨時取消扣款
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
+    private final PetMenuService petMenuService; // 品種價目表
     private final OnlineBookingService onlineBookingService; // 顧客線上預約開關
     private final SignatureRecordService signatureRecordService; // 契約簽名留存
     private final StoreProfileService storeProfileService; // 營業時間與聯絡方式
@@ -105,8 +106,12 @@ public class AppointmentService {
         if (assessment) {
             rejectIfAssessmentPending(user, pet);
         }
-        List<GroomingItem> items = assessment ? new ArrayList<>() : withComboItems(pet,
-                resolveBookableItems(req.getSelectedItems(), returningPet, petComboLockService.activeComboItems(pet)));
+        List<GroomingItem> comboItems = petComboLockService.activeComboItems(pet);
+        List<GroomingItem> items = assessment ? new ArrayList<>() : withComboItems(comboItems,
+                resolveBookableItems(req.getSelectedItems(), returningPet, comboItems));
+        if (!staffAssisted) {
+            requireItemsFitPet(items, comboItems, pet);
+        }
 
         Appointment saved = appointmentRepository.save(
                 newAppointment(req, user, pet, items, signature, assessment, staffAssisted));
@@ -256,14 +261,24 @@ public class AppointmentService {
      * 回傳可變清單：交給 Hibernate 寫入多對多關聯時不能是唯讀清單（曾因此導致預約寫入後沒有項目）。
      */
     /** 固定組合一律帶入（顧客線上不能移除），已經選了的不重複加。 */
-    private List<GroomingItem> withComboItems(Pet pet, List<GroomingItem> items) {
+    private List<GroomingItem> withComboItems(List<GroomingItem> comboItems, List<GroomingItem> items) {
         List<GroomingItem> result = new ArrayList<>(items);
-        for (GroomingItem comboItem : petComboLockService.activeComboItems(pet)) {
+        for (GroomingItem comboItem : comboItems) {
             if (result.stream().noneMatch(i -> i.getId().equals(comboItem.getId()))) {
                 result.add(comboItem);
             }
         }
         return result;
+    }
+
+    /** 品種價目表的項目要符合這隻毛孩的品種與體重（店員鎖定的固定組合除外）；畫面已經篩過，這裡擋直接呼叫 API 的情況。 */
+    private void requireItemsFitPet(List<GroomingItem> items, List<GroomingItem> comboItems, Pet pet) {
+        Set<Long> comboIds = comboItems.stream().map(GroomingItem::getId).collect(Collectors.toSet());
+        for (GroomingItem item : items) {
+            if (!comboIds.contains(item.getId()) && !petMenuService.isAvailable(pet, item)) {
+                throw new AppointmentException("「" + item.getName() + "」不適用這隻毛孩的品種或體重，請重新選擇");
+            }
+        }
     }
 
     private List<GroomingItem> resolveBookableItems(List<String> itemCodes, boolean returningPet,

@@ -320,7 +320,11 @@
 
       <div class="field">
         <label>毛孩品種 <span class="req">*</span></label>
-        <input type="text" id="breed" placeholder="例如：柴犬、貴賓" />
+        <input type="text" id="breed" list="dogBreeds" placeholder="例如：柴犬、貴賓" autocomplete="off" />
+        <datalist id="dogBreeds"></datalist>
+        <div class="hint" id="breedDogHint" style="display: none; margin-top: 4px">
+          請盡量從建議清單選擇品種，預約時才會顯示對應的價格
+        </div>
         <select id="breedCatSelect" style="display: none; width: 100%">
           <option value="">請選擇貓咪品種</option>
           <option value="__OTHER__">找不到我的貓咪品種（其他特殊貓種）</option>
@@ -670,25 +674,62 @@
       // innerHTML 樣板字串），不會有存放型 XSS 風險。
       async function loadCatBreedOptions() {
         if (catBreedOptionsLoaded) return;
+        const select = document.getElementById("breedCatSelect");
+        // 找不到我的品種選項固定放最後一個（在 HTML 裡已經寫死），
+        // 這裡只在它前面插入實際品種選項。
+        const otherOption = select.querySelector('option[value="__OTHER__"]');
+        const addOption = (value, text) => {
+          const opt = document.createElement("option");
+          opt.value = value;
+          opt.textContent = text;
+          select.insertBefore(opt, otherOption);
+        };
+        // 店家依品種定價時，選價目表上的品種才找得到價格
+        const pricedBreeds = await fetchPricedBreeds("CAT");
+        if (pricedBreeds.length) {
+          pricedBreeds.forEach((name) => addOption(name, name));
+          document.getElementById("breedCatHint").textContent = "選好品種後，預約時會顯示對應的價格";
+          catBreedOptionsLoaded = true;
+          return;
+        }
         try {
           const res = await fetch("/api/pets/cat-breeds", {
             headers: { Authorization: "Bearer " + jwtToken },
           });
           const breeds = await res.json();
-          const select = document.getElementById("breedCatSelect");
-          // 找不到我的品種選項固定放最後一個（在 HTML 裡已經寫死），
-          // 這裡只在它前面插入實際品種選項。
-          const otherOption = select.querySelector('option[value="__OTHER__"]');
-          breeds.forEach((b) => {
-            const opt = document.createElement("option");
-            opt.value = b.breedName;
-            opt.textContent = `${b.breedName}（${b.coatCategoryLabel}）`;
-            select.insertBefore(opt, otherOption);
-          });
+          breeds.forEach((b) => addOption(b.breedName, `${b.breedName}（${b.coatCategoryLabel}）`));
           catBreedOptionsLoaded = true;
         } catch (e) {
           console.error("載入貓咪品種清單失敗", e);
         }
+      }
+
+      // 店家品種價目表上的品種；沒有使用價目表，或查詢失敗時是空的
+      async function fetchPricedBreeds(petType) {
+        try {
+          const res = await fetch("/api/pets/breeds?petType=" + petType, {
+            headers: { Authorization: "Bearer " + jwtToken },
+          });
+          return res.ok ? await res.json() : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      let dogBreedsLoaded = false;
+
+      async function loadDogBreedSuggestions() {
+        if (dogBreedsLoaded) return;
+        dogBreedsLoaded = true;
+        const breeds = await fetchPricedBreeds("DOG");
+        const list = document.getElementById("dogBreeds");
+        breeds.forEach((name) => {
+          const opt = document.createElement("option");
+          opt.value = name;
+          list.appendChild(opt);
+        });
+        document.getElementById("breedDogHint").style.display =
+          breeds.length && formData.petType !== "CAT" ? "block" : "none";
       }
 
       function onPetTypeChanged() {
@@ -698,7 +739,10 @@
         document.getElementById("breedCatHint").style.display = isCat ? "block" : "none";
         document.getElementById("breedCatOther").style.display = "none";
         if (isCat) {
+          document.getElementById("breedDogHint").style.display = "none";
           loadCatBreedOptions();
+        } else {
+          loadDogBreedSuggestions();
         }
       }
 

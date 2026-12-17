@@ -9,6 +9,7 @@ import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.GroomingItemComponent;
 import com.petgrooming.pet_system.model.Pet;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
@@ -140,6 +141,8 @@ public class AppointmentItemService {
                 .groomingItemId(gi.getId())
                 .itemName(mainItemName)
                 .price(actualPrice)
+                .priceMin(PriceBounds.of(gi).min())
+                .priceMax(PriceBounds.of(gi).max())
                 .points(main.points()) // 積分固定照項目原本設定，不受自訂價格影響
                 .performanceCategory(main.category())
                 .build();
@@ -255,6 +258,26 @@ public class AppointmentItemService {
         appointment.setTotalAmount(appointment.getTotalAmount() - item.getPrice());
         appointmentItemRepository.delete(item);
         appointmentRepository.save(appointment);
+    }
+
+    /** 結帳前調整區間價或現場評估項目的金額；回傳給操作紀錄用的說明。 */
+    @Transactional
+    public String adjustPrice(Long appointmentId, Long itemId, int price) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到該預約"));
+        if (appointment.isPaid()) {
+            throw new AppointmentException("此預約已結帳，無法再調整金額，請改用退款重開");
+        }
+        AppointmentItem item = appointmentItemRepository.findById(itemId)
+                .filter(found -> found.getAppointment().getId().equals(appointmentId))
+                .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到項目 #" + itemId));
+        PriceBounds.of(item).check(price);
+        String change = item.getItemName() + " $" + item.getPrice() + " → $" + price;
+        appointment.setTotalAmount(appointment.getTotalAmount() - item.getPrice() + price);
+        item.setPrice(price);
+        appointmentItemRepository.save(item);
+        appointmentRepository.save(appointment);
+        return change;
     }
 
     // ── 待補經手人清單（現場開單項目中 operatorStaff 為 null 的）─────────────

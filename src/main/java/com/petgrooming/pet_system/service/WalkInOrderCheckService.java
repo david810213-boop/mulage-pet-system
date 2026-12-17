@@ -7,6 +7,7 @@ import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PaymentException;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.PetGroomingNote;
+import com.petgrooming.pet_system.model.PriceBounds;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.repository.PetGroomingNoteRepository;
@@ -110,6 +111,7 @@ public class WalkInOrderCheckService {
         if (order.isFinalCheckDone()) {
             throw new PaymentException("此單已完成核對，請勿重複操作");
         }
+        PriceBounds.requireQuoted(order.getItems());
 
         String noteTrim = note == null ? "" : note.trim();
         if (noteTrim.isEmpty()) {
