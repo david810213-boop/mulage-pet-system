@@ -1,0 +1,212 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('優惠規則')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 960px">
+        <style>
+          .dr-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 0 0 1.25rem; }
+          .dr-card { padding: 16px 18px; margin-bottom: 12px; }
+          .dr-card.off { opacity: 0.7; }
+          .dr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 600; color: var(--brown-dark); }
+          .dr-tag { font-size: 12px; font-weight: 400; border: 1px solid var(--cream-300); border-radius: 999px; padding: 1px 8px; color: var(--brown-light); }
+          .dr-tag.on { color: #2e7d32; border-color: #a9d1a0; }
+          .dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
+          .dr-grid label { display: block; font-size: 13px; color: var(--brown-mid); margin: 0; }
+          .dr-grid input[type="text"], .dr-grid input[type="number"], .dr-grid input[type="date"], .dr-grid select { display: block; width: 100%; margin: 4px 0 0; padding: 7px 10px; font-size: 14px; }
+          .dr-grid small { display: block; font-size: 12px; color: var(--brown-light); margin-top: 2px; }
+          .dr-grid label.dr-check { display: flex; align-items: center; gap: 6px; }
+          .dr-grid label[hidden] { display: none; }
+          .dr-check input { width: 16px; height: 16px; margin: 0; flex: none; }
+          .dr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+          .dr-message { font-size: 13px; }
+        </style>
+
+        <h2 style="margin: 0 0 1rem">🏷️ 優惠規則</h2>
+        <p class="dr-hint">
+          結帳時自動判斷資格。每個項目只會套用<b>最便宜的一種</b>：多個優惠、會員卡折扣都不會疊加。零售商品與自訂金額的項目不適用優惠。<br />
+          期間以<b>服務日期</b>計算：預約看預約日期，現場單看開單日期。<b>修改折數會立即影響之後的結帳</b>；只想從某一天開始換，請把原本的優惠設定結束日期，再新增一個。
+        </p>
+
+        <form class="card dr-card dr-rule" th:each="r : ${rules}"
+              th:with="ended=${r.endDate != null and r.endDate.isBefore(today)}, waiting=${r.startDate != null and r.startDate.isAfter(today)}"
+              th:classappend="${ended} ? 'off' : ''" th:attr="data-id=${r.id},data-name=${r.name}">
+          <div class="dr-head">
+            <span th:text="${r.name}">首次體驗優惠</span>
+            <span class="dr-tag" th:text="${r.offerText()}">9 折</span>
+            <span class="dr-tag on" th:if="${!ended and !waiting}">進行中</span>
+            <span class="dr-tag" th:if="${waiting}">還沒開始</span>
+            <span class="dr-tag" th:if="${ended}">已結束</span>
+          </div>
+          <div th:replace="~{:: fields(${r})}"></div>
+          <div class="dr-actions">
+            <button type="submit" class="btn">儲存</button>
+            <button type="button" class="btn" data-end th:if="${!ended and !waiting}">今天結束</button>
+            <button type="button" class="btn" data-delete style="color: #c62828" th:if="${waiting}">刪除</button>
+            <span class="dr-message" role="status"></span>
+          </div>
+        </form>
+
+        <div class="card dr-card" th:if="${rules.isEmpty()}" style="color: var(--brown-light)">
+          還沒有優惠。沒有設定時，結帳只會有會員卡折扣。
+        </div>
+
+        <form class="card dr-card dr-rule" id="newRule">
+          <div class="dr-head">新增優惠</div>
+          <div th:replace="~{:: fields(null)}"></div>
+          <div class="dr-actions">
+            <button type="submit" class="btn btn-primary">新增</button>
+            <span class="dr-message" role="status"></span>
+          </div>
+        </form>
+
+        <th:block th:if="${false}">
+          <div class="dr-grid" th:fragment="fields(r)">
+            <label>優惠種類
+              <select name="type" required>
+                <option value="FIRST_VISIT" th:selected="${r?.type?.name() == 'FIRST_VISIT'}">第一次來店</option>
+                <option value="REWASH" th:selected="${r?.type?.name() == 'REWASH'}">幾天內再洗澡</option>
+                <option value="MULTI_CAT" th:selected="${r?.type?.name() == 'MULTI_CAT'}">同一天多隻</option>
+                <option value="CAMPAIGN" th:selected="${r?.type?.name() == 'CAMPAIGN'}">限期活動</option>
+              </select>
+            </label>
+            <label>優惠名稱
+              <input type="text" name="name" maxlength="20" required th:value="${r?.name}" />
+            </label>
+            <label>適用毛孩
+              <select name="petType">
+                <option value="">狗與貓</option>
+                <option value="DOG" th:selected="${r?.petType?.name() == 'DOG'}">只有狗</option>
+                <option value="CAT" th:selected="${r?.petType?.name() == 'CAT'}">只有貓</option>
+              </select>
+            </label>
+            <label>適用項目
+              <select name="scope" required>
+                <option th:each="s : ${scopes}" th:value="${s.name()}" th:text="${s.label}"
+                        th:selected="${r == null ? s.name() == 'ALL' : r.scope == s}">全部服務項目</option>
+              </select>
+            </label>
+            <label>優惠方式
+              <select name="mode">
+                <option value="percent">打折</option>
+                <option value="amount" th:selected="${r?.amountOff != null}">整張單折固定金額</option>
+              </select>
+            </label>
+            <label data-for="percent">折數
+              <input type="number" name="percent" min="10" max="99" th:value="${r?.percent}" />
+              <small>90 是 9 折，85 是 85 折</small>
+            </label>
+            <label data-for="amount" hidden>折多少元
+              <input type="number" name="amountOff" min="1" max="100000" th:value="${r?.amountOff}" />
+              <small>整張單只折一次，跟其他折扣比較後取便宜的</small>
+            </label>
+            <label data-for="REWASH" hidden>距離上次洗澡未滿幾天
+              <input type="number" name="windowDays" min="1" max="365" th:value="${r?.windowDays}" />
+            </label>
+            <label data-for="MULTI_CAT" hidden>同一天至少幾隻
+              <input type="number" name="minPets" min="2" max="10" th:value="${r?.minPets}" />
+            </label>
+            <label>開始日期
+              <input type="date" name="startDate" th:value="${r?.startDate}" />
+              <small>留空是不限</small>
+            </label>
+            <label>結束日期
+              <input type="date" name="endDate" th:value="${r?.endDate}" />
+              <small>含當天，留空是不限</small>
+            </label>
+            <label>顧客看到的名稱
+              <input type="text" name="publicName" maxlength="20" th:value="${r?.publicName}" />
+              <small>留空是跟優惠名稱相同</small>
+            </label>
+            <label class="dr-check" data-for="percent"><input type="checkbox" name="roundTail" th:checked="${r != null and r.roundTail}" />去尾數（捨去到 50 元）</label>
+            <label class="dr-check" data-for="MULTI_CAT" hidden><input type="checkbox" name="fullGroomOnly" th:checked="${r != null and r.fullGroomOnly}" />只計算有洗澡＋剪毛（大美容）的毛孩</label>
+          </div>
+        </th:block>
+
+        <p class="dr-hint" th:unless="${tailRoundingEnabled}">目前「去尾數」的總開關是關閉的，勾選了也不會去尾數，可以在<a href="/admin#tail-rounding">管理後台</a>開啟。</p>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function message(form, text, isError) {
+          var node = form.querySelector(".dr-message");
+          node.textContent = text;
+          node.style.color = isError ? "#c62828" : "#2e7d32";
+        }
+
+        function send(form, url, method, body, okText) {
+          message(form, "儲存中…", false);
+          return fetch(url, {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: body ? JSON.stringify(body) : undefined
+          }).then(function (res) {
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = JSON.parse(text); } catch (e) { data = null; }
+              if (!res.ok) throw new Error((data && data.message) || "儲存失敗，請稍後再試");
+              message(form, okText, false);
+              return true;
+            });
+          }).catch(function (e) { message(form, e.message, true); return false; });
+        }
+
+        function text(form, name) {
+          return form.elements[name].value.trim() || null;
+        }
+
+        // 沒有顯示的欄位不送出，切換種類前填過的數字才不會留下來
+        function number(form, name) {
+          var input = form.elements[name];
+          var value = input.value.trim();
+          return value === "" || input.closest("label").hidden ? null : Number(value);
+        }
+
+        function refresh(form) {
+          var active = [form.elements.mode.value, form.elements.type.value];
+          form.querySelectorAll("[data-for]").forEach(function (label) {
+            label.hidden = active.indexOf(label.dataset.for) < 0;
+          });
+        }
+
+        document.querySelectorAll(".dr-rule").forEach(function (form) {
+          var id = form.dataset.id;
+          var url = "/api/admin/discount-rules" + (id ? "/" + id : "");
+          refresh(form);
+          form.elements.type.addEventListener("change", function () { refresh(form); });
+          form.elements.mode.addEventListener("change", function () { refresh(form); });
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var body = {
+              type: form.elements.type.value,
+              name: form.elements.name.value.trim(),
+              publicName: text(form, "publicName"),
+              petType: text(form, "petType"),
+              percent: number(form, "percent"),
+              amountOff: number(form, "amountOff"),
+              scope: form.elements.scope.value,
+              windowDays: number(form, "windowDays"),
+              minPets: number(form, "minPets"),
+              fullGroomOnly: form.elements.fullGroomOnly.checked,
+              roundTail: form.elements.roundTail.checked,
+              startDate: text(form, "startDate"),
+              endDate: text(form, "endDate")
+            };
+            send(form, url, id ? "PUT" : "POST", body, "已儲存").then(function (ok) { if (ok) location.reload(); });
+          });
+          function action(selector, question, method, path, done) {
+            var button = form.querySelector(selector);
+            if (!button) return;
+            button.addEventListener("click", function () {
+              if (!confirm(question)) return;
+              send(form, url + path, method, null, done).then(function (ok) { if (ok) location.reload(); });
+            });
+          }
+          action("[data-end]", "「" + form.dataset.name + "」今天是最後一天，明天起的服務不再適用。確定嗎？", "POST", "/end", "已設定今天結束");
+          action("[data-delete]", "刪除「" + form.dataset.name + "」？", "DELETE", "", "已刪除");
+        });
+      })();
+    </script>
+  </body>
+</html>

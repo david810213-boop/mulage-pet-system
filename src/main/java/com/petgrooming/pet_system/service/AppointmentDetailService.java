@@ -1,9 +1,9 @@
 package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.AppointmentDetailResponse;
+import com.petgrooming.pet_system.dto.PromotionLabel;
 import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.PaymentMethod;
-import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.Appointment;
@@ -20,7 +20,9 @@ import com.petgrooming.pet_system.repository.PetGroomingNoteRepository;
 import com.petgrooming.pet_system.repository.TransactionRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
+import com.petgrooming.pet_system.service.discount.DiscountResolution;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
+import com.petgrooming.pet_system.service.discount.PriceLine;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -119,25 +121,25 @@ public class AppointmentDetailService {
         if (checkinItems.isEmpty()) {
             Map<Long, Integer> locked = petComboLockService.lockedPrices(
                     petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null));
-            return appointment.getSelectedItems().stream()
-                    .map(item -> withDiscounts(AppointmentDetailResponse.DetailItem.builder()
+            return withDiscounts(appointment.getSelectedItems().stream()
+                    .map(item -> new Row(AppointmentDetailResponse.DetailItem.builder()
                                     .groomingItemId(item.getId())
                                     .dogWeightTier(lockableTier(item))
                                     .name(item.getName())
                                     .price(PetComboLockService.priceFor(locked, item))
                                     .priceMin(locked.containsKey(item.getId()) ? null : PriceBounds.of(item).min())
                                     .priceMax(locked.containsKey(item.getId()) ? null : PriceBounds.of(item).max()),
-                            PetComboLockService.priceFor(locked, item),
-                            item.getPerformanceCategory(), item.isTierAddon(), item.isDiscountEligible(), discounts))
-                    .toList();
+                            new PriceLine(PetComboLockService.priceFor(locked, item), item.getPerformanceCategory(),
+                                    true, item.isTierAddon(), item.isDiscountEligible())))
+                    .toList(), discounts);
         }
         Map<Long, GroomingItem> groomingItems = groomingItemRepository.findAllById(checkinItems.stream()
                         .map(AppointmentItem::getGroomingItemId).filter(Objects::nonNull).toList())
                 .stream().collect(Collectors.toMap(GroomingItem::getId, item -> item));
-        return checkinItems.stream()
+        return withDiscounts(checkinItems.stream()
                 .map(ci -> {
                     GroomingItem source = ci.getGroomingItemId() != null ? groomingItems.get(ci.getGroomingItemId()) : null;
-                    return withDiscounts(AppointmentDetailResponse.DetailItem.builder()
+                    return new Row(AppointmentDetailResponse.DetailItem.builder()
                                     .itemId(ci.getId())
                                     .groomingItemId(ci.getGroomingItemId())
                                     .dogWeightTier(source != null ? lockableTier(source) : null)
@@ -148,11 +150,13 @@ public class AppointmentDetailService {
                                     .operatorName(staffView && ci.getOperatorStaff() != null
                                             ? ci.getOperatorStaff().getName() : null)
                                     .retailItem(ci.getRetailProductId() != null),
-                            ci.getPrice(),
-                            ci.getPerformanceCategory(), source != null && source.isTierAddon(),
-                            memberDiscountEligible(ci, source), discounts);
+                            new PriceLine(ci.getPrice(), ci.getPerformanceCategory(), ci.getGroomingItemId() != null,
+                                    source != null && source.isTierAddon(), memberDiscountEligible(ci, source)));
                 })
-                .toList();
+                .toList(), discounts);
+    }
+
+    private record Row(AppointmentDetailResponse.DetailItem.DetailItemBuilder item, PriceLine line) {
     }
 
     /**
@@ -167,21 +171,26 @@ public class AppointmentDetailService {
      * 只回傳「實際套用哪一種折扣」的標籤，不重算金額（金額以結帳當下存入 Transaction.finalAmount 的為準），
      * 用跟結帳相同的擇優規則反推標籤；未結帳（尚未決定付款方式）則不填。
      */
-    private AppointmentDetailResponse.DetailItem withDiscounts(AppointmentDetailResponse.DetailItem.DetailItemBuilder item,
-                                                                int price, PerformanceCategory category, boolean tierAddon,
-                                                                boolean memberEligible,
-                                                                DiscountContext discounts) {
+    private List<AppointmentDetailResponse.DetailItem> withDiscounts(List<Row> rows, DiscountContext discounts) {
         EligibleOffers offers = discounts.offers();
-        return item
-                .discountEligible(memberEligible)
-                .rewashEligible(offers.applies(DiscountType.REWASH, category, tierAddon))
-                .firstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, category, tierAddon))
-                .multiCatEligible(offers.applies(DiscountType.MULTI_CAT, category, tierAddon))
-                .appliedDiscountType(discounts.paid()
-                        ? offers.resolve(price, category, tierAddon, memberEligible && discounts.paidByWallet(),
-                                discounts.memberRate()).type()
-                        : null)
-                .build();
+        List<PriceLine> prices = rows.stream().map(Row::line).toList();
+        List<PriceLine> withoutMember = prices.stream().map(PriceLine::withoutMemberDiscount).toList();
+        List<DiscountResolution> promotions = offers.resolveAll(withoutMember, 1.0);
+        List<DiscountResolution> applied = offers.resolveAll(discounts.paidByWallet() ? prices : withoutMember,
+                discounts.memberRate());
+        List<AppointmentDetailResponse.DetailItem> items = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            PriceLine line = prices.get(i);
+            items.add(rows.get(i).item()
+                    .discountEligible(line.memberEligible())
+                    .rewashEligible(offers.applies(DiscountType.REWASH, line.category(), line.tierAddon()))
+                    .firstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, line.category(), line.tierAddon()))
+                    .promotion(PromotionLabel.of(promotions.get(i).rule()))
+                    .appliedDiscountType(discounts.paid() ? applied.get(i).type() : null)
+                    .appliedDiscountLabel(discounts.paid() ? applied.get(i).label() : null)
+                    .build());
+        }
+        return items;
     }
 
     /** 現場核對時留下的美容狀況照片（顧客在 LIFF 明細看得到）。 */

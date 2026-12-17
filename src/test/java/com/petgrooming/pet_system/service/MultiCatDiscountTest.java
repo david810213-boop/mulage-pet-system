@@ -143,7 +143,6 @@ class MultiCatDiscountTest extends IntegrationTestBase {
 
     private int previewWallet(Appointment appointment, User owner) {
         return transactionTemplate.execute(s -> checkoutPreviewService.forAppointment(owner.getUsername(),
-                appointmentDetailService.getAppointmentDetail(appointment.getId(), owner.getUsername()).getItems(),
-                appointment.getPetType()).finalAmount());
+                appointment.getId()).finalAmount());
     }
 }

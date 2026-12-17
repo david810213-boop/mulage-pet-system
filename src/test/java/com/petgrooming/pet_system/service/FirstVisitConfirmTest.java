@@ -14,13 +14,13 @@ import com.petgrooming.pet_system.enums.FirstVisitAnswer;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.BusinessException;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.DiscountRule;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.FirstVisitConfirmSettingRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
-import com.petgrooming.pet_system.service.discount.SpecialDiscountPolicy;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import java.time.LocalDate;
@@ -194,7 +194,7 @@ class FirstVisitConfirmTest extends IntegrationTestBase {
     private DiscountType offer(Appointment a, PerformanceCategory category) {
         return transactionTemplate.execute(status -> discountCalculator
                 .eligibleOffers(appointmentRepository.findById(a.getId()).orElseThrow())
-                .offerFor(category).map(SpecialDiscountPolicy::type).orElse(null));
+                .offerFor(category).map(DiscountRule::getType).orElse(null));
     }
 
     private Appointment reload(Appointment a) {

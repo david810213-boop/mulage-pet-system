@@ -91,11 +91,11 @@
               </div>
               <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
                 系統不知道紙本時期的消費，老客戶會被當成第一次來。開啟時，系統判定首次的毛孩在核對頁要由店員選「第一次來店」或「以前來過」才能送出；
-                選了以前來過就記在毛孩檔案，之後不再詢問。老客戶都標記完後可以關閉，恢復自動套用 9 折。
+                選了以前來過就記在毛孩檔案，之後不再詢問。老客戶都標記完後可以關閉，恢復自動套用首次優惠。沒有設定首次優惠時不會詢問。
               </p>
             </div>
             <form th:if="${firstVisitConfirmRequired}" th:action="@{/admin/first-visit-confirm}" method="post"
-                  onsubmit="return confirm('確定要關閉嗎？關閉後，沒有消費紀錄也沒標記老客戶的毛孩會自動套用首次體驗 9 折。');">
+                  onsubmit="return confirm('確定要關閉嗎？關閉後，沒有消費紀錄也沒標記老客戶的毛孩會自動套用首次優惠。');">
               <input type="hidden" name="enabled" value="false" />
               <button type="submit" class="btn btn-outline">改為自動套用</button>
             </form>
@@ -109,19 +109,19 @@
         <section id="tail-rounding" class="admin-section">
           <div class="card" style="margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
             <div style="flex: 1; min-width: 260px;">
-              <h3 style="margin: 0 0 6px; color: var(--brown-dark);">💴 貓咪優惠去尾數</h3>
+              <h3 style="margin: 0 0 6px; color: var(--brown-dark);">💴 優惠去尾數</h3>
               <div style="font-size: 14px;">
                 目前狀態：
                 <strong th:if="${tailRoundingEnabled}" style="color: #2e7d32;">開啟</strong>
                 <strong th:unless="${tailRoundingEnabled}" style="color: #c62828;">關閉</strong>
               </div>
               <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
-                貓咪的首次體驗、回洗、多貓優惠打 9 折後，每項服務各自捨去到 50 元的倍數，差額記為「尾數折讓」，實收與營收都以去尾數後的金額計算。
-                狗狗、會員卡折扣、加購與零售商品不去尾數。切換只影響之後的結帳。
+                在<a href="/admin/discount-rules">優惠規則</a>勾選「去尾數」的優惠，打折後每項服務各自捨去到 50 元的倍數，差額記為「尾數折讓」，實收與營收都以去尾數後的金額計算。
+                會員卡折扣與零售商品不去尾數。切換只影響之後的結帳。
               </p>
             </div>
             <form th:if="${tailRoundingEnabled}" th:action="@{/admin/tail-rounding}" method="post"
-                  onsubmit="return confirm('確定要關閉嗎？關閉後，貓咪優惠會照打折後的金額收，可能要找零錢。');">
+                  onsubmit="return confirm('確定要關閉嗎？關閉後，優惠會照打折後的金額收，可能要找零錢。');">
               <input type="hidden" name="enabled" value="false" />
               <button type="submit" class="btn btn-outline">關閉去尾數</button>
             </form>

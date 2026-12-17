@@ -3,7 +3,6 @@ package com.petgrooming.pet_system.service;
 import com.petgrooming.pet_system.dto.*;
 import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.PaymentMethod;
-import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.PaymentException;
 import com.petgrooming.pet_system.model.PerformanceRecord;
@@ -18,7 +17,9 @@ import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.service.discount.CheckoutAmount;
 import com.petgrooming.pet_system.service.discount.DiscountCalculator;
+import com.petgrooming.pet_system.service.discount.DiscountResolution;
 import com.petgrooming.pet_system.service.discount.EligibleOffers;
+import com.petgrooming.pet_system.service.discount.PriceLine;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -262,35 +263,33 @@ public class WalkInPaymentService {
         orderRepository.delete(order);
     }
 
-    // 消費明細要能看出每個項目實際套用的是回洗優惠還是會員折扣，
+    // 消費明細要能看出每個項目實際套用的是哪一種優惠還是會員折扣，
     // 邏輯比照 AppointmentDetailService.getAppointmentDetail()：只有已結帳的單才反推得出「實際」套用哪一種，
-    // 未結帳（尚未決定付款方式）則只標示 rewashEligible，不填 appliedDiscountType。
-    // 狗狗首次體驗優惠比照同樣模式，跟回洗優惠是互斥品種、不會同一個項目都符合。
+    // 未結帳（尚未決定付款方式）則只標示符合的優惠（promotion），不填 appliedDiscountType。
     void populateDiscountInfo(WalkInOrderResponse res, WalkInOrder order) {
         EligibleOffers offers = order.isPaid()
                 ? discountCalculator.eligibleOffers(order, order.getTailRounding() != null)
                 : discountCalculator.eligibleOffers(order);
-        Set<Long> tierAddonIds = tierAddonItemIds(order);
         boolean paidByWallet = order.isPaid()
                 && order.getPaymentMethod() == PaymentMethod.WALLET;
         double memberDiscountRate = paidByWallet
                 ? walletService.getWallet(order.getMember().getUsername()).getDiscount()
                 : 1.0;
 
-        List<WalkInOrderItem> entities = order.getItems();
+        List<PriceLine> prices = priceLines(order);
+        List<PriceLine> withoutMember = prices.stream().map(PriceLine::withoutMemberDiscount).toList();
+        List<DiscountResolution> promotions = offers.resolveAll(withoutMember, 1.0);
+        List<DiscountResolution> applied = offers.resolveAll(paidByWallet ? prices : withoutMember, memberDiscountRate);
         List<WalkInOrderResponse.ItemLine> lines = res.getItems();
-        for (int i = 0; i < entities.size() && i < lines.size(); i++) {
-            WalkInOrderItem entity = entities.get(i);
+        for (int i = 0; i < prices.size() && i < lines.size(); i++) {
             WalkInOrderResponse.ItemLine line = lines.get(i);
-            PerformanceCategory category = entity.getPerformanceCategory();
-            boolean tierAddon = tierAddonIds.contains(entity.getGroomingItemId());
-            line.setRewashEligible(offers.applies(DiscountType.REWASH, category, tierAddon));
-            // 狗狗、貓咪首次體驗共用同一個欄位顯示（前端只在意「是不是首次體驗」）
-            line.setFirstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, category, tierAddon));
-            line.setMultiCatEligible(offers.applies(DiscountType.MULTI_CAT, category, tierAddon));
+            PriceLine price = prices.get(i);
+            line.setRewashEligible(offers.applies(DiscountType.REWASH, price.category(), price.tierAddon()));
+            line.setFirstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, price.category(), price.tierAddon()));
+            line.setPromotion(PromotionLabel.of(promotions.get(i).rule()));
             if (order.isPaid()) {
-                line.setAppliedDiscountType(offers.resolve(entity.getPrice(), category, tierAddon,
-                        entity.isDiscountEligible() && paidByWallet, memberDiscountRate).type());
+                line.setAppliedDiscountType(applied.get(i).type());
+                line.setAppliedDiscountLabel(applied.get(i).label());
             }
         }
     }
@@ -334,29 +333,28 @@ public class WalkInPaymentService {
     // ── 現場單結帳金額計算（擇優規則見 DiscountCalculator）──────────────────
 
     /**
-     * 儲值金付款：逐項目在服務促銷與會員折扣之間擇優。會員折扣資格用開單當下存的
+     * 儲值金付款：在服務優惠與會員折扣之間擇優。會員折扣資格用開單當下存的
      * discountEligible 快照，避免項目後來改設定，回頭影響到已經開好的舊單。
      */
     private CheckoutAmount walletAmount(WalkInOrder order, double discount) {
-        EligibleOffers offers = discountCalculator.eligibleOffers(order);
-        Set<Long> tierAddonIds = tierAddonItemIds(order);
-        return offers.total(order.getItems().stream()
-                .map(item -> offers.resolve(item.getPrice(), item.getPerformanceCategory(),
-                        tierAddonIds.contains(item.getGroomingItemId()), item.isDiscountEligible(), discount))
-                .toList());
+        return discountCalculator.eligibleOffers(order).total(priceLines(order), discount);
     }
 
-    /** 非儲值金付款：只套用服務促銷；沒有任何促銷資格時就是開單金額。 */
+    /** 非儲值金付款：只套用服務優惠；沒有任何優惠資格時就是開單金額。 */
     private CheckoutAmount standardAmount(WalkInOrder order) {
         EligibleOffers offers = discountCalculator.eligibleOffers(order);
         if (offers.isEmpty()) {
             return CheckoutAmount.undiscounted(order.getTotalAmount());
         }
+        return offers.total(priceLines(order).stream().map(PriceLine::withoutMemberDiscount).toList(), 1.0);
+    }
+
+    private List<PriceLine> priceLines(WalkInOrder order) {
         Set<Long> tierAddonIds = tierAddonItemIds(order);
-        return offers.total(order.getItems().stream()
-                .map(item -> offers.resolve(item.getPrice(), item.getPerformanceCategory(),
-                        tierAddonIds.contains(item.getGroomingItemId()), false, 1.0))
-                .toList());
+        return order.getItems().stream()
+                .map(item -> new PriceLine(item.getPrice(), item.getPerformanceCategory(), item.getGroomingItemId() != null,
+                        tierAddonIds.contains(item.getGroomingItemId()), item.isDiscountEligible()))
+                .toList();
     }
 
     /** 這張單裡屬於「依體型加購」的服務項目 id（開單項目只存分類，分不出加購跟單項加購）。 */

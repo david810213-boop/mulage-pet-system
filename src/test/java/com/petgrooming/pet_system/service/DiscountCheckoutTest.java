@@ -183,7 +183,7 @@ class DiscountCheckoutTest extends IntegrationTestBase {
         Long orderId = walkIn(owner, cat.getName(),
                 item(1000, PerformanceCategory.BATH_CAT_S), item(300, PerformanceCategory.OTHER));
 
-        assertThat(previewWalkIn(orderId, owner, "CAT")).isEqualTo(900 + 270);
+        assertThat(previewWalkIn(orderId, owner)).isEqualTo(900 + 270);
         WalkInOrderResponse result = walkInPaymentService.checkout(orderId, PaymentMethod.WALLET, testData.staff().getUsername());
 
         assertThat(result.getChargedAmount()).isEqualTo(900 + 270);
@@ -201,7 +201,7 @@ class DiscountCheckoutTest extends IntegrationTestBase {
         Long walletOrder = walkIn(owner, cat.getName(),
                 item(1000, PerformanceCategory.BATH_CAT_S), item(300, PerformanceCategory.OTHER));
 
-        assertThat(previewWalkIn(walletOrder, owner, "CAT")).isEqualTo(850 + 255);
+        assertThat(previewWalkIn(walletOrder, owner)).isEqualTo(850 + 255);
         WalkInOrderResponse viaWallet = walkInPaymentService.checkout(walletOrder, PaymentMethod.WALLET, testData.staff().getUsername());
         assertThat(viaWallet.getChargedAmount()).isEqualTo(850 + 255);
         assertThat(viaWallet.getItems()).extracting(ItemLine::getAppliedDiscountType)
@@ -273,13 +273,11 @@ class DiscountCheckoutTest extends IntegrationTestBase {
 
     private int previewWallet(Appointment appointment, User owner) {
         return transactionTemplate.execute(s -> checkoutPreviewService.forAppointment(owner.getUsername(),
-                appointmentDetailService.getAppointmentDetail(appointment.getId(), owner.getUsername()).getItems(),
-                appointment.getPetType()).finalAmount());
+                appointment.getId()).finalAmount());
     }
 
-    private int previewWalkIn(Long orderId, User owner, String petType) {
-        return transactionTemplate.execute(s -> checkoutPreviewService.forWalkIn(owner.getUsername(),
-                walkInOrderService.getById(orderId).getItems(), petType).finalAmount());
+    private int previewWalkIn(Long orderId, User owner) {
+        return transactionTemplate.execute(s -> checkoutPreviewService.forWalkIn(owner.getUsername(), orderId).finalAmount());
     }
 
     /** 30 天前（以這筆預約的日期為準）洗過澡的貓。 */

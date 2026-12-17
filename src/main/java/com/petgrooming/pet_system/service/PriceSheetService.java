@@ -340,6 +340,7 @@ public class PriceSheetService {
         item.setPerformanceCategory(kind.categoryFor(petType, maxKg));
         item.setPoints(item.getPerformanceCategory().getDefaultPoints());
         item.setTierAddon(kind == ServiceKind.ADDON);
+        item.setFullGroom(kind == ServiceKind.TRIM);
     }
 
     /** 例如「洗澡（貴賓 3–6kg・短毛）」；會存進單據快照，要看得出是哪一格。 */

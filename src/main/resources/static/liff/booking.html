@@ -794,48 +794,79 @@
         }
       }
 
-      // 特殊優惠價；貓咪優惠打折後捨去到 50 元的倍數，算法跟後端 DiscountCalculator 一致
-      function specialOfferPrice(price, status) {
-        const discounted = price * status.specialDiscountRate;
-        const unit = status.specialDiscountRoundTo;
+      // 優惠價；需要去尾數的打折後捨去到 50 元的倍數，算法跟後端 DiscountCalculator 一致
+      function promotionPrice(price, promotion) {
+        const discounted = price * promotion.rate;
+        const unit = promotion.roundTo;
         if (!unit) return discounted;
         const rounded = Math.floor((discounted + 1e-6) / unit) * unit;
         return rounded > 0 ? rounded : discounted;
       }
 
+      // 目前符合的打折優惠，依優先順序
+      function promotionsOf(status) {
+        const first = status.specialDiscountRate
+          ? [{
+              label: status.specialDiscountLabel,
+              rate: status.specialDiscountRate,
+              categories: status.specialDiscountCategories,
+              tierAddons: status.specialDiscountTierAddons,
+              allServices: status.specialDiscountAllServices,
+              roundTo: status.specialDiscountRoundTo,
+            }]
+          : [];
+        return first.concat(status.otherPromotions || []);
+      }
+
+      function promotionApplies(promotion, item) {
+        if (promotion.allServices) return true;
+        if (item.tierAddon && item.performanceCategory === "TRIM") return false;
+        return (
+          promotion.categories.indexOf(item.performanceCategory) !== -1 ||
+          (promotion.tierAddons && item.tierAddon)
+        );
+      }
+
       // 依 currentPetDiscountStatus，算出這個項目「較優惠」的折扣後價格；
-      // 三種折扣互斥擇優，邏輯跟後端 DiscountCalculator.resolve() 一致：
-      // 特殊優惠（首次體驗/回洗）跟會員儲值折扣都適用時，取金額較低者，
-      // 打平時優先算特殊優惠（跟後端 <= 判斷一致）。都不適用則回傳原價。
+      // 各種折扣互斥擇優，邏輯跟後端 EligibleOffers 一致：優惠與會員儲值折扣取金額較低者，
+      // 打平時優先算優惠。都不適用則回傳原價。
       function resolveDiscountedPrice(item) {
         const price = Number(item.price);
         const status = currentPetDiscountStatus;
         if (!status) return { price, label: null };
 
-        const specialApplicable =
-          status.specialDiscountRate &&
-          ((status.specialDiscountCategories &&
-            status.specialDiscountCategories.indexOf(item.performanceCategory) !== -1) ||
-            (status.specialDiscountTierAddons && item.tierAddon && item.performanceCategory !== "TRIM"));
+        let best = null;
+        promotionsOf(status).forEach((promotion) => {
+          if (!promotionApplies(promotion, item)) return;
+          const discounted = promotionPrice(price, promotion);
+          if (!best || discounted < best.price) best = { price: discounted, label: promotion.label };
+        });
         const memberApplicable =
           item.discountEligible &&
           typeof status.memberDiscountRate === "number" &&
           status.memberDiscountRate < 1;
+        const memberPrice = price * status.memberDiscountRate;
+        if (memberApplicable && (!best || memberPrice < best.price)) {
+          return { price: memberPrice, label: "會員折扣" };
+        }
+        return best || { price, label: null };
+      }
 
-        if (specialApplicable && memberApplicable) {
-          const specialPrice = specialOfferPrice(price, status);
-          const memberPrice = price * status.memberDiscountRate;
-          return specialPrice <= memberPrice
-            ? { price: specialPrice, label: status.specialDiscountLabel }
-            : { price: memberPrice, label: "會員折扣" };
+      // 選好毛孩後顯示的優惠說明，一行一項
+      function discountNotices(status) {
+        const lines = [];
+        const promotions = promotionsOf(status);
+        if (status.specialDiscountLabel && !status.specialDiscountRate) {
+          lines.push(`🎉 ${status.specialDiscountLabel} ♡`); // 首次體驗要到店確認資格
         }
-        if (specialApplicable) {
-          return { price: specialOfferPrice(price, status), label: status.specialDiscountLabel };
+        if (promotions.length) {
+          const daysText =
+            typeof status.lastBathDaysAgo === "number" ? `距上次洗澡 ${status.lastBathDaysAgo} 天，` : "";
+          const names = promotions.map((p) => `「${p.label}」`).join("");
+          lines.push(`🎉 ${daysText}目前適用${names}，服務項目已自動顯示折扣後價格 ♡`);
         }
-        if (memberApplicable) {
-          return { price: price * status.memberDiscountRate, label: "會員折扣" };
-        }
-        return { price, label: null };
+        if (status.fixedDiscountNotice) lines.push(`🎉 ${status.fixedDiscountNotice} ♡`);
+        return lines;
       }
 
       function itemRowHtml(item) {
@@ -933,18 +964,14 @@
         const discountNoticeEl = document.getElementById("petDiscountNotice");
         if (discountNoticeEl) {
           const status = currentPetDiscountStatus;
-          if (status && status.specialDiscountLabel) {
-            const daysText =
-              typeof status.lastBathDaysAgo === "number"
-                ? `距上次洗澡 ${status.lastBathDaysAgo} 天，`
-                : "";
+          const notices = status ? discountNotices(status) : [];
+          if (notices.length) {
             discountNoticeEl.style.display = "block";
             discountNoticeEl.style.background = "#eef6ec";
             discountNoticeEl.style.borderColor = "#a9d1a0";
             discountNoticeEl.style.color = "#3d6b34";
-            discountNoticeEl.textContent = status.specialDiscountRate
-              ? `🎉 ${daysText}目前適用「${status.specialDiscountLabel}」，服務項目已自動顯示折扣後價格 ♡`
-              : `🎉 ${status.specialDiscountLabel} ♡`; // 首次體驗要到店確認資格
+            discountNoticeEl.style.whiteSpace = "pre-line";
+            discountNoticeEl.textContent = notices.join("\n");
           } else if (
             status &&
             typeof status.lastBathDaysAgo === "number" &&
@@ -954,7 +981,7 @@
             discountNoticeEl.style.background = "#f2f0ec";
             discountNoticeEl.style.borderColor = "#cfc9bb";
             discountNoticeEl.style.color = "#6b6656";
-            discountNoticeEl.textContent = `距上次洗澡 ${status.lastBathDaysAgo} 天，已超過 90 天定期養護禮遇期間`;
+            discountNoticeEl.textContent = `距上次洗澡 ${status.lastBathDaysAgo} 天，已超過 ${status.rewashWindowDays} 天${status.rewashLabel}期間`;
           } else {
             discountNoticeEl.style.display = "none";
           }

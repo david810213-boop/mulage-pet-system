@@ -8,9 +8,6 @@ import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository;
-import com.petgrooming.pet_system.service.CatFirstVisitDiscountService;
-import com.petgrooming.pet_system.service.CatRewashDiscountService;
-import com.petgrooming.pet_system.service.DogFirstVisitDiscountService;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.utils.JwtUtils;
@@ -66,7 +63,7 @@ class PetDiscountStatusApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.lastBathDaysAgo").value(nullValue()))
                 .andExpect(jsonPath("$.memberDiscountRate").value(1.0))
                 .andExpect(jsonPath("$.specialDiscountLabel").value("首次體驗優惠"))
-                .andExpect(jsonPath("$.specialDiscountRate").value(DogFirstVisitDiscountService.FIRST_VISIT_DISCOUNT_RATE))
+                .andExpect(jsonPath("$.specialDiscountRate").value(0.9))
                 .andExpect(jsonPath("$.specialDiscountCategories", contains("BATH_SMALL", "BATH_LARGE")));
     }
 
@@ -77,7 +74,7 @@ class PetDiscountStatusApiTest extends IntegrationTestBase {
 
         discountStatus(owner, cat, null)
                 .andExpect(jsonPath("$.firstVisitEligible").value(true))
-                .andExpect(jsonPath("$.specialDiscountRate").value(CatFirstVisitDiscountService.FIRST_VISIT_DISCOUNT_RATE))
+                .andExpect(jsonPath("$.specialDiscountRate").value(0.9))
                 .andExpect(jsonPath("$.specialDiscountCategories", contains("BATH_CAT_S", "BATH_CAT_L")));
     }
 
@@ -92,7 +89,7 @@ class PetDiscountStatusApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.rewashEligible").value(true))
                 .andExpect(jsonPath("$.lastBathDaysAgo").value(30))
                 .andExpect(jsonPath("$.specialDiscountLabel").value("定期養護禮遇"))
-                .andExpect(jsonPath("$.specialDiscountRate").value(CatRewashDiscountService.REWASH_DISCOUNT_RATE));
+                .andExpect(jsonPath("$.specialDiscountRate").value(0.9));
 
         discountStatus(owner, cat, LocalDate.now().plusDays(100).toString())
                 .andExpect(jsonPath("$.rewashEligible").value(false))

@@ -3,11 +3,13 @@ package com.petgrooming.pet_system.service;
 import com.petgrooming.pet_system.dto.FirstVisitQuestion;
 import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.dto.VisitedBeforeView;
+import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.FirstVisitAnswer;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.BusinessException;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.DiscountRule;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
@@ -38,6 +40,7 @@ public class FirstVisitService {
     private final WalkInOrderRepository walkInOrderRepository;
     private final BookingDepositService bookingDepositService;
     private final OperationLogService operationLogService;
+    private final DiscountRuleService discountRuleService;
 
     // ── 核對 ────────────────────────────────────────────────────────────
 
@@ -81,18 +84,35 @@ public class FirstVisitService {
         return petToConfirm(o.getMember(), o.getPetName(), o.getId());
     }
 
-    /** 這張單結帳時系統會判定為首次的毛孩；不是首次、沒綁會員或確認功能關閉時是空的。 */
+    /** 這張單結帳時系統會判定為首次、有首次優惠的毛孩；不是首次、沒綁會員或確認功能關閉時是空的。 */
     private Optional<Pet> petToConfirm(User owner, String petName, Long orderId) {
         if (owner == null || !firstVisitConfirmService.isRequired()
                 || petConsumptionHistoryService.hasPriorPaidService(owner.getId(), petName, orderId)) {
             return Optional.empty();
         }
         return petRepository.findByOwnerUsernameAndName(owner.getUsername(), petName)
-                .filter(p -> p.getPetType() == PetType.DOG || p.getPetType() == PetType.CAT);
+                .filter(p -> p.getPetType() == PetType.DOG || p.getPetType() == PetType.CAT)
+                .filter(p -> discountRuleService.findActive(DiscountType.FIRST_VISIT, p.getPetType(), LocalDate.now())
+                        .isPresent());
     }
 
     private FirstVisitQuestion question(Pet pet) {
-        return new FirstVisitQuestion(pet.getName(), pet.getPetType() == PetType.CAT, LocalDate.now());
+        LocalDate today = LocalDate.now();
+        return new FirstVisitQuestion(pet.getName(),
+                discountRuleService.findActive(DiscountType.FIRST_VISIT, pet.getPetType(), today)
+                        .map(FirstVisitService::shortOffer).orElse(""),
+                discountRuleService.findActive(DiscountType.REWASH, pet.getPetType(), today)
+                        .map(rule -> rule.getWindowDays() + " 天內洗過，這次洗澡仍有" + shortOffer(rule)).orElse(null), today);
+    }
+
+    /** 「首次體驗優惠」9 折寫成「首次體驗 9 折」。 */
+    private static String shortOffer(DiscountRule rule) {
+        String name = rule.getName();
+        return (name.endsWith("優惠") ? name.substring(0, name.length() - 2) : name) + " " + rule.offerText();
+    }
+
+    private boolean hasRewashOffer(Pet pet) {
+        return discountRuleService.findActive(DiscountType.REWASH, pet.getPetType(), LocalDate.now()).isPresent();
     }
 
     // ── 毛孩檔案 ────────────────────────────────────────────────────────
@@ -101,7 +121,7 @@ public class FirstVisitService {
     public VisitedBeforeView viewFor(Long petId) {
         Pet pet = getPet(petId);
         return new VisitedBeforeView(pet.isVisitedBeforeSystem(), pet.getLastBathBeforeSystem(),
-                pet.getPetType() == PetType.CAT, isEditable(pet), LocalDate.now());
+                hasRewashOffer(pet), isEditable(pet), LocalDate.now());
     }
 
     /** 店員在毛孩檔案標記或取消老客戶。 */
@@ -120,7 +140,7 @@ public class FirstVisitService {
     }
 
     private void mark(Pet pet, boolean visitedBefore, LocalDate lastBathDate, User staff, String source) {
-        boolean keepBathDate = visitedBefore && pet.getPetType() == PetType.CAT;
+        boolean keepBathDate = visitedBefore && hasRewashOffer(pet);
         if (keepBathDate && lastBathDate != null && lastBathDate.isAfter(LocalDate.now())) {
             throw new BusinessException("上次洗澡日期不能是未來的日期");
         }

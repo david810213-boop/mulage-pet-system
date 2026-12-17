@@ -50,9 +50,10 @@ public class AppointmentDetailResponse {
         // 90天回洗優惠與會員折扣只能擇一，消費明細要能看出「實際套用的是哪一種」
         private boolean rewashEligible; // 這個項目是否符合回洗優惠資格（貓咪洗澡 + 距上次洗澡未滿90天）
         private boolean firstVisitEligible; // 這個項目是否符合狗狗首次體驗優惠資格
-        private boolean multiCatEligible; // 這個項目是否符合多貓優惠（同一天兩位以上貓咪大美容）
+        private PromotionLabel promotion; // 符合的服務優惠（擇優後）；都不符合時是 null
         private boolean retailItem; // 是否為結帳頁加購的零售商品（不打折、不算回洗優惠）
         private DiscountType appliedDiscountType; // 已結帳的預約：實際套用的折扣種類；未結帳（尚未選付款方式）則為 null
+        private String appliedDiscountLabel; // 已結帳時實際套用的折扣名稱
         // 狗狗定價流程簡化——這個項目對應的真正 GroomingItem
         // id（不是 itemId 那個 AppointmentItem 自己的流水號），以及它自帶的體重級距標記，
         // 供結帳頁「鎖定為固定套餐」按鈕判斷用，不用再另外反查一份會隨體重浮動的清單

@@ -49,8 +49,9 @@ public class WalkInOrderResponse {
         // 回洗優惠與會員折扣只能擇一，消費明細要能看出「實際套用的是哪一種」
         private boolean rewashEligible; // 這個項目是否符合回洗優惠資格（僅限有綁定會員、且該會員的貓距上次洗澡未滿90天）
         private boolean firstVisitEligible; // 這個項目是否符合狗狗首次體驗優惠資格
-        private boolean multiCatEligible; // 這個項目是否符合多貓優惠（同一天兩位以上貓咪大美容）
+        private PromotionLabel promotion; // 符合的服務優惠（擇優後）；都不符合時是 null
         private DiscountType appliedDiscountType; // 已結帳才有值；未結帳為 null
+        private String appliedDiscountLabel; // 已結帳時實際套用的折扣名稱
         private Long retailProductId; // 非 null 代表這一列是零售商品加購
         private boolean retailItem;   // 方便前端判斷是不是零售商品（不用另外判斷 groomingItemId == null 這種間接方式）
         // 這個項目本身的體重級距（SMALL~EXTRA_LARGE/null）。結帳頁的「鎖定為固定套餐」按鈕用這個欄位判斷，
