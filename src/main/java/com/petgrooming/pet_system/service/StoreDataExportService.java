@@ -62,7 +62,7 @@ public class StoreDataExportService {
             Map.entry("store_supplies", "店用洗劑"),
             Map.entry("performance_records", "積分紀錄"),
             Map.entry("operation_logs", "操作紀錄（保留 60 天）"),
-            Map.entry("assistant_messages", "慕馬對話紀錄"));
+            Map.entry("assistant_messages", "AI 小助手對話紀錄"));
 
     private final DataSource dataSource;
 

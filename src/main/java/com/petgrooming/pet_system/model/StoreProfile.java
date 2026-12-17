@@ -35,6 +35,7 @@ import lombok.Setter;
 public class StoreProfile {
 
     public static final Long SINGLE_ID = 1L;
+    public static final String DEFAULT_ASSISTANT_NAME = "AI 小助手";
 
     @Id
     private Long id = SINGLE_ID;
@@ -133,6 +134,11 @@ public class StoreProfile {
     private LocalDateTime updatedAt;
 
     private String updatedBy;
+
+    /** AI 小助手的稱呼：慕馬是慕沐村的角色，其他店用一般名稱。 */
+    public String assistantName() {
+        return legacyStore ? "慕馬" : DEFAULT_ASSISTANT_NAME;
+    }
 
     public boolean usesPoints() {
         return pointsEnabled != null ? pointsEnabled : legacyStore;

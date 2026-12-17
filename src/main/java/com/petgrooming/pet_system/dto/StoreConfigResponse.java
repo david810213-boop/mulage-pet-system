@@ -14,6 +14,9 @@ public record StoreConfigResponse(
         String legalName,
         String lineOfficialUrl,
         String contactText,
+        String mark,
+        String vipLabel,
+        String assistantName,
         String logoUrl,
         String themeColor,
         String themeDarkColor,
@@ -27,7 +30,8 @@ public record StoreConfigResponse(
             liff.put(page.getKey(), s.getLiffIds().get(page));
         }
         return new StoreConfigResponse(s.isConfigured(), s.getShortName(), s.getDisplayName(), s.getEnglishName(),
-                s.getLegalName(), s.getLineOfficialUrl(), s.getContactText(), s.getLogoUrl(), s.getThemeColor(), s.getThemeDarkColor(),
+                s.getLegalName(), s.getLineOfficialUrl(), s.getContactText(), s.getMark(), s.getVipLabel(),
+                s.getAssistantName(), s.getLogoUrl(), s.getThemeColor(), s.getThemeDarkColor(),
                 text(s.getLastBathDropoffTime()), text(s.getLastHaircutDropoffTime()), liff);
     }
 

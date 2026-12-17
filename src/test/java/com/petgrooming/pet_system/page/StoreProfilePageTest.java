@@ -113,6 +113,7 @@ class StoreProfilePageTest extends IntegrationTestBase {
                 .andExpect(content().contentTypeCompatibleWith("text/javascript"))
                 .andExpect(content().string(containsString("window.STORE = Object.freeze({")))
                 .andExpect(content().string(containsString("\"shortName\":\"慕沐村\"")))
+                .andExpect(content().string(containsString("\"mark\":\"慕\",\"vipLabel\":\"MULAGE VIP\",\"assistantName\":\"慕馬\"")))
                 .andExpect(content().string(containsString(
                         "\"booking\":\"" + originalInfo.getLiffIds().get(LiffPage.BOOKING) + "\"")))
                 .andExpect(content().string(not(containsString("address"))));
@@ -157,11 +158,13 @@ class StoreProfilePageTest extends IntegrationTestBase {
                 .andExpect(content().string(containsString("<title>登入 | 晴天 Sunny &lt;b&gt;</title>")));
         mvc.perform(WebLogin.as(jwtUtils, admin, get("/admin")))
                 .andExpect(content().string(containsString("--brand-deep: #302119")))
-                .andExpect(content().string(not(containsString("慕沐村 Mulage"))));
+                .andExpect(content().string(not(containsString("慕沐村 Mulage"))))
+                .andExpect(content().string(containsString("aria-hidden=\"true\">晴</span>")));
         mvc.perform(WebLogin.as(jwtUtils, admin, get("/account/bind-line")))
                 .andExpect(content().string(containsString("https://liff.line.me/1234567890-AbCdEfGh")));
         mvc.perform(get("/liff/store-config.js"))
-                .andExpect(content().string(containsString("\"lastBathDropoff\":\"16:30\"")));
+                .andExpect(content().string(containsString("\"lastBathDropoff\":\"16:30\"")))
+                .andExpect(content().string(containsString("\"mark\":\"晴\",\"vipLabel\":\"SUNNY VIP\"")));
 
         assertThat(slotTemplateService.generateStandardSlotTimes()).startsWith(LocalTime.of(10, 0))
                 .endsWith(LocalTime.of(17, 30)).hasSize(16);

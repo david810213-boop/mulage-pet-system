@@ -7,6 +7,7 @@
  * 設計見 docs/adr/0010。
  */
 (function () {
+  var NAME = window.STORE.assistantName;
   var IMG = "/liff/img/muma/";
   var POS_KEY = "muma.pos";
   var HELLO_KEY = "muma.hello";
@@ -20,7 +21,7 @@
   var CONTACT_TEXT = "想找真人客服的話，點下面的按鈕到官方 LINE 留言，店家會親自回覆你喔！";
   var CONTACT_ACTION = {
     label: "聯絡店家（真人）",
-    url: "https://line.me/R/ti/p/@108dbaxm",
+    url: window.STORE.lineOfficialUrl,
     type: "contact",
   };
   // 第一個快捷鍵不是問題，是把游標帶到輸入框，讓客人知道可以自己打字問
@@ -199,8 +200,8 @@
     el.fab = document.createElement("div");
     el.fab.className = "mm-fab";
     el.fab.setAttribute("role", "button");
-    el.fab.setAttribute("aria-label", "AI小助理慕馬");
-    el.fab.innerHTML = '<span class="mm-tag">AI小助理</span><img src="' + IMG + 'full.webp" alt="慕馬">';
+    el.fab.setAttribute("aria-label", NAME);
+    el.fab.innerHTML = '<span class="mm-tag">AI小助理</span><img src="' + IMG + 'full.webp" alt="">';
     document.body.appendChild(el.fab);
     placeFab(store(POS_KEY) || { side: "right", bottom: defaultBottom });
 
@@ -271,10 +272,10 @@
     el.sheet.className = "mm-sheet";
     el.sheet.hidden = true;
     el.sheet.setAttribute("role", "dialog");
-    el.sheet.setAttribute("aria-label", "慕馬小助手");
+    el.sheet.setAttribute("aria-label", NAME);
     el.sheet.innerHTML =
       '<div class="mm-head"><img src="' + IMG + 'full.webp" alt="">' +
-      "<div><b>慕馬</b><small>預約、價目、訂金與會員問題都可以問我</small></div>" +
+      "<div><b>" + NAME + "</b><small>預約、價目、訂金與會員問題都可以問我</small></div>" +
       '<button type="button" class="mm-x" aria-label="關閉">×</button></div>' +
       '<div class="mm-body"></div>' +
       '<div class="mm-chips"></div>' +
@@ -329,7 +330,7 @@
     if (!items.length) {
       el.body.innerHTML =
         '<div class="mm-welcome"><img src="' + IMG + 'hello.webp" alt="">' +
-        "<div>" + greeting() + "～我是慕馬<br>任何問題都可以直接打字問我喔！</div>" +
+        "<div>" + greeting() + "～我是" + NAME + "<br>任何問題都可以直接打字問我喔！</div>" +
         '<div class="mm-ex"><div class="mm-ex-title">例如這樣問（點一下可以改成你的問題）：</div>' +
         EXAMPLES.slice(0, 3).map(function (q) { return '<button type="button">' + esc(q) + "</button>"; }).join("") +
         "</div>" +
@@ -451,7 +452,7 @@
     // 等待時先「思考中」，久一點換成「回覆中」
     var wait = document.createElement("div");
     wait.className = "mm-row mm-wait";
-    wait.innerHTML = '<img src="' + IMG + 'think.webp" alt="慕馬正在思考">';
+    wait.innerHTML = '<img src="' + IMG + 'think.webp" alt="' + NAME + '正在思考">';
     el.body.appendChild(wait);
     scrollDown();
     var switchTimer = setTimeout(function () {
@@ -463,7 +464,7 @@
       .then(function (r) {
         var reply = r.ok && r.data && r.data.text ? r.data : null;
         if (!reply) {
-          var msg = (r.data && r.data.message) || "慕馬現在有點忙，請稍後再試，或直接聯絡店家喔！";
+          var msg = (r.data && r.data.message) || NAME + "現在有點忙，請稍後再試，或直接聯絡店家喔！";
           reply = { text: msg, actions: [CONTACT_ACTION], mood: "error", remaining: state.remaining };
         }
         return reply;

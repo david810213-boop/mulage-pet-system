@@ -46,7 +46,7 @@ public class StoreProfileService {
             .shortName("寵物美容").displayName("寵物美容管理系統").legalName("寵物美容")
             .openingTime(BusinessHours.DEFAULT_OPENING).closingTime(BusinessHours.DEFAULT_CLOSING)
             .lastPickupTime(BusinessHours.DEFAULT_LAST_PICKUP).pickupHours(BusinessHours.DEFAULT_PICKUP_HOURS)
-            .liffIds(Map.of())
+            .liffIds(Map.of()).assistantName(StoreProfile.DEFAULT_ASSISTANT_NAME)
             .build();
 
     private final StoreProfileRepository repository;
@@ -315,7 +315,7 @@ public class StoreProfileService {
                 .pickupHours(p.getPickupHours())
                 .lastBathDropoffTime(p.getLastBathDropoffTime()).lastHaircutDropoffTime(p.getLastHaircutDropoffTime())
                 .logoUrl(p.getLogoUrl()).iconUrl(p.getIconUrl()).themeColor(p.getThemeColor())
-                .liffIds(Map.copyOf(p.getLiffIds()))
+                .liffIds(Map.copyOf(p.getLiffIds())).assistantName(p.assistantName())
                 .pointsEnabled(p.usesPoints()).pointsSince(p.getPointsSince())
                 .build();
     }

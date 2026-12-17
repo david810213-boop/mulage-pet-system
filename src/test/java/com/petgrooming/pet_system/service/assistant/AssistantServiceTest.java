@@ -118,7 +118,7 @@ class AssistantServiceTest extends IntegrationTestBase {
         AssistantReplyResponse reply = ask(user, "在嗎？");
 
         assertThat(reply.mood()).isEqualTo("error");
-        assertThat(reply.text()).isEqualTo(AssistantService.UNAVAILABLE);
+        assertThat(reply.text()).isEqualTo("慕馬現在有點忙，請稍後再試，或直接聯絡店家喔！");
         assertThat(assistantService.quota(user).remaining()).isEqualTo(3);
     }
 
@@ -148,7 +148,7 @@ class AssistantServiceTest extends IntegrationTestBase {
         FakeLlm.reply(c -> FakeLlm.text("11:00～19:30 喔"));
         ask(user, "那營業時間呢？");
 
-        assertThat(first.text()).isEqualTo(AssistantService.EMPTY_ANSWER);
+        assertThat(first.text()).isEqualTo("這個問題慕馬不太確定，幫你聯絡店家確認比較準喔！");
         List<Map<String, Object>> sent = FakeLlm.CALLS.get(FakeLlm.CALLS.size() - 1);
         assertThat(sent).extracting(m -> m.get("content")).doesNotContain("");
     }

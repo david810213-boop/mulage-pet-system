@@ -5,6 +5,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content" style="max-width: 960px">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/member-tiers')}"></div>
         <style>
           .mt-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 0 0 1.25rem; }
           .mt-card { padding: 16px 18px; margin-bottom: 12px; }

@@ -914,8 +914,7 @@ img.grayscale {
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
   margin-bottom: 10px;
 }
-.nav-brand::before {
-  content: "慕";
+.nav-brand-mark {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -970,6 +969,36 @@ img.grayscale {
   color: #fff;
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(138, 100, 64, 0.35);
+}
+
+/* 後台同一類頁面的切換按鈕（fragments/admin-tabs.html） */
+.page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.page-tabs a {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  text-decoration: none;
+  transition: var(--transition-fast);
+}
+.page-tabs a:hover {
+  border-color: var(--accent);
+  color: var(--accent-press);
+}
+.page-tabs a.is-active {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-press));
+  color: #fff;
+  font-weight: 600;
 }
 
 .nav-group {
