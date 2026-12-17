@@ -1,13 +1,17 @@
 package com.petgrooming.pet_system.controller;
 
+import com.petgrooming.pet_system.dto.ContractDocument;
 import com.petgrooming.pet_system.dto.StoreConfigResponse;
 import com.petgrooming.pet_system.dto.StoreInfo;
+import com.petgrooming.pet_system.service.ContractService;
 import com.petgrooming.pet_system.service.StoreProfileService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.ObjectMapper;
 
@@ -16,7 +20,11 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class StoreConfigController {
 
+    /** 沒有版本屬性，頁面就知道還不能簽。 */
+    private static final String NO_CONTRACT = "<p>店家還在準備契約，目前不能線上預約。</p>";
+
     private final StoreProfileService storeProfileService;
+    private final ContractService contractService;
     private final ObjectMapper objectMapper;
 
     /**
@@ -27,6 +35,15 @@ public class StoreConfigController {
     public String liffConfig() {
         return "window.STORE = Object.freeze("
                 + objectMapper.writeValueAsString(StoreConfigResponse.from(storeProfileService.current())) + ");\n";
+    }
+
+    /** 定型化契約全文：公開契約頁、預約頁與「查看契約」都載入這裡；帶 version 時是顧客簽的那一版。 */
+    @GetMapping(value = "/liff/contract-body.html", produces = "text/html;charset=UTF-8")
+    public ResponseEntity<String> contract(@RequestParam(required = false) String version) {
+        if (version != null) {
+            return ResponseEntity.of(contractService.find(version).map(ContractDocument::html));
+        }
+        return ResponseEntity.ok(contractService.findCurrent().map(ContractDocument::html).orElse(NO_CONTRACT));
     }
 
     @GetMapping(value = "/pwa/manifest.json", produces = "application/manifest+json;charset=UTF-8")

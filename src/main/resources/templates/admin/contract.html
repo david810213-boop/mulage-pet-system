@@ -1,0 +1,188 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('契約設定')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" style="max-width: 960px">
+        <style>
+          .ct-hint { font-size: 13px; color: var(--brown-light); line-height: 1.7; margin: 0 0 1.25rem; }
+          .ct-card { padding: 16px 18px; margin-bottom: 14px; }
+          .ct-title { margin: 0 0 12px; font-size: 16px; color: var(--brown-dark); }
+          .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px 16px; }
+          .ct-grid label { display: block; font-size: 13px; color: var(--brown-mid); margin: 0; }
+          .ct-grid label.wide { grid-column: 1 / -1; }
+          .ct-grid input { display: block; width: 100%; margin: 4px 0 0; padding: 7px 10px; font-size: 14px; }
+          .ct-grid small { display: block; font-size: 12px; font-weight: 400; color: var(--brown-light); margin-top: 2px; line-height: 1.6; }
+          .ct-grid label.ct-check { display: flex; align-items: center; gap: 6px; }
+          .ct-check input { width: 16px; height: 16px; margin: 0; flex: none; }
+          .ct-clinic + .ct-clinic { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--cream-300); }
+          .ct-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+          .ct-message { font-size: 13px; }
+          .ct-preview { max-height: 420px; overflow-y: auto; border: 1px solid var(--cream-300); border-radius: 8px; padding: 14px 16px; font-size: 13px; line-height: 1.8; color: var(--brown-mid); overflow-wrap: anywhere; }
+        </style>
+
+        <h2 style="margin: 0 0 1rem">📄 契約設定</h2>
+        <p class="ct-hint">
+          這裡填的是契約裡各店自己的內容，其他條文依農業部公告的應記載事項，不能修改。每次儲存都會成為<b>新的版本</b>，之後的預約簽新版本；已經簽過的預約，隨時可以看到當時的全文。
+        </p>
+        <div class="alert alert-error" th:if="${versions.isEmpty()}">還沒有設定契約，顧客與店員都不能預約（現場開單不受影響）。</div>
+
+        <form id="contractForm">
+          <div class="card ct-card">
+            <h3 class="ct-title">店家資料</h3>
+            <div class="ct-grid">
+              <label>公司或商號名稱 *<input type="text" name="legalName" maxlength="60" required th:value="${form.legalName}" /></label>
+              <label>統一編號<input type="text" name="taxId" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" title="8 位數字" th:value="${form.taxId}" /><small>沒有就留空</small></label>
+              <label>負責人 *<input type="text" name="ownerName" maxlength="30" required th:value="${form.ownerName}" /></label>
+              <label>聯絡電話 *<input type="text" name="phone" maxlength="30" required th:value="${form.phone}" /></label>
+              <label>電子信箱<input type="email" name="email" maxlength="100" th:value="${form.email}" /></label>
+              <label>Instagram<input type="text" name="instagram" maxlength="60" th:value="${form.instagram}" /></label>
+              <label>官方 LINE<input type="text" name="lineId" maxlength="60" placeholder="@yourstore" th:value="${form.lineId}" /></label>
+              <label>營業時間 *<input type="text" name="businessHours" maxlength="40" required placeholder="10:00–18:00" th:value="${form.businessHours}" /></label>
+              <label>固定公休<input type="text" name="closedDays" maxlength="60" placeholder="週三；或「每月公告」" th:value="${form.closedDays}" /></label>
+              <label class="wide">營業地址 *<input type="text" name="address" maxlength="120" required th:value="${form.address}" /></label>
+              <label class="wide">公開契約頁的網址 *<input type="text" inputmode="url" name="publicUrl" maxlength="200" required pattern="https://.*" title="以 https:// 開頭" th:value="${form.publicUrl}" />
+                <small>規定要讓顧客在預約前就能看到契約。換網域時記得一起改</small></label>
+            </div>
+          </div>
+
+          <div class="card ct-card">
+            <h3 class="ct-title">時限與費用</h3>
+            <div class="ct-grid">
+              <label>通知完成後幾小時內接回 *<input type="number" name="pickupHours" min="1" max="12" required th:value="${form.pickupHours}" />
+                <small>要跟「店家設定」的時數一致</small></label>
+              <label>逾時費，每小時幾元 *<input type="number" name="lateFeePerHour" min="1" max="9999" required th:value="${form.lateFeePerHour}" />
+                <small>依規定，逾時 30 分鐘內不能收費；打烊後只能再加計 5%，不能另訂更高的金額</small></label>
+              <label>服務前解約的手續費 *<input type="number" name="cancelFee" min="0" max="1000" required th:value="${form.cancelFee}" />
+                <small>填 0 就是不收。依規定最多是契約總費用的 5%，而且不超過 1,000 元</small></label>
+              <label class="ct-check"><input type="checkbox" name="cancelFeeCapped" th:checked="${form.cancelFeeCapped}" />條文註明手續費不超過總費用的 5%</label>
+              <label>管轄法院 *<input type="text" name="court" maxlength="30" required placeholder="新北地方法院" th:value="${form.court}" />
+                <small>通常是店家所在地的地方法院</small></label>
+            </div>
+          </div>
+
+          <div class="card ct-card">
+            <h3 class="ct-title">合作動物醫院</h3>
+            <p class="ct-hint" style="margin-bottom: 12px">毛孩緊急需要就醫、顧客又沒有指定醫院時送往這裡。至少填一家，最多三家。</p>
+            <div class="ct-grid ct-clinic" th:each="i : ${#numbers.sequence(0, 2)}" th:with="clinic=${i < form.clinics.size() ? form.clinics[i] : null}">
+              <label><span th:text="'醫院 ' + ${i + 1} + (${i == 0} ? ' *' : '')">醫院 1</span><input type="text" data-clinic="name" maxlength="40" th:required="${i == 0}" th:value="${clinic?.name}" /></label>
+              <label>電話<input type="text" data-clinic="phone" maxlength="30" th:required="${i == 0}" th:value="${clinic?.phone}" /></label>
+              <label class="wide">地址<input type="text" data-clinic="address" maxlength="120" th:required="${i == 0}" th:value="${clinic?.address}" /></label>
+            </div>
+          </div>
+
+          <div class="card ct-card">
+            <div class="ct-actions">
+              <button type="button" class="btn" id="previewBtn">預覽全文</button>
+              <button type="submit" class="btn btn-primary">儲存成新版本</button>
+              <span class="ct-message" id="contractMessage" role="status"></span>
+            </div>
+            <div class="ct-preview" id="contractPreview" style="margin-top: 14px" hidden></div>
+          </div>
+        </form>
+
+        <div class="card ct-card" th:unless="${versions.isEmpty()}">
+          <h3 class="ct-title">歷來版本</h3>
+          <div style="overflow-x: auto"><table>
+            <thead><tr><th>版本</th><th>建立時間</th><th>建立者</th><th></th></tr></thead>
+            <tbody>
+              <tr th:each="v, stat : ${versions}">
+                <td style="white-space: nowrap"><span th:text="${v.version}">2026-11-17</span><span th:if="${stat.first}" style="color: #2e7d32; font-size: 12px">（使用中）</span></td>
+                <td th:text="${#temporals.format(v.createdAt, 'yyyy/MM/dd HH:mm')}">2026/11/17 00:00</td>
+                <td th:text="${v.createdBy == 'migration' ? '系統匯入' : v.createdBy}">系統匯入</td>
+                <td><button type="button" class="btn" style="padding: 4px 10px; font-size: 12px; white-space: nowrap" th:data-version="${v.version}">看全文</button></td>
+              </tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+    <script src="/liff/contract-loader.js?v=3"></script>
+    <script>
+      (function () {
+        var form = document.getElementById("contractForm");
+        var preview = document.getElementById("contractPreview");
+
+        function message(text, isError) {
+          var node = document.getElementById("contractMessage");
+          node.textContent = text;
+          node.style.color = isError ? "#c62828" : "#2e7d32";
+        }
+
+        function text(name) {
+          return form.elements[name].value.trim();
+        }
+
+        function clinics() {
+          return Array.prototype.map.call(form.querySelectorAll(".ct-clinic"), function (row) {
+            var clinic = {};
+            row.querySelectorAll("[data-clinic]").forEach(function (input) { clinic[input.dataset.clinic] = input.value.trim(); });
+            return clinic;
+          }).filter(function (clinic) { return clinic.name || clinic.phone || clinic.address; });
+        }
+
+        function body() {
+          return {
+            legalName: text("legalName"), taxId: text("taxId"), ownerName: text("ownerName"), phone: text("phone"),
+            email: text("email"), instagram: text("instagram"), lineId: text("lineId"),
+            businessHours: text("businessHours"), closedDays: text("closedDays"), address: text("address"),
+            publicUrl: text("publicUrl"), court: text("court"),
+            pickupHours: Number(text("pickupHours")), lateFeePerHour: Number(text("lateFeePerHour")),
+            cancelFee: Number(text("cancelFee")), cancelFeeCapped: form.elements.cancelFeeCapped.checked,
+            clinics: clinics()
+          };
+        }
+
+        function send(path, waiting) {
+          message(waiting, false);
+          return fetch("/api/admin/contracts" + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body())
+          }).then(function (res) {
+            return res.text().then(function (raw) {
+              var data = null;
+              try { data = JSON.parse(raw); } catch (e) { data = null; }
+              if (!res.ok) throw new Error((data && data.message) || "處理失敗，請稍後再試");
+              return data;
+            });
+          });
+        }
+
+        function show(html) {
+          preview.innerHTML = html;
+          preview.hidden = false;
+          preview.scrollTop = 0;
+          preview.scrollIntoView({ block: "nearest" });
+        }
+
+        document.getElementById("previewBtn").addEventListener("click", function () {
+          if (!form.reportValidity()) return;
+          send("/preview", "產生預覽中…").then(function (data) {
+            message("這是還沒儲存的預覽", false);
+            show(data.html);
+          }).catch(function (e) { message(e.message, true); });
+        });
+
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          if (!confirm("儲存後，之後的預約都會簽新的契約。已經預覽過全文、確定內容正確嗎？")) return;
+          send("", "儲存中…").then(function (data) {
+            message("已儲存成版本 " + data.version, false);
+            location.reload();
+          }).catch(function (err) { message(err.message, true); });
+        });
+
+        document.querySelectorAll("[data-version]").forEach(function (button) {
+          if (button.tagName !== "BUTTON") return;
+          button.addEventListener("click", function () {
+            message("版本 " + button.dataset.version, false);
+            preview.hidden = false;
+            StoreContract.load(preview, button.dataset.version).then(function () { preview.scrollIntoView({ block: "nearest" }); });
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

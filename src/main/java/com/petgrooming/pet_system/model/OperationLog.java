@@ -87,6 +87,7 @@ public class OperationLog {
             Map.entry("CREATE_MEMBER_TIER", "新增會員卡等級"),
             Map.entry("UPDATE_MEMBER_TIER", "更新會員卡等級"),
             Map.entry("UPDATE_BOOKING_POLICY", "更新預約與訂金規則"),
+            Map.entry("CREATE_CONTRACT", "新增契約版本"),
             Map.entry("CREATE_DISCOUNT_RULE", "新增優惠"),
             Map.entry("UPDATE_DISCOUNT_RULE", "更新優惠"),
             Map.entry("END_DISCOUNT_RULE", "結束優惠"),

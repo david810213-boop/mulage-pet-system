@@ -20,7 +20,6 @@ import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository; // ⚡ 注入 Repository 來查資料庫
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
-import com.petgrooming.pet_system.utils.ContractInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -65,6 +64,7 @@ public class AppointmentService {
     private final PetMenuService petMenuService; // 品種價目表
     private final OnlineBookingService onlineBookingService; // 顧客線上預約開關
     private final SignatureRecordService signatureRecordService; // 契約簽名留存
+    private final ContractService contractService;
     private final StoreProfileService storeProfileService; // 營業時間與聯絡方式
     private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
 
@@ -99,6 +99,7 @@ public class AppointmentService {
         if (!staffAssisted) {
             requireGapForLargeCoatedDog(user, pet, req.getDate(), req.getStartTime());
         }
+        String contractVersion = contractService.getForSigning(req.getContractVersion()).version();
         String signature = requireContractSignature(req.getContractSignatureData());
 
         reserveSlotFor(pet, req.getDate(), req.getStartTime());
@@ -115,8 +116,9 @@ public class AppointmentService {
             requireItemsFitPet(items, comboItems, pet);
         }
 
-        Appointment saved = appointmentRepository.save(
-                newAppointment(req, user, pet, items, signature, assessment, staffAssisted));
+        Appointment appointment = newAppointment(req, user, pet, items, signature, assessment, staffAssisted);
+        appointment.setContractVersion(contractVersion);
+        Appointment saved = appointmentRepository.save(appointment);
         signatureRecordService.recordContract(saved, operatorUsername.equals(username) ? user
                 : userRepository.findByUsername(operatorUsername).orElse(user));
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
@@ -328,7 +330,6 @@ public class AppointmentService {
                 .confirmedTime(confirmed ? LocalDateTime.now() : null)
                 .contractSignatureImage(signature)
                 .contractAgreedAt(LocalDateTime.now())
-                .contractVersion(ContractInfo.VERSION)
                 .photoShareConsent(Boolean.TRUE.equals(req.getPhotoShareConsent()))
                 .depositNoticeAgreedAt(Boolean.TRUE.equals(req.getDepositNoticeAgreed()) ? LocalDateTime.now() : null)
                 .firstVisitAssessment(assessment)

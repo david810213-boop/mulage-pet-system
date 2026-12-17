@@ -30,6 +30,9 @@ public class AppointmentRequest {
     @NotBlank(message = "請詳閱定型化契約，並在簽名板上親筆簽名後再送出預約")
     private String contractSignatureData;
 
+    @Schema(description = "畫面上給顧客閱讀的契約版本；店家剛更新契約時會擋下來，請顧客重新閱讀")
+    private String contractVersion;
+
     @Schema(description = "契約第二十一條：是否同意分享美容照片（未勾＝不同意）")
     private Boolean photoShareConsent;
 

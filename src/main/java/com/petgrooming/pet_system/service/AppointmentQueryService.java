@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.config.BusinessHours;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
+import com.petgrooming.pet_system.dto.ContractDocument;
 import com.petgrooming.pet_system.dto.LateCancelView;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.dto.TimeSlotResponse;
@@ -26,7 +27,6 @@ import com.petgrooming.pet_system.repository.GroomingItemRepository; // ⚡ 注�
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.TransactionRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
-import com.petgrooming.pet_system.utils.ContractInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +62,7 @@ public class AppointmentQueryService {
     private final StoreProfileService storeProfileService; // 營業時間
     private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
     private final GroomingItemRepository groomingItemRepository; // 開單項目是不是主要服務
+    private final ContractService contractService;
 
     // ── 查詢自己的預約 ────────────────────────────────────────────────────
     public List<AppointmentResponse> getMyAppointments(String username) {
@@ -264,8 +265,9 @@ public class AppointmentQueryService {
     // ── 取得某筆預約的完整消費明細（供 LIFF「我的預約」點擊查看用）──────
     // 權限：本人（該預約的顧客）或店家/員工皆可查看
     // ── 契約副本——顧客（或店員）查看這筆預約簽署的契約紀錄 ──
-    // 契約全文由前端載入 /liff/contract-body.html（同一版本），這裡只回傳簽署證明：
+    // 契約全文由前端載入 /liff/contract-body.html?version=（簽署的那一版），這裡只回傳簽署證明：
     // 版本、簽署時間、甲方簽名、乙方簽名檔、影像使用同意，以及雙方基本資料。
+    @Transactional(readOnly = true)
     public Map<String, Object> getContractRecord(Long appointmentId, String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到使用者"));
@@ -280,7 +282,8 @@ public class AppointmentQueryService {
         m.put("petName", a.getPetName());
         m.put("serviceDate", a.getDate() != null ? a.getDate().toString() : null);
         m.put("contractVersion", a.getContractVersion() != null ? a.getContractVersion() : "2026-10-02 之前版本");
-        m.put("currentVersion", ContractInfo.VERSION);
+        m.put("currentVersion", contractService.findCurrent().map(ContractDocument::version).orElse(null));
+        m.put("contractAvailable", contractService.find(a.getContractVersion()).isPresent());
         m.put("agreedAt", a.getContractAgreedAt() != null ? a.getContractAgreedAt().toString() : null);
         m.put("customerSignature", a.getContractSignatureImage());
         m.put("photoShareConsent", a.isPhotoShareConsent());

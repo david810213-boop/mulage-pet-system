@@ -108,6 +108,7 @@
 - 毛孩能選哪些價目表項目只在 `PetMenuService` 比對，頁面看 `PetResponse.menuItemIds`，不要在前端另寫一份規則；顯示價格用 `GroomingItemResponse.priceLabel`，開單項目的金額範圍用 `PriceBounds`（見 `docs/adr/0018-price-sheet.md`）
 - 預約、訂金、取消的數字讀 `BookingPolicyService.current()`，畫面上的規則說明用 `BookingRuleText` 產生，不要在頁面另寫一份（見 `docs/adr/0020-booking-policy.md`）
 - 服務優惠是 `DiscountRule` 設定：誰有資格只在 `PromotionEligibility` 判斷，多種折扣怎麼取捨只在 `EligibleOffers` 計算，結帳、預覽、明細都呼叫它（見 `docs/adr/0021-discount-rule.md`）
+- 定型化契約的條文範本在 `resources/contract`，已經有人簽過的檔案不能修改；店家資料與費用在 `store_contracts`，只能新增版本，全文一律由 `ContractService` 取得（見 `docs/adr/0023-store-contract.md`）
 - 員工積分可以關閉：頁面上任何積分、績效、待補經手人的文字都要用 `${@storeProfileService.current().pointsEnabled}` 包起來，績效紀錄只透過 `PerformanceService` 寫入（見 `docs/adr/0022-points-switch.md`）
 - 寫程式時遵守計畫第五節 5-2 的資安規定；送 PR 前跑完 5-3 的檢查流程（`mvn verify`、`/security-review`、`differential-review`）
 - 不得連線正式資料庫、不得自己合併 PR 或部署
