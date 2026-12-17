@@ -285,8 +285,9 @@
                 </td>
                 <td style="padding: 10px 16px">
                   <form th:if="${s.active and s.id != user?.id}" th:action="@{/admin/staff/{id}/deactivate(id=${s.id})}" method="post"
-                        th:data-name="${s.name}"
-                        onsubmit="return confirm('確定要停用「' + this.dataset.name + '」嗎？停用後不能登入、不會出現在經手人選單，過去的積分會保留。');">
+                        th:with="points=${@storeProfileService.current().pointsEnabled}"
+                        th:data-name="${s.name}" th:data-kept="${points} ? '積分' : '紀錄'"
+                        onsubmit="return confirm('確定要停用「' + this.dataset.name + '」嗎？停用後不能登入、不會出現在經手人選單，過去的' + this.dataset.kept + '會保留。');">
                     <button type="submit" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; color: #c62828; border-color: #e0a8a8">停用</button>
                   </form>
                   <form th:unless="${s.active}" th:action="@{/admin/staff/{id}/activate(id=${s.id})}" method="post">
@@ -407,7 +408,7 @@
             新增代班
           </h3>
           <p style="margin: 0 0 1rem; font-size: 13px; color: var(--brown-light)">
-            代班只幫忙美容、不用登入系統，只要填姓名。開單時由正職選為經手人，積分記在代班名下，名字後面會自動加上「（代班）」。
+            代班只幫忙美容、不用登入系統，只要填姓名。開單時由正職選為經手人，<th:block th:if="${@storeProfileService.current().pointsEnabled}">積分記在代班名下，</th:block>名字後面會自動加上「（代班）」。
           </p>
           <form method="post" th:action="@{/admin/staff/part-time}"
                 style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) auto; gap: 16px; align-items: end">
@@ -562,18 +563,18 @@
                       color: var(--brown-mid);
                       margin-bottom: 4px;
                     "
-                    >績效分類</label
+                    th:text="${@storeProfileService.current().pointsEnabled} ? '績效分類' : '項目分類'">績效分類</label
                   >
                   <select name="performanceCategory" required style="width: 100%; padding: 6px">
                     <option th:each="cat : ${T(com.petgrooming.pet_system.enums.PerformanceCategory).values()}"
                             th:if="${cat.name() != 'CHECKIN' and cat.name() != 'CHECKOUT' and cat.name() != 'COMPLETE'}"
                             th:value="${cat.name()}"
-                            th:text="${cat.label} + '（' + ${cat.defaultPoints} + '分)'"
+                            th:text="${cat.label} + (${@storeProfileService.current().pointsEnabled} ? '（' + ${cat.defaultPoints} + '分)' : '')"
                             th:selected="${cat.name() == 'OTHER'}"></option>
                   </select>
                 </div>
 
-                <div class="field" style="margin: 0">
+                <div class="field" style="margin: 0" th:if="${@storeProfileService.current().pointsEnabled}">
                   <label
                     style="
                       display: block;
@@ -870,7 +871,7 @@
                           border-radius: 4px;
                         "
                       />
-                      <select
+                      <select th:if="${@storeProfileService.current().pointsEnabled}"
                         name="points"
                         style="
                           width: 100px;

@@ -29,13 +29,17 @@ public class WalkInOrderOperatorService {
     private final WalkInOrderItemRepository orderItemRepository;
     private final UserRepository userRepository;
     private final PerformanceService performanceService;
+    private final StoreProfileService storeProfileService; // 有沒有使用積分
 
     // ── 待補經手人清單（operatorStaff 為 null 的項目）──────────────
     // 只列出「有積分可算」的項目——零售商品加購（points 固定 0）
     // 不會產生績效，補了經手人也沒有計算意義，不需要出現在這份待辦清單裡。
     public List<WalkInOrderResponse.ItemLine> pendingOperatorItems() {
-        List<WalkInOrderItem> pending = orderItemRepository.findByOperatorStaffIsNull();
         List<WalkInOrderResponse.ItemLine> result = new ArrayList<>();
+        if (!storeProfileService.current().isPointsEnabled()) {
+            return result;
+        }
+        List<WalkInOrderItem> pending = orderItemRepository.findByOperatorStaffIsNull();
         for (WalkInOrderItem oi : pending) {
             if (oi.getPoints() <= 0) continue;
             WalkInOrderResponse.ItemLine line = new WalkInOrderResponse.ItemLine();
@@ -120,6 +124,9 @@ public class WalkInOrderOperatorService {
         LocalDate serviceDate = order.getCreatedAt() != null
                 ? order.getCreatedAt().toLocalDate()
                 : LocalDate.now();
+        if (!storeProfileService.current().countsPoints(serviceDate)) {
+            return;
+        }
 
         if (item.getOperatorStaff2() != null) {
             // 雙人經手，積分各半
@@ -143,8 +150,13 @@ public class WalkInOrderOperatorService {
 
     // ── 經手人積分結算報表（排除未填寫）────────────────────────────
     public List<OperatorPointsResponse> operatorPointsReport() {
-        List<Object[]> rows = orderItemRepository.sumPointsByOperator();
         List<OperatorPointsResponse> result = new ArrayList<>();
+        StoreInfo store = storeProfileService.current();
+        if (!store.isPointsEnabled()) {
+            return result;
+        }
+        LocalDate since = store.getPointsSince();
+        List<Object[]> rows = orderItemRepository.sumPointsByOperator(since == null ? null : since.atStartOfDay());
         for (Object[] r : rows) {
             String operatorName = (String) r[1];
             double totalPoints = r[2] != null ? ((Number) r[2]).doubleValue() : 0;

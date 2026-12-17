@@ -5,6 +5,7 @@ import com.petgrooming.pet_system.interceptor.DeprecatedApiInterceptor;
 import com.petgrooming.pet_system.interceptor.LoginInterceptor;
 import com.petgrooming.pet_system.interceptor.MobileRedirectInterceptor;
 import com.petgrooming.pet_system.interceptor.PasswordChangeInterceptor;
+import com.petgrooming.pet_system.interceptor.PointsFeatureInterceptor;
 import com.petgrooming.pet_system.interceptor.RateLimitInterceptor;
 import com.petgrooming.pet_system.interceptor.RoleInterceptor;
 import jakarta.servlet.Filter;
@@ -31,7 +32,8 @@ import java.util.List;
  * order(2) PasswordChangeInterceptor → 還沒改初始密碼的帳號只能開改密碼頁
  * order(3) RoleInterceptor → 確認角色是否有權限（讀 @RequireRole）
  * order(4) CsrfInterceptor → 以 Cookie 登入的寫入請求確認 CSRF token 是否正確（標 @SkipCsrf 的略過）
- * order(5) MobileRedirectInterceptor → 員工用手機開啟有手機版的頁面時，
+ * order(5) PointsFeatureInterceptor → 店家沒有使用員工積分時，績效相關頁面導回首頁
+ * order(6) MobileRedirectInterceptor → 員工用手機開啟有手機版的頁面時，
  *          自動導向 /m 底下的對應頁面
  */
 @Configuration
@@ -43,6 +45,7 @@ public class WebConfig implements WebMvcConfigurer {
         private final PasswordChangeInterceptor passwordChangeInterceptor;
         private final RoleInterceptor roleInterceptor;
         private final CsrfInterceptor csrfInterceptor;
+        private final PointsFeatureInterceptor pointsFeatureInterceptor;
         private final MobileRedirectInterceptor mobileRedirectInterceptor;
         private final DeprecatedApiInterceptor deprecatedApiInterceptor;
         private final CurrentUserArgumentResolver currentUserArgumentResolver;
@@ -176,7 +179,12 @@ public class WebConfig implements WebMvcConfigurer {
                                                 "/error", "/favicon.ico")
                                 .order(4);
 
-                // 5. 員工手機版自動導向（在登入檢查之後，才讀得到角色）
+                // 5. 店家沒有使用員工積分時，績效與待補經手人的頁面不開放
+                registry.addInterceptor(pointsFeatureInterceptor)
+                                .addPathPatterns("/admin/performance/**", "/m/perf/**", "/m/operators/**")
+                                .order(5);
+
+                // 6. 員工手機版自動導向（在登入檢查之後，才讀得到角色）
                 // 只對 GET 且在對照表裡的網頁版路徑生效，其餘請求直接放行
                 registry.addInterceptor(mobileRedirectInterceptor)
                                 .addPathPatterns("/**")
@@ -189,6 +197,6 @@ public class WebConfig implements WebMvcConfigurer {
                                                 "/css/**", "/js/**", "/images/**", "/static/**", "/pwa/**",
                                                 "/actuator/**",
                                                 "/error", "/favicon.ico")
-                                .order(5);
+                                .order(6);
         }
 }

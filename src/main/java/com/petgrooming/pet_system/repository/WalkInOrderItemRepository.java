@@ -37,13 +37,14 @@ public interface WalkInOrderItemRepository extends JpaRepository<WalkInOrderItem
     @Query("select oi from WalkInOrderItem oi where oi.id = :id")
     Optional<WalkInOrderItem> lockById(@Param("id") Long id);
 
-    // 積分結算 —— 依經手人（實際員工）分組加總（排除未填寫）
+    // 積分結算 —— 依經手人（實際員工）分組加總（排除未填寫）；since 是 null 時從頭計算
     @Query("""
         select oi.operatorStaff.id, oi.operatorStaff.name, sum(oi.points), sum(oi.price), count(oi)
         from WalkInOrderItem oi
         where oi.operatorStaff is not null
+          and (:since is null or oi.order.createdAt >= :since)
         group by oi.operatorStaff.id, oi.operatorStaff.name
         order by sum(oi.points) desc
     """)
-    List<Object[]> sumPointsByOperator();
+    List<Object[]> sumPointsByOperator(@Param("since") LocalDateTime since);
 }

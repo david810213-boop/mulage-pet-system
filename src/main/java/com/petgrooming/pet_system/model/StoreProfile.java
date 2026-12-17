@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.EnumMap;
@@ -117,11 +118,23 @@ public class StoreProfile {
     @Column(name = "liff_id", nullable = false, length = 60)
     private Map<LiffPage, String> liffIds = new EnumMap<>(LiffPage.class);
 
-    /** 改成多店家版之前就在營運的店家；只給遷移檔判斷要不要寫入原本寫死的規則，由遷移檔設定。 */
+    /** 使用員工積分與獎金；還沒設定過時是 null，既有店家視為使用、新店視為不使用。 */
+    @Column(name = "points_enabled")
+    private Boolean pointsEnabled;
+
+    /** 最近一次開啟積分的日期；更早的項目不列入待補經手人。從來沒有關閉過時是 null。 */
+    @Column(name = "points_since")
+    private LocalDate pointsSince;
+
+    /** 改成多店家版之前就在營運的店家；給遷移檔判斷要不要寫入原本寫死的規則，由遷移檔設定。 */
     @Column(name = "legacy_store", nullable = false, columnDefinition = "boolean not null default false")
     private boolean legacyStore;
 
     private LocalDateTime updatedAt;
 
     private String updatedBy;
+
+    public boolean usesPoints() {
+        return pointsEnabled != null ? pointsEnabled : legacyStore;
+    }
 }

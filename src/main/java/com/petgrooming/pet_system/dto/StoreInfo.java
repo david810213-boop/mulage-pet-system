@@ -1,6 +1,7 @@
 package com.petgrooming.pet_system.dto;
 
 import com.petgrooming.pet_system.enums.LiffPage;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
 import lombok.Builder;
@@ -39,6 +40,16 @@ public class StoreInfo {
     String themeColor;
 
     Map<LiffPage, String> liffIds;
+
+    /** 使用員工積分與獎金；不使用時相關的頁面與文字都不出現，也不記錄積分。 */
+    boolean pointsEnabled;
+    /** 積分從哪一天開始使用；null 是從一開始。 */
+    LocalDate pointsSince;
+
+    /** 這一天的服務要不要計算積分。 */
+    public boolean countsPoints(LocalDate serviceDate) {
+        return pointsEnabled && (pointsSince == null || serviceDate == null || !serviceDate.isBefore(pointsSince));
+    }
 
     /** 加官方 LINE 好友的網址；沒有設定時是 null。 */
     public String getLineOfficialUrl() {

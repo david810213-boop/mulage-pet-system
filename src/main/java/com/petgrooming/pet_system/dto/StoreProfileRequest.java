@@ -79,6 +79,9 @@ public class StoreProfileRequest {
     @Pattern(regexp = "|#[0-9a-fA-F]{6}", message = "主色請填 # 加 6 碼色碼")
     private String themeColor;
 
+    /** 使用員工積分與獎金；沒有送出時維持原本的設定。 */
+    private Boolean pointsEnabled;
+
     /** 格式與「同一個頻道」由 StoreProfileService 檢查。 */
     private Map<LiffPage, String> liffIds = new EnumMap<>(LiffPage.class);
 }

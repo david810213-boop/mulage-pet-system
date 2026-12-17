@@ -9,7 +9,7 @@
       <div class="content">
         <h2 style="margin-bottom: 4px">操作紀錄</h2>
         <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem">
-          記錄預約、錢包、現場開單、績效、會員資料修改、帳號登入等關鍵操作。僅保留最近 60 天。
+          記錄預約、錢包、現場開單、<th:block th:if="${@storeProfileService.current().pointsEnabled}">績效、</th:block>會員資料修改、帳號登入等關鍵操作。僅保留最近 60 天。
         </p>
 
         <div style="display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap">
@@ -25,7 +25,7 @@
              th:classappend="${category == 'RETAIL'} ? ' btn-primary' : ' btn-outline'">零售商品</a>
           <a href="/admin/operation-logs?category=SUPPLY" class="btn"
              th:classappend="${category == 'SUPPLY'} ? ' btn-primary' : ' btn-outline'">店用洗劑</a>
-          <a href="/admin/operation-logs?category=PERFORMANCE" class="btn"
+          <a th:if="${@storeProfileService.current().pointsEnabled}" href="/admin/operation-logs?category=PERFORMANCE" class="btn"
              th:classappend="${category == 'PERFORMANCE'} ? ' btn-primary' : ' btn-outline'">績效</a>
           <a href="/admin/operation-logs?category=CUSTOMER" class="btn"
              th:classappend="${category == 'CUSTOMER'} ? ' btn-primary' : ' btn-outline'">會員資料</a>

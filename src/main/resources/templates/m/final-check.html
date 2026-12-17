@@ -143,19 +143,19 @@
     <div class="field">
       <label for="gPrice">自訂價格</label>
       <input type="number" name="customPrice" id="gPrice" min="0" inputmode="numeric" placeholder="留空就用原價" />
-      <small>價格浮動的項目（例如剪毛）才需要填；積分照項目原本設定計算</small>
+      <small>價格浮動的項目（例如剪毛）才需要填<th:block th:if="${@storeProfileService.current().pointsEnabled}">；積分照項目原本設定計算</th:block></small>
     </div>
     <div class="field">
       <label for="gOp">經手人</label>
       <select name="operatorStaffId" id="gOp">
-        <option value="">稍後補填</option>
+        <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '稍後補填' : '不指定'">稍後補填</option>
         <option th:each="s : ${staffOptions}" th:value="${s.id}" th:text="${s.name}">小芸</option>
       </select>
       <select name="operatorStaffId2" aria-label="第二經手人" style="margin-top:6px">
-        <option value="">第二經手人（選填，積分各半）</option>
+        <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '第二經手人（選填，積分各半）' : '第二經手人（選填）'">第二經手人（選填，積分各半）</option>
         <option th:each="s : ${staffOptions}" th:value="${s.id}" th:text="${s.name}">小芸</option>
       </select>
-      <small>選了就當下計入積分，填好後不能修改</small>
+      <small th:if="${@storeProfileService.current().pointsEnabled}">選了就當下計入積分，填好後不能修改</small>
     </div>
     <div class="btn-row">
       <button type="button" class="btn sec" data-close-sheet>取消</button>
@@ -179,7 +179,7 @@
         <label for="cPrice">金額</label>
         <input type="number" name="price" id="cPrice" required min="0" inputmode="numeric" placeholder="300" />
       </div>
-      <div class="field">
+      <div class="field" th:if="${@storeProfileService.current().pointsEnabled}">
         <label for="cCat">積分分類</label>
         <select name="category" id="cCat">
           <option value="">不計積分</option>
@@ -191,14 +191,14 @@
     <div class="field">
       <label for="cOp">經手人</label>
       <select name="operatorStaffId" id="cOp">
-        <option value="">稍後補填</option>
+        <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '稍後補填' : '不指定'">稍後補填</option>
         <option th:each="s : ${staffOptions}" th:value="${s.id}" th:text="${s.name}">小芸</option>
       </select>
       <select name="operatorStaffId2" aria-label="第二經手人" style="margin-top:6px">
-        <option value="">第二經手人（選填，積分各半）</option>
+        <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '第二經手人（選填，積分各半）' : '第二經手人（選填）'">第二經手人（選填，積分各半）</option>
         <option th:each="s : ${staffOptions}" th:value="${s.id}" th:text="${s.name}">小芸</option>
       </select>
-      <small>選了就當下計入積分，填好後不能修改</small>
+      <small th:if="${@storeProfileService.current().pointsEnabled}">選了就當下計入積分，填好後不能修改</small>
     </div>
     <div class="btn-row">
       <button type="button" class="btn sec" data-close-sheet>取消</button>

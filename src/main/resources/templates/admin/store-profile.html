@@ -123,6 +123,21 @@
           </div>
 
           <div class="card" style="margin-bottom: 1.25rem">
+            <h3 class="sp-title">員工積分與獎金</h3>
+            <div class="sp-field" style="max-width: 320px">
+              <label for="pointsEnabled">要不要使用</label>
+              <select id="pointsEnabled" name="pointsEnabled" style="width: 100%; margin: 0">
+                <option value="true" th:selected="${form.pointsEnabled == true}">使用</option>
+                <option value="false" th:selected="${form.pointsEnabled != true}">不使用</option>
+              </select>
+            </div>
+            <p class="sp-hint" style="margin: 12px 0 0">
+              不使用時，績效、獎金、待補經手人都不會出現，也不記錄積分；開單時仍然可以選經手人，消費明細看得到是誰做的。<br />
+              之後再開啟，只計算開啟當天以後的服務。
+            </p>
+          </div>
+
+          <div class="card" style="margin-bottom: 1.25rem">
             <h3 class="sp-title">主色</h3>
             <div class="sp-color">
               <input type="color" id="themePicker" aria-label="選擇主色" />

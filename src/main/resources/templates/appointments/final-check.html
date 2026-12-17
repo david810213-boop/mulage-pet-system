@@ -182,7 +182,7 @@
                 <div class="field" style="margin:0; width:130px;">
                   <label style="font-size:12px;">經手人</label>
                   <select name="operatorStaffId">
-                    <option value="">稍後補填</option>
+                    <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '稍後補填' : '不指定'">稍後補填</option>
                     <option th:each="s : ${staffList}" th:value="${s.id}" th:text="${s.name}"></option>
                   </select>
                   <select name="operatorStaffId2" style="margin-top:4px; font-size:11px;">
@@ -193,7 +193,7 @@
                 <button type="submit" class="btn btn-outline" style="padding:6px 14px; font-size:12px;">加入</button>
               </form>
             </div>
-            <p style="font-size: 11px; color: var(--brown-light); margin: 6px 0 0;">
+            <p th:if="${@storeProfileService.current().pointsEnabled}" style="font-size: 11px; color: var(--brown-light); margin: 6px 0 0;">
               💡 有填自訂價格時，這筆收費金額照你填的數字，但積分仍照這個項目原本設定的值計算，不受改價影響。
             </p>
 
@@ -213,7 +213,7 @@
                   <label style="font-size:12px;">金額</label>
                   <input type="number" name="price" min="0" required />
                 </div>
-                <div class="field" style="margin:0; width:140px;">
+                <div class="field" style="margin:0; width:140px;" th:if="${@storeProfileService.current().pointsEnabled}">
                   <label style="font-size:12px;">積分分類（選填）</label>
                   <select name="category">
                     <option value="">不計積分（其他）</option>
@@ -223,7 +223,7 @@
                 <div class="field" style="margin:0; width:130px;">
                   <label style="font-size:12px;">經手人</label>
                   <select name="operatorStaffId">
-                    <option value="">稍後補填</option>
+                    <option value="" th:text="${@storeProfileService.current().pointsEnabled} ? '稍後補填' : '不指定'">稍後補填</option>
                     <option th:each="s : ${staffList}" th:value="${s.id}" th:text="${s.name}"></option>
                   </select>
                   <select name="operatorStaffId2" style="margin-top:4px; font-size:11px;">
