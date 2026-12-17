@@ -58,6 +58,10 @@ jobs:
           # 萬用字元要照 Railway 的寫法：target 裡多一個 jar 就會啟動到別的檔案
           SERVER_PORT=8082 nohup java -jar target/*jar > current.log 2>&1 &
           bash .github/scripts/wait-healthy.sh 8082 current.log
+          # 轉址要是相對路徑：帶 http:// 網域的轉址會被 CSP 擋下，表單送出後畫面不會換頁
+          curl -sS -o /dev/null -D redirect.txt -H 'X-Forwarded-Proto: https' http://127.0.0.1:8082/appointments/slots-manage
+          grep -i '^location:' redirect.txt || { echo "::error::未登入開後台頁沒有轉址"; cat redirect.txt; exit 1; }
+          grep -qi '^location: /' redirect.txt || { echo "::error::轉址帶了網域，表單送出後會被 CSP 擋下"; exit 1; }
       - name: Log
         if: always()
         run: grep -nE 'ERROR|WARN|Started|Caused by|FAILED' current.log | cut -c1-300 | tail -60; echo ------; tail -60 current.log | cut -c1-300
