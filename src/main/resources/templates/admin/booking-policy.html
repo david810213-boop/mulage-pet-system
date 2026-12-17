@@ -5,6 +5,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content" style="max-width: 860px">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/booking-policy')}"></div>
         <style>
           .bp-card { margin-bottom: 1.25rem; }
           .bp-title { font-size: 16px; margin: 0 0 4px; }

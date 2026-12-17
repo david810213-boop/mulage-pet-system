@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.model.AssistantMessage;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AssistantMessageRepository;
 import com.petgrooming.pet_system.service.OnlineBookingService;
+import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.assistant.LlmClient.LlmResult;
 import com.petgrooming.pet_system.service.assistant.LlmClient.Usage;
 import java.time.LocalDate;
@@ -39,10 +40,11 @@ public class AssistantService {
     static final double BUDGET_GUARD = 0.95;
     private static final int HISTORY_HOURS = 2;
 
-    static final String LIMIT_TODAY = "今天的提問次數用完了，明天再來找慕馬，或直接聯絡店家喔！";
-    static final String LIMIT_BUDGET = "慕馬這個月要休息一下了，有問題請直接聯絡店家喔！";
-    static final String UNAVAILABLE = "慕馬現在有點忙，請稍後再試，或直接聯絡店家喔！";
-    static final String EMPTY_ANSWER = "這個問題慕馬不太確定，幫你聯絡店家確認比較準喔！";
+    // 固定回覆，%s 是小助手的稱呼
+    static final String LIMIT_TODAY = "今天的提問次數用完了，明天再來找%s，或直接聯絡店家喔！";
+    static final String LIMIT_BUDGET = "%s這個月要休息一下了，有問題請直接聯絡店家喔！";
+    static final String UNAVAILABLE = "%s現在有點忙，請稍後再試，或直接聯絡店家喔！";
+    static final String EMPTY_ANSWER = "這個問題%s不太確定，幫你聯絡店家確認比較準喔！";
 
     private final AssistantSettings settings;
     private final LlmClient llmClient;
@@ -50,6 +52,11 @@ public class AssistantService {
     private final AssistantPrompt prompt;
     private final AssistantMessageRepository repository;
     private final OnlineBookingService onlineBookingService;
+    private final StoreProfileService storeProfileService;
+
+    private String assistantName() {
+        return storeProfileService.current().getAssistantName();
+    }
 
     public AssistantQuotaResponse quota(User user) {
         if (user == null || !settings.availableTo(user.getId())) {
@@ -60,7 +67,7 @@ public class AssistantService {
 
     public AssistantReplyResponse ask(User user, AssistantMessageRequest req) {
         if (user == null || !settings.availableTo(user.getId())) {
-            throw new AssistantException(ErrorCode.FORBIDDEN, "慕馬目前還沒開放");
+            throw new AssistantException(ErrorCode.FORBIDDEN, assistantName() + "目前還沒開放");
         }
         String message = req.message().trim();
         if (message.isEmpty()) {
@@ -72,12 +79,12 @@ public class AssistantService {
 
         int remaining = remainingToday(user);
         if (remaining <= 0) {
-            return fallback(user, message, req.page(), LIMIT_TODAY, "limit", 0);
+            return fallback(user, message, req.page(), LIMIT_TODAY.formatted(assistantName()), "limit", 0);
         }
         double spent = repository.sumCostSince(LocalDate.now().withDayOfMonth(1).atStartOfDay());
         if (spent >= settings.getMonthlyBudgetUsd() * BUDGET_GUARD) {
             log.warn("[慕馬] 本月花費 ${} 已達預算上限，暫停回答", String.format("%.4f", spent));
-            return fallback(user, message, req.page(), LIMIT_BUDGET, "limit", remaining);
+            return fallback(user, message, req.page(), LIMIT_BUDGET.formatted(assistantName()), "limit", remaining);
         }
 
         List<Map<String, Object>> messages = history(user);
@@ -88,7 +95,7 @@ public class AssistantService {
             turn = converse(user, messages, req.page());
         } catch (AssistantUnavailableException e) {
             log.warn("[慕馬] 呼叫失敗：{}", e.getMessage());
-            return fallback(user, message, req.page(), UNAVAILABLE, "error", remaining);
+            return fallback(user, message, req.page(), UNAVAILABLE.formatted(assistantName()), "error", remaining);
         }
         save(user, AssistantMessage.ROLE_USER, message, req.page(), Usage.ZERO, 0, false);
         save(user, AssistantMessage.ROLE_ASSISTANT, turn.answer(), req.page(), turn.usage(), turn.cost(), false);
@@ -106,7 +113,7 @@ public class AssistantService {
         }
         double spent = repository.sumCostSince(LocalDate.now().withDayOfMonth(1).atStartOfDay());
         if (spent >= settings.getMonthlyBudgetUsd() * BUDGET_GUARD) {
-            throw new AssistantException("本月花費已達預算上限，慕馬暫停回答");
+            throw new AssistantException("本月花費已達預算上限，" + assistantName() + "暫停回答");
         }
         List<Map<String, Object>> messages = new ArrayList<>();
         messages.add(textMessage("user", message));
@@ -169,7 +176,7 @@ public class AssistantService {
             actions = actions.stream().filter(act -> !"booking".equals(act.type())).toList();
         }
         if (text.isEmpty()) {
-            text = EMPTY_ANSWER;
+            text = EMPTY_ANSWER.formatted(assistantName());
             actions = List.of(AssistantActions.contact());
         }
         double cost = settings.costUsd(usage.input(), usage.output(), usage.cacheRead(), usage.cacheWrite());

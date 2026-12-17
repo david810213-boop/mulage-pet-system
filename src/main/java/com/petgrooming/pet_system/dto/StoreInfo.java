@@ -43,6 +43,9 @@ public class StoreInfo {
 
     Map<LiffPage, String> liffIds;
 
+    /** AI 小助手的稱呼，後台與 LIFF 顯示用。 */
+    String assistantName;
+
     /** 使用員工積分與獎金；不使用時相關的頁面與文字都不出現，也不記錄積分。 */
     boolean pointsEnabled;
     /** 積分從哪一天開始使用；null 是從一開始。 */

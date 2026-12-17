@@ -1,19 +1,20 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
-  <head th:replace="~{fragments/header :: common-head('慕馬對話紀錄')}"></head>
+  <head th:replace="~{fragments/header :: common-head(${@storeProfileService.current().assistantName + '對話紀錄'})}"></head>
   <body>
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
-      <div class="content">
-        <h2 style="margin-bottom: 4px">慕馬對話紀錄</h2>
+      <div class="content" th:with="assistant=${@storeProfileService.current().assistantName}">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/assistant-logs')}"></div>
+        <h2 style="margin-bottom: 4px"><th:block th:text="${assistant}">AI 小助手</th:block>對話紀錄</h2>
         <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem">
-          顧客在 LINE 會員頁問慕馬的問題與回答，顯示最近 14 天。發現回答不對時，記下來修改慕馬的知識文件。
+          顧客在 LINE 會員頁問<th:block th:text="${assistant}">AI 小助手</th:block>的問題與回答，顯示最近 14 天。發現回答不對時，記下來修改<th:block th:text="${assistant}">AI 小助手</th:block>的知識文件。
         </p>
 
         <div class="card" style="margin-bottom: 1rem">
-          <h3 style="margin: 0 0 4px">試問慕馬</h3>
+          <h3 style="margin: 0 0 4px">試問<th:block th:text="${assistant}">AI 小助手</th:block></h3>
           <p style="font-size: 13px; color: var(--brown-light); margin: 0 0 12px">
-            以指定會員的身分問一題，慕馬會查這位會員的預約、訂金、儲值金與毛孩資料來回答。不扣會員的每日題數；每題約 NT$0.05～0.3，算進本月花費。
+            以指定會員的身分問一題，<th:block th:text="${assistant}">AI 小助手</th:block>會查這位會員的預約、訂金、儲值金與毛孩資料來回答。不扣會員的每日題數；每題約 NT$0.05～0.3，算進本月花費。
           </p>
           <form method="post" action="/admin/assistant-logs/trial" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
             <input type="text" name="keyword" th:value="${trialKeyword}" placeholder="會員姓名或電話" required style="width: 180px" />
@@ -87,7 +88,7 @@
             <tr th:each="l : ${logs}" th:style="${l.fromCustomer} ? 'background:#faf7f2' : ''">
               <td th:text="${#temporals.format(l.createdAt, 'MM/dd HH:mm')}"></td>
               <td th:text="${l.memberName}"></td>
-              <td th:text="${l.fromCustomer} ? '顧客' : (${l.fallback} ? '慕馬（備用）' : '慕馬')"></td>
+              <td th:text="${l.fromCustomer} ? '顧客' : (${l.fallback} ? ${assistant + '（備用）'} : ${assistant})"></td>
               <td th:text="${l.content}" style="white-space: pre-wrap"></td>
               <td th:text="${l.page} == 'admin-trial' ? '後台試問' : (${l.page} ?: '—')"></td>
               <td th:text="${l.fromCustomer} ? '' : 'NT$' + ${#numbers.formatDecimal(l.costUsd * usage.usdToTwd, 1, 2)}"

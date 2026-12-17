@@ -5,6 +5,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content" style="max-width: 860px">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/store-profile')}"></div>
         <style>
           .sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
           .sp-field label { display: block; font-size: 14px; font-weight: 600; color: var(--brown-dark); margin-bottom: 4px; }

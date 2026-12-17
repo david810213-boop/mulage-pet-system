@@ -113,7 +113,7 @@ class StoreProfilePageTest extends IntegrationTestBase {
                 .andExpect(content().contentTypeCompatibleWith("text/javascript"))
                 .andExpect(content().string(containsString("window.STORE = Object.freeze({")))
                 .andExpect(content().string(containsString("\"shortName\":\"慕沐村\"")))
-                .andExpect(content().string(containsString("\"mark\":\"慕\",\"vipLabel\":\"MULAGE VIP\"")))
+                .andExpect(content().string(containsString("\"mark\":\"慕\",\"vipLabel\":\"MULAGE VIP\",\"assistantName\":\"慕馬\"")))
                 .andExpect(content().string(containsString(
                         "\"booking\":\"" + originalInfo.getLiffIds().get(LiffPage.BOOKING) + "\"")))
                 .andExpect(content().string(not(containsString("address"))));

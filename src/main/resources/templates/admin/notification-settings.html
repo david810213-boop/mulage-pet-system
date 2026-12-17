@@ -5,6 +5,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content" style="max-width: 860px">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/notification-settings')}"></div>
         <style>
           .ns-row { display: grid; grid-template-columns: 76px 1fr; gap: 6px 14px; padding: 14px 0; border-top: 1px solid var(--cream-300); }
           .ns-row:first-of-type { border-top: none; }
@@ -24,10 +25,7 @@
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
           <h2 style="margin: 0">🔔 LINE 通知設定</h2>
-          <div style="display:flex; gap:8px;">
-            <a th:href="@{/admin/message-templates}" class="btn">✏️ 通知文案</a>
-            <a href="/admin" class="btn">← 回後台</a>
-          </div>
+          <a href="/admin" class="btn">← 回後台</a>
         </div>
 
         <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>

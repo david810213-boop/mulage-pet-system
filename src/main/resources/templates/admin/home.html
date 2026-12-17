@@ -63,7 +63,7 @@
                 <strong th:unless="${onlineBookingEnabled}" style="color: #c62828;">暫停中</strong>
               </div>
               <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
-                暫停時，顧客在 LINE 點預約只會看到「請聯繫官方 LINE 客服，由專人協助預約」，慕馬也會這樣回答；
+                暫停時，顧客在 LINE 點預約只會看到「請聯繫官方 LINE 客服，由專人協助預約」，<th:block th:text="${@storeProfileService.current().assistantName}">AI 小助手</th:block>也會這樣回答；
                 員工網頁版／手機版代客預約、現場開單、會員綁定認領、錢包與訂金都照常。
               </p>
             </div>

@@ -7,6 +7,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content" style="max-width: 640px">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/payments/bank-account')}"></div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
           <h2 style="margin: 0">🏦 匯款帳號設定</h2>
           <a href="/appointments" class="btn">← 回預約管理</a>
