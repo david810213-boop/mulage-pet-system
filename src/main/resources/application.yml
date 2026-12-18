@@ -52,6 +52,10 @@ server:
     # 轉址只送路徑、不帶網域：HTTPS 在代理層結束，Tomcat 以為自己是 http，
     # 組出的 http:// 網址會被 CSP 的 form-action 擋下，表單送出後畫面停在原頁
     use-relative-redirects: true
+  servlet:
+    session:
+      # 只用 Cookie 記住工作階段，轉址網址不附加 ;jsessionid（會讓側欄判斷不出目前頁面，也不該出現在網址列）
+      tracking-modes: cookie
 
 app:
   # CSP 只回報不阻擋的緊急開關（見 SecurityHeadersFilter）

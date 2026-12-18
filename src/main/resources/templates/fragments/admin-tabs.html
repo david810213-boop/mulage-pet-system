@@ -1,0 +1,14 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <!-- 後台同一類頁面的切換按鈕，path 是目前頁面的網址：
+         <div th:replace="~{fragments/admin-tabs :: tabs('/admin/report')}"></div>
+         這一類只有一頁時不顯示。有些頁面員工也能開，但同類的其他頁面只有管理員能看，所以只對管理員顯示。 -->
+    <th:block th:fragment="tabs(path)" th:if="${user != null and user.admin}" th:with="group=${@adminMenuService.groupOf(path)}">
+      <nav th:if="${group.pages.size() > 1}" class="page-tabs" th:aria-label="${group.label}">
+        <a th:each="page : ${group.pages}" th:href="@{${page.path}}" th:text="${page.label}"
+           th:classappend="${page.path == path} ? 'is-active'" th:aria-current="${page.path == path} ? 'page'">頁面</a>
+      </nav>
+    </th:block>
+  </body>
+</html>

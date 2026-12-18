@@ -50,6 +50,12 @@ public class CloudinaryService {
         }
     }
 
+    /** 測試用：直接指定 Cloudinary 用戶端。 */
+    CloudinaryService(Cloudinary cloudinary) {
+        this.cloudinary = cloudinary;
+        this.configured = true;
+    }
+
     /**
      * 上傳一張圖片，回傳上傳結果（安全網址 + public_id，public_id 用於之後刪除/替換舊圖）。
      * @param file   前端上傳的圖片檔案
@@ -79,6 +85,10 @@ public class CloudinaryService {
         } catch (IOException e) {
             log.error("[Cloudinary] 上傳失敗", e);
             throw new MediaException("圖片上傳失敗，請稍後再試：" + e.getMessage());
+        } catch (RuntimeException e) {
+            // 帳號設定錯誤（例如 Cloud name 填錯）時 SDK 丟 RuntimeException，訊息只記在 log，不給顧客看
+            log.error("[Cloudinary] 上傳失敗，請檢查 CLOUDINARY_* 環境變數：{}", e.getMessage());
+            throw new MediaException("圖片上傳失敗，請稍後再試；一直失敗請聯絡店家");
         }
     }
 
