@@ -4,6 +4,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.petgrooming.pet_system.exception.MediaException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,6 +34,7 @@ public class CloudinaryService {
     private final Cloudinary cloudinary;
     private final boolean configured;
 
+    @Autowired
     public CloudinaryService(
             @Value("${cloudinary.cloud-name:}") String cloudName,
             @Value("${cloudinary.api-key:}") String apiKey,
@@ -48,6 +50,12 @@ public class CloudinaryService {
             this.cloudinary = null;
             log.warn("[Cloudinary] 尚未設定 CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET，圖片上傳功能目前無法使用");
         }
+    }
+
+    /** 測試用：直接指定 Cloudinary 用戶端。 */
+    CloudinaryService(Cloudinary cloudinary) {
+        this.cloudinary = cloudinary;
+        this.configured = true;
     }
 
     /**
@@ -79,6 +87,10 @@ public class CloudinaryService {
         } catch (IOException e) {
             log.error("[Cloudinary] 上傳失敗", e);
             throw new MediaException("圖片上傳失敗，請稍後再試：" + e.getMessage());
+        } catch (RuntimeException e) {
+            // 帳號設定錯誤（例如 Cloud name 填錯）時 SDK 丟 RuntimeException，訊息只記在 log，不給顧客看
+            log.error("[Cloudinary] 上傳失敗，請檢查 CLOUDINARY_* 環境變數：{}", e.getMessage());
+            throw new MediaException("圖片上傳失敗，請稍後再試；一直失敗請聯絡店家");
         }
     }
 

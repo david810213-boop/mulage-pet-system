@@ -46,6 +46,7 @@ class AdminMenuPageTest extends IntegrationTestBase {
                         .andExpect(status().isOk())
                         .andExpect(content().string(containsString("data-paths=\"" + group.paths() + "\"")));
                 if (group.pages().size() == 1) {
+                    response.andExpect(content().string(not(containsString("class=\"page-tabs\""))));
                     continue;
                 }
                 response.andExpect(content().string(containsString(
