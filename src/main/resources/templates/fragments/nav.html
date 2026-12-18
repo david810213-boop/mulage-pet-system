@@ -158,7 +158,8 @@
             if (saved === "1") root.classList.add("nav-collapsed");
           })();
 
-          var path = window.location.pathname;
+          // 分號後面是 Tomcat 可能附加的 ;jsessionid，不算網址的一部分
+          var path = window.location.pathname.split(";")[0];
           var links = document.querySelectorAll(".nav-side .nav-link");
           var best = null;
           var bestLength = 0;
