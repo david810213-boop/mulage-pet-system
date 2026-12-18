@@ -86,18 +86,8 @@
           <div class="nav-cat-label">後台管理</div>
           <div class="nav-cat-flyout">
             <div class="nav-cat-flyout-inner">
-              <a href="/admin" class="nav-link">管理後台</a>
-              <a href="/admin/notification-settings" class="nav-link">LINE 通知設定</a>
-              <a href="/payments/bank-account" class="nav-link">匯款帳號設定</a>
-              <a href="/payments/company-signature" class="nav-link">乙方簽名檔設定</a>
-              <a href="/payments/pricing-settings" class="nav-link">體重定價門檻設定</a>
-              <a href="/admin/cat-breed-coat-mapping" class="nav-link">貓咪品種毛髮分類對照表</a>
-              <a href="/admin/member-import" class="nav-link">既有會員資料匯入</a>
-              <a href="/admin/prepaid-report" class="nav-link">預收款餘額報表</a>
-              <a href="/admin/signature-records" class="nav-link">簽名紀錄</a>
-              <a href="/admin/data-export" class="nav-link">全店資料匯出</a>
-              <a href="/admin/operation-logs" class="nav-link">操作紀錄</a>
-              <a href="/admin/assistant-logs" class="nav-link">慕馬對話紀錄</a>
+              <a th:each="group : ${@adminMenuService.groups()}" th:href="@{${group.firstPath()}}" th:data-paths="${group.paths()}"
+                 class="nav-link" th:text="${group.label}">管理後台</a>
             </div>
           </div>
         </div>
@@ -166,13 +156,20 @@
             if (saved === "1") root.classList.add("nav-collapsed");
           })();
 
-          var path = window.location.pathname;
+          // 分號後面是 Tomcat 可能附加的 ;jsessionid，不算網址的一部分
+          var path = window.location.pathname.split(";")[0];
           var links = document.querySelectorAll(".nav-side .nav-link");
           var best = null;
+          var bestLength = 0;
           for (var i = 0; i < links.length; i++) {
-            var href = links[i].getAttribute("href");
-            if (path === href || path.indexOf(href + "/") === 0) {
-              if (!best || href.length > best.getAttribute("href").length) best = links[i];
+            // 後台管理的一個連結代表同一類的好幾個頁面，網址列在 data-paths
+            var paths = (links[i].dataset.paths || links[i].getAttribute("href")).split(" ");
+            for (var p = 0; p < paths.length; p++) {
+              var matches = path === paths[p] || path.indexOf(paths[p] + "/") === 0;
+              if (matches && paths[p].length > bestLength) {
+                best = links[i];
+                bestLength = paths[p].length;
+              }
             }
           }
           if (best) {

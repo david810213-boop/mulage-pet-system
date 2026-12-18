@@ -7,6 +7,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/operation-logs')}"></div>
         <h2 style="margin-bottom: 4px">操作紀錄</h2>
         <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem">
           記錄預約、錢包、現場開單、績效、會員資料修改、帳號登入等關鍵操作。僅保留最近 60 天。

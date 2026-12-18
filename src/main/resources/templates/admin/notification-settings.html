@@ -5,6 +5,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content" style="max-width: 860px">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/notification-settings')}"></div>
         <style>
           .ns-row { display: grid; grid-template-columns: 76px 1fr; gap: 6px 14px; padding: 14px 0; border-top: 1px solid var(--cream-300); }
           .ns-row:first-of-type { border-top: none; }

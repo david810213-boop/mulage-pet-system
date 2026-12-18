@@ -9,6 +9,7 @@
       <div th:replace="~{fragments/nav :: nav}"></div>
 
       <div class="content">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/report')}"></div>
         <style>
           .fr-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 1.2rem; }
           .fr-pill { font-size: 13px; padding: 6px 14px; border-radius: 8px; text-decoration: none; color: var(--brown-mid);

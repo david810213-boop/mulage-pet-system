@@ -5,6 +5,7 @@
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
       <div class="content">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/assistant-logs')}"></div>
         <h2 style="margin-bottom: 4px">慕馬對話紀錄</h2>
         <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem">
           顧客在 LINE 會員頁問慕馬的問題與回答，顯示最近 14 天。發現回答不對時，記下來修改慕馬的知識文件。
