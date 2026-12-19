@@ -155,8 +155,9 @@
                 <input type="hidden" name="from" value="final-check" />
                 <div class="field" style="margin:0; flex:1;">
                   <label style="font-size:12px;">加購商品</label>
-                  <select name="retailProductId" required>
+                  <select name="retailProductId" required data-search="輸入商品名稱或條碼搜尋">
                     <option th:each="p : ${retailProducts}" th:value="${p.id}"
+                            th:attr="data-keywords=${p.barcode}"
                             th:text="${p.name} + '（$' + ${p.price} + '）'"></option>
                   </select>
                 </div>
@@ -440,5 +441,6 @@
       }
     </script>
       <script src="/js/barcode-scan.js?v=2"></script>
+      <script src="/js/select-search.js?v=1"></script>
   </body>
 </html>
