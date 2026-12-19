@@ -2601,6 +2601,17 @@ details.more-items[open] summary svg.i {
   opacity: 0.6;
 }
 
+/* 代客預約選中的時段 */
+.slot-cell.on {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: #fff;
+}
+
+.slot-cell.on .ct {
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .seg {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

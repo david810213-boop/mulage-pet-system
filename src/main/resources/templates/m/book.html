@@ -1,0 +1,343 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-Hant-TW">
+<head th:replace="~{m/fragments/app :: head('代客預約 · ' + ${memberName})}"></head>
+<body th:classappend="${pet != null} ? 'has-actionbar' : ''">
+<svg th:replace="~{m/fragments/app :: icons}"></svg>
+<th:block th:replace="~{m/fragments/app :: toasts}"></th:block>
+
+<header class="topbar">
+  <a th:href="@{/m/members/{u}(u=${forUsername})}" class="icon-btn" aria-label="回會員資料"><svg class="i"><use href="#i-back"/></svg></a>
+  <div style="flex:1">
+    <div style="font-size:18px">代客預約</div>
+    <div class="sub" th:text="${memberName}">陳小姐</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 第一步：選毛孩（只有一隻時直接選好） -->
+  <th:block th:if="${pet == null}">
+    <div class="section-h"><h2>幫哪一隻毛孩預約？</h2></div>
+    <div class="empty" th:if="${pets.isEmpty()}">這位會員還沒有毛孩資料，請先到網頁版會員資料新增毛孩。</div>
+    <a th:each="p : ${pets}" class="card" th:href="@{/m/appointments/book(forUsername=${forUsername},petId=${p.id})}">
+      <span class="main">
+        <span class="nm" th:text="${p.name}">豆豆</span>
+        <span class="sb" style="display:block" th:text="${p.sizeCategoryLabel} + '・' + ${p.coatTypeLabel}">中型・中長毛</span>
+      </span>
+      <svg class="i chev"><use href="#i-chev"/></svg>
+    </a>
+  </th:block>
+
+  <th:block th:if="${pet != null}">
+  <section class="pet-hero">
+    <div class="row1">
+      <span class="av lg" th:classappend="${species}" th:text="${petInitial}">豆</span>
+      <div style="flex:1;min-width:0">
+        <div class="nm" th:text="${pet.name}">豆豆</div>
+        <div class="meta">
+          <span th:if="${pet.breed != null}" th:text="${pet.breed}">柴犬</span>
+          <span class="num" th:if="${pet.weight != null}" th:text="(${pet.weight % 1 == 0} ? ${#numbers.formatInteger(pet.weight, 1)} : ${#numbers.formatDecimal(pet.weight, 1, 1)}) + ' kg'">13 kg</span>
+          <span th:if="${pet.coatType != null and pet.coatType.name() != 'UNDEFINED'}" th:text="${pet.coatTypeLabel}">中長毛</span>
+          <span th:if="${pet.catCoatCategoryLabel != null}" th:text="${pet.catCoatCategoryLabel}">雙層毛</span>
+        </div>
+      </div>
+      <a th:if="${pets.size() > 1}" th:href="@{/m/appointments/book(forUsername=${forUsername})}" class="btn sec" style="padding:6px 12px;font-size:13px">換一隻</a>
+    </div>
+  </section>
+
+  <form method="post" id="bookForm" th:action="@{/m/appointments/book}">
+    <input type="hidden" name="forUsername" th:value="${forUsername}" />
+    <input type="hidden" name="petId" th:value="${pet.id}" />
+    <input type="hidden" name="date" id="dateHidden" />
+    <input type="hidden" name="startTime" id="startHidden" />
+    <input type="hidden" name="endTime" id="endHidden" />
+    <input type="hidden" name="contractSignatureData" id="signatureData" />
+
+    <div class="section-h"><h2>日期與時段</h2></div>
+    <div class="field">
+      <label for="dateInput">預約日期</label>
+      <input type="date" id="dateInput" required
+             th:min="${today}" th:value="${bookDate}"
+             th:attr="data-pet-type=${pet.petType}" />
+    </div>
+    <div id="slotBox" class="slot-grid" aria-live="polite"></div>
+    <p class="empty" id="slotMsg" style="margin-top:8px">先選日期，再選時段</p>
+
+    <div class="section-h" style="margin-top:18px">
+      <h2>服務項目</h2>
+      <small>第一次來可以不勾，到店再評估</small>
+    </div>
+    <div class="empty" th:if="${mainItems.isEmpty() and otherItems.isEmpty()}">沒有符合這隻毛孩的服務項目，請到網頁版確認體重、毛長設定。</div>
+    <label class="pick" th:each="item : ${mainItems}">
+      <input type="checkbox" name="selectedItems" th:value="${item.itemCode}"
+             th:checked="${preselected.contains(item.itemCode)}"
+             th:attr="data-price=${item.price != null ? item.price : 0},data-special=${item.performanceCategory == 'SPECIAL'},data-locked=${lockedCodes.contains(item.itemCode)}" />
+      <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
+      <span class="nm" th:text="${item.name}">精緻洗</span>
+      <span class="pr" th:text="${item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0'}">900</span>
+    </label>
+    <details class="more-items" id="otherItems" th:unless="${otherItems.isEmpty()}">
+      <summary>其他加購（不計積分）<svg class="i"><use href="#i-chev"/></svg></summary>
+      <label class="pick" th:each="item : ${otherItems}">
+        <input type="checkbox" name="selectedItems" th:value="${item.itemCode}"
+               th:checked="${preselected.contains(item.itemCode)}"
+               th:attr="data-price=${item.price != null ? item.price : 0},data-locked=${lockedCodes.contains(item.itemCode)}" />
+        <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
+        <span class="nm" th:text="${item.name}">加購</span>
+        <span class="pr" th:text="${item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0'}">150</span>
+      </label>
+    </details>
+
+    <div class="section-h" style="margin-top:18px"><h2>定型化契約</h2></div>
+    <details class="more-items" id="contractDetails">
+      <summary>請顧客閱讀契約全文<svg class="i"><use href="#i-chev"/></svg></summary>
+      <div class="panel" style="max-height:50vh;overflow:auto;font-size:13.5px">
+        <div id="contractBodyHolder"></div>
+        <p style="margin-top:12px"><b>乙方（企業經營者）簽名：</b></p>
+        <img th:if="${companySignatureImage != null}" th:src="${companySignatureImage}" alt="乙方簽名" style="max-width:160px;max-height:70px" />
+        <p th:if="${companySignatureImage == null}" style="font-size:12px;color:var(--mute)">（尚未設定乙方簽名檔）</p>
+      </div>
+    </details>
+    <label class="pick" style="margin-top:8px">
+      <input type="checkbox" id="agreeBox" />
+      <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
+      <span class="nm">顧客已閱讀並同意定型化契約</span>
+    </label>
+    <!-- 契約第二十一條影像使用：另外勾選，預設不同意 -->
+    <label class="pick" style="margin-top:8px">
+      <input type="checkbox" name="photoShareConsent" value="true" th:checked="${photoConsent}" />
+      <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
+      <span class="nm" style="font-size:13.5px">（選填）顧客同意依契約第二十一條，在不揭露個資的前提下分享美容照片。請當面詢問，未詢問請勿勾選</span>
+    </label>
+
+    <div class="section-h" style="margin-top:18px"><h2>顧客簽名</h2></div>
+    <div class="sign" id="signBox">
+      <div class="base"></div>
+      <div class="ph" id="signPh">請顧客在這裡親筆簽名</div>
+      <canvas id="signPad" aria-label="簽名板"></canvas>
+    </div>
+    <div class="sign-tools">
+      <span>簽名須為親筆手寫，系統才會受理此預約</span>
+      <button type="button" id="signClear">清除重簽</button>
+    </div>
+  </form>
+  </th:block>
+</main>
+
+<div class="actionbar" th:if="${pet != null}">
+  <div class="hint" id="bookHint">選好時段、勾選同意契約並簽名後即可送出</div>
+  <div class="total-row">
+    <div class="sum"><small id="countLabel">已選 0 項</small><b class="num" id="totalLabel">NT$ 0</b></div>
+    <button type="submit" form="bookForm" class="btn pri" id="submitBtn" disabled>確認預約</button>
+  </div>
+</div>
+
+<th:block th:if="${pet != null}">
+<script src="/liff/contract-loader.js?v=2"></script>
+<script>
+  (function () {
+    var form = document.getElementById("bookForm");
+    var boxes = form.querySelectorAll("input[name=selectedItems]");
+    var other = document.getElementById("otherItems");
+    var dateInput = document.getElementById("dateInput");
+    var slotBox = document.getElementById("slotBox");
+    var slotMsg = document.getElementById("slotMsg");
+    var startHidden = document.getElementById("startHidden");
+    var endHidden = document.getElementById("endHidden");
+    var agree = document.getElementById("agreeBox");
+    var submit = document.getElementById("submitBtn");
+    var hint = document.getElementById("bookHint");
+    var contractLoaded = false;
+
+    // ── 項目與金額 ──
+    function refreshTotal() {
+      var n = 0, sum = 0;
+      boxes.forEach(function (b) {
+        if (b.checked) { n++; sum += Number(b.dataset.price || 0); }
+      });
+      document.getElementById("countLabel").textContent = "已選 " + n + " 項";
+      document.getElementById("totalLabel").textContent = "NT$ " + Math.round(sum).toLocaleString();
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener("change", function () {
+        // 固定組合整組帶入，送出時後端也會補上整組
+        if (b.dataset.locked === "true" && !b.checked) {
+          b.checked = true;
+          window.alert("這是固定組合的項目，不能移除；要調整請先到寵物資料解鎖");
+        }
+        if (b.checked && b.dataset.special === "true" && other) other.open = true;
+        refreshTotal();
+      });
+      if (b.checked && other && other.contains(b)) other.open = true;
+    });
+    refreshTotal();
+
+    // ── 日期與時段 ──
+    function clearSlot() {
+      startHidden.value = "";
+      endHidden.value = "";
+      update();
+    }
+    function showMsg(text, isError) {
+      slotMsg.hidden = false;
+      slotMsg.textContent = text;
+      slotMsg.style.color = isError ? "var(--coral-ink)" : "";
+    }
+    function loadSlots() {
+      var date = dateInput.value;
+      document.getElementById("dateHidden").value = date;
+      slotBox.innerHTML = "";
+      clearSlot();
+      if (!date) { showMsg("先選日期，再選時段"); return; }
+      if (dateInput.min && date < dateInput.min) {
+        showMsg("不能預約已經過去的日期；已經到店服務過的，請改用現場開單補登", true);
+        return;
+      }
+      showMsg("載入時段中…");
+      var url = "/api/appointments/slots?date=" + encodeURIComponent(date)
+        + "&petType=" + encodeURIComponent(dateInput.dataset.petType || "");
+      fetch(url, { credentials: "same-origin" })
+        .then(function (res) {
+          return res.text().then(function (t) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return JSON.parse(t);
+          });
+        })
+        .then(function (slots) {
+          if (dateInput.value !== date) return;
+          if (!slots.length) { showMsg("當天沒有可預約的時段"); return; }
+          slotMsg.hidden = true;
+          slots.forEach(function (s) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "slot-cell" + (s.available ? "" : " zero");
+            btn.disabled = !s.available;
+            btn.dataset.start = s.startTime;
+            btn.dataset.end = s.endTime;
+            var tm = document.createElement("span");
+            tm.className = "tm num";
+            tm.textContent = String(s.startTime).substring(0, 5);
+            var ct = document.createElement("span");
+            ct.className = "ct";
+            ct.textContent = s.available ? "剩 " + s.remaining : "已滿";
+            btn.appendChild(tm);
+            btn.appendChild(ct);
+            btn.addEventListener("click", function () {
+              slotBox.querySelectorAll(".slot-cell").forEach(function (c) { c.classList.remove("on"); });
+              btn.classList.add("on");
+              startHidden.value = btn.dataset.start;
+              endHidden.value = btn.dataset.end;
+              update();
+            });
+            slotBox.appendChild(btn);
+          });
+        })
+        .catch(function (e) { showMsg("載入時段失敗：" + e.message, true); });
+    }
+    dateInput.addEventListener("change", loadSlots);
+    if (dateInput.value) loadSlots();
+
+    // ── 契約：展開時才載入全文 ──
+    document.getElementById("contractDetails").addEventListener("toggle", function () {
+      if (this.open && !contractLoaded) {
+        contractLoaded = true;
+        MulageContract.load(document.getElementById("contractBodyHolder"));
+      }
+    });
+    agree.addEventListener("change", update);
+
+    // ── 顧客簽名板 ──
+    var canvas = document.getElementById("signPad");
+    var box = document.getElementById("signBox");
+    var ph = document.getElementById("signPh");
+    var hidden = document.getElementById("signatureData");
+    var ctx = canvas.getContext("2d");
+    var drawing = false, strokes = 0, lastW = 0;
+
+    function setup() {
+      var r = canvas.getBoundingClientRect();
+      if (!r.width || r.width === lastW) return;
+      // 寬度變了（例如轉橫向）就重設畫布；已經簽的會清掉，請顧客重簽
+      lastW = r.width;
+      var ratio = window.devicePixelRatio || 1;
+      canvas.width = r.width * ratio;
+      canvas.height = r.height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#1b2e26";
+      clearPad();
+    }
+    function pos(e) {
+      var r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    function clearPad() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      strokes = 0;
+      hidden.value = "";
+      ph.hidden = false;
+      box.classList.remove("signed");
+      update();
+    }
+    canvas.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      ph.hidden = true;
+      var p = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + 0.1, p.y + 0.1);
+      ctx.stroke();
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!drawing) return;
+      e.preventDefault();
+      var p = pos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    });
+    function end() {
+      if (!drawing) return;
+      drawing = false;
+      strokes++;
+      box.classList.add("signed");
+      hidden.value = canvas.toDataURL("image/png");
+      update();
+    }
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+    document.getElementById("signClear").addEventListener("click", clearPad);
+
+    function update() {
+      var hasSlot = !!startHidden.value;
+      var signed = strokes > 0;
+      submit.disabled = !(hasSlot && agree.checked && signed);
+      hint.textContent = !hasSlot ? "還沒選時段"
+        : !agree.checked ? "還沒勾選同意契約"
+        : !signed ? "還差顧客簽名"
+        : "確認無誤就可以送出";
+    }
+
+    form.addEventListener("submit", function (e) {
+      if (submit.disabled) { e.preventDefault(); return; }
+      var any = Array.prototype.some.call(boxes, function (b) { return b.checked; });
+      // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
+      if (!any && !window.confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {
+        e.preventDefault();
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = "送出中…";
+    });
+
+    window.addEventListener("resize", setup);
+    setup();
+  })();
+</script>
+<th:block th:replace="~{fragments/weight-reminder :: weightReminder}"></th:block>
+</th:block>
+<script th:replace="~{m/fragments/app :: pwa}"></script>
+</body>
+</html>
