@@ -17,6 +17,7 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -67,6 +68,7 @@ public class MobileAppointmentController {
 
     private final AppointmentService appointmentService;
     private final AppointmentCheckInService appointmentCheckInService;
+    private final CheckSummaryService checkSummaryService;
     private final AppointmentQueryService appointmentQueryService;
     private final AppointmentDetailService appointmentDetailService;
     private final AppointmentItemService appointmentItemService;
@@ -308,6 +310,7 @@ public class MobileAppointmentController {
         model.addAttribute("avInitial", card.getPetInitial());
         model.addAttribute("lines", view.fromAppointmentItems(items));
         model.addAttribute("linesTotal", items.stream().mapToInt(AppointmentItem::getPrice).sum());
+        checkSummaryService.forAppointment(id).ifPresent(v -> model.addAttribute("checkSummary", v));
         model.addAttribute("groomingItems", addable);
         model.addAttribute("retailProducts", retailProductService.listActive());
         model.addAttribute("performanceCategories", PerformanceCategory.values());

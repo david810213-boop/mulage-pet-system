@@ -74,6 +74,7 @@
                   th:text="${appointment.ownerName} + ' / ' + ${appointment.petName} + '（' + ${appointment.petType} + '）'"
                 ></td>
               </tr>
+              <tr th:replace="~{fragments/check-summary :: tier(${checkSummary})}"></tr>
               <tr>
                 <td
                   style="
@@ -145,6 +146,7 @@
                   </div>
                 </td>
               </tr>
+              <tr th:replace="~{fragments/check-summary :: amounts(${checkSummary})}"></tr>
             </table>
           </div>
 

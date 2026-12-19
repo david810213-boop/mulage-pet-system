@@ -20,6 +20,7 @@ import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
 import com.petgrooming.pet_system.service.AppointmentItemService;
+import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.FirstVisitService;
 import com.petgrooming.pet_system.service.NotificationSettingService;
@@ -54,6 +55,7 @@ public class AppointmentMvcController {
     private final AppointmentCheckInService appointmentCheckInService;
     private final AppointmentQueryService appointmentQueryService;
     private final AppointmentItemService appointmentItemService;
+    private final CheckSummaryService checkSummaryService;
     private final AppointmentListService appointmentListService;
     private final GroomingService groomingItemService;
     private final UserService userService;
@@ -319,6 +321,7 @@ public class AppointmentMvcController {
         }
         model.addAttribute("appointment", target);
         model.addAttribute("checkinItems", appointmentItemService.getCheckinItems(id));
+        checkSummaryService.forAppointment(id).ifPresent(v -> model.addAttribute("checkSummary", v));
         // 僅限既有客戶／適用物種，這隻寵物不符合資格的項目直接從選單濾掉
         boolean isExisting = appointmentQueryService.isExistingCustomerPet(id);
         var filteredItems = filterItemsFor(groomingItemService.getAllItems(), isExisting, target.getPetType());
@@ -377,6 +380,7 @@ public class AppointmentMvcController {
             model.addAttribute("user", user);
             model.addAttribute("appointment", target);
             model.addAttribute("checkinItems", appointmentItemService.getCheckinItems(id)); // 漏帶導致誤顯示「尚未開單」
+            checkSummaryService.forAppointment(id).ifPresent(v -> model.addAttribute("checkSummary", v));
             boolean isExisting1 = appointmentQueryService.isExistingCustomerPet(id);
             model.addAttribute("groomingItems", filterItemsFor(groomingItemService.getAllItems(), isExisting1, target != null ? target.getPetType() : null));
             model.addAttribute("retailProducts", retailProductService.listActive());
@@ -401,6 +405,7 @@ public class AppointmentMvcController {
             model.addAttribute("user", user);
             model.addAttribute("appointment", target);
             model.addAttribute("checkinItems", appointmentItemService.getCheckinItems(id)); // 同上
+            checkSummaryService.forAppointment(id).ifPresent(v -> model.addAttribute("checkSummary", v));
             boolean isExisting2 = appointmentQueryService.isExistingCustomerPet(id);
             model.addAttribute("groomingItems", filterItemsFor(groomingItemService.getAllItems(), isExisting2, target != null ? target.getPetType() : null));
             model.addAttribute("retailProducts", retailProductService.listActive());
