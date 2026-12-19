@@ -176,9 +176,11 @@ public class MobileMemberController {
     }
 
     // ── 會員列表 ────────────────────────────────────────────────────────
+    // pick=book：代客預約先在這裡選會員，點會員直接進手機版代客預約
     @GetMapping("/members")
     public String members(Model model,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String pick,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -214,7 +216,8 @@ public class MobileMemberController {
         model.addAttribute("q", q == null ? "" : q.trim());
         model.addAttribute("rows", rows);
         model.addAttribute("total", all.size());
-        model.addAttribute("activeTab", "more");
+        model.addAttribute("pickBook", "book".equals(pick));
+        model.addAttribute("activeTab", "book".equals(pick) ? "appointments" : "more");
         return "m/members";
     }
 

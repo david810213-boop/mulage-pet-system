@@ -47,6 +47,7 @@ public class MobileRedirectInterceptor implements HandlerInterceptor {
             Map.entry("/admin/performance/my", "/m/perf"),  // 第七批
             Map.entry("/admin/store-supplies", "/m/supplies"),
             Map.entry("/admin/retail-products", "/m/retail"),
+            Map.entry("/appointments/select-member", "/m/members?pick=book"),
             Map.entry("/appointments/slots-manage", "/m/slots"),  // 第八批
             Map.entry("/payments", "/m/transactions"),
             Map.entry("/account/password", "/m/account"),  // 第九批

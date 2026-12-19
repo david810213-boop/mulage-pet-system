@@ -50,7 +50,7 @@
 
   <div class="quick">
     <a th:href="@{/m/walk-in/new(member=${ownerUsername},pet=${pet.name})}"><svg class="i"><use href="#i-plus"/></svg>現場開單</a>
-    <a th:href="@{/appointments/new(forUsername=${ownerUsername})}"><svg class="i"><use href="#i-cal"/></svg>代客預約</a>
+    <a th:href="@{/m/appointments/book(forUsername=${ownerUsername},petId=${pet.id})}"><svg class="i"><use href="#i-cal"/></svg>代客預約</a>
     <a th:href="@{/admin/pets/{id}/edit(id=${pet.id})}"><svg class="i"><use href="#i-edit"/></svg>完整編輯</a>
   </div>
 
