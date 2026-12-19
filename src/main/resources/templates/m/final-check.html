@@ -229,8 +229,8 @@
     <input type="hidden" name="from" value="check" />
     <div class="field">
       <label for="rItem">商品</label>
-      <select name="retailProductId" id="rItem" required>
-        <option th:each="p : ${retailProducts}" th:value="${p.id}"
+      <select name="retailProductId" id="rItem" required data-search="輸入商品名稱或條碼搜尋">
+        <option th:each="p : ${retailProducts}" th:value="${p.id}" th:attr="data-keywords=${p.barcode}"
                 th:text="${p.name} + '（' + ${p.price} + '，庫存 ' + ${p.stockQuantity} + '）'">洗毛精（450，庫存 8）</option>
       </select>
     </div>
@@ -362,6 +362,7 @@
 </script>
 <script src="/js/grooming-photos.js?v=1"></script>
 <script src="/js/barcode-scan.js?v=2"></script>
+<script src="/js/select-search.js?v=1"></script>
 <script>
   if (document.getElementById("groomingPhotos")) {
     GroomingPhotos.init(document.getElementById("groomingPhotos"));
