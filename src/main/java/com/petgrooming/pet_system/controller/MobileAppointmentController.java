@@ -53,7 +53,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -242,12 +241,7 @@ public class MobileAppointmentController {
                 groomingMenuFilter.filterForPetShape(all, isExisting, a.getPetType(), pet), all, pet);
         model.addAttribute("weightMissing", groomingMenuFilter.needsWeight(a.getPetType(), pet));
 
-        // 顧客預約時選的項目，開單頁預設幫忙勾好，店員只要改有變動的部分
-        // 有固定組合時，組合裡的項目也一起勾好
-        Set<String> preselected = new HashSet<>(groomingMenuFilter.lockedComboCodes(pet));
-        if (a.getSelectedItems() != null) {
-            a.getSelectedItems().forEach(i -> preselected.add(i.getItemCode()));
-        }
+        Set<String> preselected = groomingMenuFilter.checkinPreselected(pet, a.getBookedItemCodes());
 
         model.addAttribute("user", user);
         model.addAttribute("a", a);
