@@ -16,8 +16,10 @@ import com.petgrooming.pet_system.model.BookingPolicy;
 import com.petgrooming.pet_system.model.GroomingItem; // ⚡ 確保引入的是你動態管理的 Entity 類別
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository; // ⚡ 注入 Repository 來查資料庫
+import com.petgrooming.pet_system.repository.PerformanceRecordRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -67,6 +69,8 @@ public class AppointmentService {
     private final ContractService contractService;
     private final StoreProfileService storeProfileService; // 營業時間與聯絡方式
     private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
+    private final AppointmentItemRepository appointmentItemRepository;
+    private final PerformanceRecordRepository performanceRecordRepository;
 
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username) {
@@ -409,6 +413,11 @@ public class AppointmentService {
 
         // 釋放該時段名額，讓其他人可以遞補
         slotCapacityService.release(appointment.getDate(), appointment.getStartTime());
+
+        // 已經到店開單才取消：服務沒有完成，開單項目與已發的積分一併刪除（跟退款、現場單取消相同），
+        // 項目才不會留在待補經手人清單、經手人也不會拿到積分
+        performanceRecordRepository.deleteAll(performanceRecordRepository.findByAppointmentId(appointment.getId()));
+        appointmentItemRepository.deleteAll(appointmentItemRepository.findByAppointmentId(appointment.getId()));
 
         Appointment saved = appointmentRepository.save(appointment);
 

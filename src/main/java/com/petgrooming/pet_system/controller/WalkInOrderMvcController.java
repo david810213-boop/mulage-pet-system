@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.CheckoutPreviewService;
@@ -53,6 +54,7 @@ public class WalkInOrderMvcController {
     private final WalkInOrderCheckService walkInOrderCheckService;
     private final WalkInOrderOperatorService walkInOrderOperatorService;
     private final WalkInPaymentService walkInPaymentService;
+    private final CheckSummaryService checkSummaryService;
     private final GroomingService groomingService;
     private final UserService userService;
     private final FirstVisitService firstVisitService;
@@ -435,6 +437,7 @@ public class WalkInOrderMvcController {
         try {
             var orderForCheck = walkInOrderService.getById(id);
             model.addAttribute("order", orderForCheck);
+            checkSummaryService.forWalkIn(id).ifPresent(v -> model.addAttribute("checkSummary", v));
             // 非會員單沒有毛孩檔案，不開放核對照片
             model.addAttribute("photoEnabled", orderForCheck.getMemberUsername() != null
                     && !orderForCheck.getMemberUsername().isBlank());

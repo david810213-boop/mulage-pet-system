@@ -34,6 +34,7 @@
                 <td style="color: var(--brown-light); white-space: nowrap; border: none">會員 / 寵物</td>
                 <td style="border: none" th:text="(${order.memberName} ?: '（非會員）') + ' / ' + ${order.petName}"></td>
               </tr>
+              <tr th:replace="~{fragments/check-summary :: tier(${checkSummary})}"></tr>
               <tr>
                 <td style="color: var(--brown-light); white-space: nowrap; border: none; vertical-align: top">服務項目</td>
                 <td style="border: none">
@@ -49,6 +50,7 @@
                   </div>
                 </td>
               </tr>
+              <tr th:replace="~{fragments/check-summary :: amounts(${checkSummary})}"></tr>
             </table>
           </div>
 
