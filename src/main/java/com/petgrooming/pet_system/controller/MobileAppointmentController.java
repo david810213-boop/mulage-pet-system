@@ -143,6 +143,7 @@ public class MobileAppointmentController {
         }
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("checkDraftSaved", finalCheckDraftService.findForAppointment(id).isPresent());
+        model.addAttribute("endServiceConfirm", notificationSettingService.endServiceConfirmText());
         return "m/appointment-detail";
     }
 

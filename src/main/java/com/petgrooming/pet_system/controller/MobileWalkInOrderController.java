@@ -108,6 +108,7 @@ public class MobileWalkInOrderController {
         model.addAttribute("staffOptions", view.staffOptions());
         model.addAttribute("activeTab", "walkin");
         model.addAttribute("checkDraftSaved", "check".equals(stage) && finalCheckDraftService.findForWalkIn(id).isPresent());
+        model.addAttribute("endServiceConfirm", notificationSettingService.endServiceConfirmText());
         return "m/walk-in-detail";
     }
 
