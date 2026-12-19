@@ -171,7 +171,7 @@ public class AppointmentMvcController {
         var all = groomingItemService.getAllItems();
         model.addAttribute("groomingItems", groomingMenuFilter.withLockedCombo(
                 filterItemsForPetShape(all, isExisting, target.getPetType(), pet), all, pet));
-        model.addAttribute("comboCodes", groomingMenuFilter.lockedComboCodes(pet)); // 固定組合預設勾好
+        model.addAttribute("preselected", groomingMenuFilter.checkinPreselected(pet, target.getBookedItemCodes()));
         model.addAttribute("weightMissing", groomingMenuFilter.needsWeight(target.getPetType(), pet));
         model.addAttribute("staffList", userService.operatorOptions()); // 開單可選經手人
         return "appointments/checkin-order";

@@ -7,6 +7,7 @@ import com.petgrooming.pet_system.enums.DogWeightTier;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -137,6 +138,13 @@ public class GroomingMenuFilter {
         Set<String> codes = new HashSet<>();
         if (pet == null || pet.getLockedGroomingItemId() == null) return codes;
         pet.getLockedItems().forEach(i -> codes.add(i.itemCode()));
+        return codes;
+    }
+
+    /** 預約到店開單頁預設勾選的項目：預約時選的項目，加上固定組合裡的項目。 */
+    public Set<String> checkinPreselected(PetResponse pet, Collection<String> bookedItemCodes) {
+        Set<String> codes = lockedComboCodes(pet);
+        if (bookedItemCodes != null) codes.addAll(bookedItemCodes);
         return codes;
     }
 

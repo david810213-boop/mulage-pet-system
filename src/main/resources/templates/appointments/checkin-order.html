@@ -103,7 +103,7 @@
                       name="itemCodes"
                       th:value="${item.itemCode}"
                       th:class="${item.performanceCategory == 'SPECIAL'} ? 'special-trigger' : ''"
-                      th:checked="${comboCodes.contains(item.itemCode)}"
+                      th:checked="${preselected.contains(item.itemCode)}"
                       style="width: 16px; height: 16px; accent-color: var(--brown-dark);"
                     />
                     <span th:text="${item.name}" style="font-weight: 500; color: var(--brown-dark)"></span>
@@ -164,7 +164,7 @@
                         type="checkbox"
                         name="itemCodes"
                         th:value="${item.itemCode}"
-                        th:checked="${comboCodes.contains(item.itemCode)}"
+                        th:checked="${preselected.contains(item.itemCode)}"
                         style="width: 16px; height: 16px; accent-color: var(--brown-dark);"
                       />
                       <span th:text="${item.name}" style="font-weight: 500; color: var(--brown-dark)"></span>

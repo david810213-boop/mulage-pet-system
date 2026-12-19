@@ -102,4 +102,10 @@ public class AppointmentAdminResponse {
         res.setRescheduledFrom(a.getRescheduledFrom());
         return res;
     }
+
+    /** 預約當下選的項目代碼，到店開單頁預設勾選用。 */
+    public List<String> getBookedItemCodes() {
+        if (selectedItems == null) return List.of();
+        return selectedItems.stream().map(GroomingItem::getItemCode).toList();
+    }
 }
