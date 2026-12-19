@@ -127,7 +127,7 @@
   </form>
 
   <form th:if="${card.stage == 'serving'}" method="post" th:action="@{/m/appointments/{id}/end-service(id=${a.id})}" class="btn-row js-once"
-        th:attr="data-confirm=${@notificationSettingService.endServiceConfirmText()}">
+        th:attr="data-confirm=${endServiceConfirm}">
     <button type="submit" class="btn pri"><svg class="i"><use href="#i-flag"/></svg>結束服務</button>
   </form>
 
