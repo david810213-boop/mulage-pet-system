@@ -36,6 +36,7 @@ public interface AppointmentItemRepository extends JpaRepository<AppointmentItem
         join fetch ai.operatorStaff
         where ai.operatorStaff2 is null and ai.points > 0
           and ai.performanceCategory <> :other and a.date >= :from
+          and a.status <> com.petgrooming.pet_system.enums.AppointmentStatus.CANCELLED
         order by a.date desc, ai.id
     """)
     List<AppointmentItem> findSecondOperatorCandidates(@Param("from") LocalDate from,
