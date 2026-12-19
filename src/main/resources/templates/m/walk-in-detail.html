@@ -74,7 +74,7 @@
 
 <div class="actionbar">
   <form th:if="${stage == 'serving'}" method="post" th:action="@{/m/walk-in/{id}/end-service(id=${o.id})}" class="btn-row js-once"
-        th:attr="data-confirm=${@notificationSettingService.endServiceConfirmText()}">
+        th:attr="data-confirm=${endServiceConfirm}">
     <button type="submit" class="btn pri"><svg class="i"><use href="#i-flag"/></svg>結束服務</button>
   </form>
   <div th:if="${stage == 'check'}" class="btn-row">

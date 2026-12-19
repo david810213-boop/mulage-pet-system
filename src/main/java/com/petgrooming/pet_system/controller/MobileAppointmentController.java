@@ -18,6 +18,7 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.BookingPolicyService;
+import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -54,7 +55,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -69,6 +69,7 @@ public class MobileAppointmentController {
 
     private final AppointmentService appointmentService;
     private final AppointmentCheckInService appointmentCheckInService;
+    private final CheckSummaryService checkSummaryService;
     private final AppointmentQueryService appointmentQueryService;
     private final AppointmentDetailService appointmentDetailService;
     private final AppointmentItemService appointmentItemService;
@@ -142,6 +143,7 @@ public class MobileAppointmentController {
         }
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("checkDraftSaved", finalCheckDraftService.findForAppointment(id).isPresent());
+        model.addAttribute("endServiceConfirm", notificationSettingService.endServiceConfirmText());
         return "m/appointment-detail";
     }
 
@@ -242,12 +244,7 @@ public class MobileAppointmentController {
                 groomingMenuFilter.filterForPetShape(all, isExisting, a.getPetType(), pet), all, pet);
         model.addAttribute("weightMissing", groomingMenuFilter.needsWeight(a.getPetType(), pet));
 
-        // 顧客預約時選的項目，開單頁預設幫忙勾好，店員只要改有變動的部分
-        // 有固定組合時，組合裡的項目也一起勾好
-        Set<String> preselected = new HashSet<>(groomingMenuFilter.lockedComboCodes(pet));
-        if (a.getSelectedItems() != null) {
-            a.getSelectedItems().forEach(i -> preselected.add(i.getItemCode()));
-        }
+        Set<String> preselected = groomingMenuFilter.checkinPreselected(pet, a.getBookedItemCodes());
 
         model.addAttribute("user", user);
         model.addAttribute("a", a);
@@ -314,6 +311,7 @@ public class MobileAppointmentController {
         model.addAttribute("avInitial", card.getPetInitial());
         model.addAttribute("lines", view.fromAppointmentItems(items));
         model.addAttribute("linesTotal", items.stream().mapToInt(AppointmentItem::getPrice).sum());
+        checkSummaryService.forAppointment(id).ifPresent(v -> model.addAttribute("checkSummary", v));
         model.addAttribute("groomingItems", addable);
         model.addAttribute("retailProducts", retailProductService.listActive());
         model.addAttribute("performanceCategories", PerformanceCategory.values());

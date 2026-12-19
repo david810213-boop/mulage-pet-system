@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
@@ -57,6 +58,7 @@ public class MobileWalkInOrderController {
     private final WalkInOrderCheckService walkInOrderCheckService;
     private final WalkInOrderOperatorService walkInOrderOperatorService;
     private final WalkInPaymentService walkInPaymentService;
+    private final CheckSummaryService checkSummaryService;
     private final UserService userService;
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
@@ -108,6 +110,7 @@ public class MobileWalkInOrderController {
         model.addAttribute("staffOptions", view.staffOptions());
         model.addAttribute("activeTab", "walkin");
         model.addAttribute("checkDraftSaved", "check".equals(stage) && finalCheckDraftService.findForWalkIn(id).isPresent());
+        model.addAttribute("endServiceConfirm", notificationSettingService.endServiceConfirmText());
         return "m/walk-in-detail";
     }
 
@@ -189,6 +192,7 @@ public class MobileWalkInOrderController {
         model.addAttribute("avInitial", row.get("initial"));
         model.addAttribute("lines", view.fromWalkIn(o.getItems(), false));
         model.addAttribute("linesTotal", o.getItems().stream().mapToInt(WalkInOrderResponse.ItemLine::getPrice).sum());
+        checkSummaryService.forWalkIn(id).ifPresent(v -> model.addAttribute("checkSummary", v));
         model.addAttribute("groomingItems", groomingMenuFilter.filterForOptionalPetType(
                 groomingItemService.getAllItems(), isExisting, petType));
         model.addAttribute("retailProducts", retailProductService.listActive());

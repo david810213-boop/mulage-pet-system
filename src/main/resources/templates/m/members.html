@@ -1,21 +1,22 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org" lang="zh-Hant-TW">
-<head th:replace="~{m/fragments/app :: head('會員')}"></head>
+<head th:replace="~{m/fragments/app :: head(${pickBook} ? '代客預約 · 選擇會員' : '會員')}"></head>
 <body>
 <svg th:replace="~{m/fragments/app :: icons}"></svg>
 <th:block th:replace="~{m/fragments/app :: toasts}"></th:block>
 
 <header class="topbar">
-  <a href="/m/more" class="icon-btn" aria-label="回更多"><svg class="i"><use href="#i-back"/></svg></a>
-  <h1>會員</h1>
+  <a th:href="${pickBook} ? '/m/appointments' : '/m/more'" class="icon-btn" th:aria-label="${pickBook} ? '回預約' : '回更多'"><svg class="i"><use href="#i-back"/></svg></a>
+  <h1 th:text="${pickBook} ? '代客預約：選擇會員' : '會員'">會員</h1>
   <span class="sub" th:text="${total} + ' 位'">86 位</span>
 </header>
 
 <main class="wrap">
   <form method="get" action="/m/members" class="search" role="search">
     <svg class="i"><use href="#i-search"/></svg>
+    <input type="hidden" name="pick" value="book" th:if="${pickBook}" />
     <input type="search" name="q" th:value="${q}" placeholder="姓名、電話或毛孩名字" enterkeyhint="search" autocomplete="off" />
-    <a th:if="${!q.isEmpty()}" href="/m/members" class="clear" aria-label="清除搜尋"><svg class="i"><use href="#i-x"/></svg></a>
+    <a th:if="${!q.isEmpty()}" th:href="${pickBook} ? '/m/members?pick=book' : '/m/members'" class="clear" aria-label="清除搜尋"><svg class="i"><use href="#i-x"/></svg></a>
   </form>
 
   <div class="empty" style="margin-top:16px" th:if="${rows.isEmpty()}">找不到符合的會員。</div>
@@ -24,7 +25,7 @@
     <span th:text="${rows.size()} + ' 位' + (${rows.size() >= 120} ? '（只顯示前 120 位，請用搜尋）' : '')">86 位</span>
   </div>
 
-  <a th:each="r : ${rows}" class="card" th:href="@{/m/members/{u}(u=${r.username})}">
+  <a th:each="r : ${rows}" class="card" th:href="${pickBook} ? @{/m/appointments/book(forUsername=${r.username})} : @{/m/members/{u}(u=${r.username})}">
     <span class="av" th:text="${r.initial}">陳</span>
     <span class="main">
       <span class="nm" th:text="${r.name}">陳小姐</span>
@@ -35,7 +36,7 @@
   </a>
 </main>
 
-<nav th:replace="~{m/fragments/app :: tabs('more')}"></nav>
+<nav th:replace="~{m/fragments/app :: tabs(${pickBook} ? 'appointments' : 'more')}"></nav>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>
