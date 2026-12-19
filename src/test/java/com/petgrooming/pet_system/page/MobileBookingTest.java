@@ -1,0 +1,130 @@
+package com.petgrooming.pet_system.page;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.support.IntegrationTestBase;
+import com.petgrooming.pet_system.support.TestData;
+import com.petgrooming.pet_system.support.WebLogin;
+import com.petgrooming.pet_system.utils.JwtUtils;
+import java.time.LocalDate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/** 手機版代客預約：選會員 → 選毛孩 → 選時段、項目、簽名後送出。 */
+class MobileBookingTest extends IntegrationTestBase {
+
+    @Autowired private WebApplicationContext context;
+    @Autowired private JwtUtils jwtUtils;
+    @Autowired private TestData testData;
+    @Autowired private AppointmentRepository appointmentRepository;
+
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+    }
+
+    @Test
+    void memberPickerLinksToMobileBooking() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+
+        String html = html(staff, get("/m/members").param("pick", "book").param("q", customer.getName()));
+
+        String localPart = customer.getUsername().substring(0, customer.getUsername().indexOf('@'));
+        assertThat(html).contains("代客預約：選擇會員")
+                .contains("/m/appointments/book?forUsername=" + localPart);
+    }
+
+    @Test
+    void singlePetGoesStraightToForm() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var cat = testData.cat(customer);
+
+        String html = html(staff, get("/m/appointments/book").param("forUsername", customer.getUsername()));
+
+        assertThat(html).contains("id=\"bookForm\"")
+                .contains("name=\"petId\" value=\"" + cat.getId() + "\"")
+                .contains("id=\"signPad\"");
+    }
+
+    @Test
+    void severalPetsAskWhichOne() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var cat = testData.cat(customer);
+        var dog = testData.dog(customer);
+
+        String html = html(staff, get("/m/appointments/book").param("forUsername", customer.getUsername()));
+
+        assertThat(html).doesNotContain("id=\"bookForm\"")
+                .contains("petId=" + cat.getId())
+                .contains("petId=" + dog.getId());
+    }
+
+    @Test
+    void submitCreatesAppointmentForMember() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var dog = testData.dog(customer);
+        LocalDate date = testData.openFutureDate();
+
+        String location = mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/book")
+                        .param("forUsername", customer.getUsername())
+                        .param("petId", dog.getId().toString())
+                        .param("date", date.toString())
+                        .param("startTime", "12:00")
+                        .param("endTime", "14:00")
+                        .param("contractSignatureData", TestData.SIGNATURE)))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getRedirectedUrl();
+
+        assertThat(location).startsWith("/m/appointments/");
+        Long id = Long.valueOf(location.substring("/m/appointments/".length()));
+        Appointment saved = appointmentRepository.findById(id).orElseThrow();
+        assertThat(saved.getUser().getId()).isEqualTo(customer.getId());
+        assertThat(saved.getDate()).isEqualTo(date);
+    }
+
+    @Test
+    void missingSignatureStaysOnForm() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var dog = testData.dog(customer);
+        LocalDate date = testData.openFutureDate();
+
+        String html = mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/book")
+                        .param("forUsername", customer.getUsername())
+                        .param("petId", dog.getId().toString())
+                        .param("date", date.toString())
+                        .param("startTime", "12:00")
+                        .param("endTime", "14:00")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("m/book"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("請詳閱定型化契約").contains("value=\"" + date + "\"");
+        assertThat(appointmentRepository.findAll().stream()
+                .anyMatch(a -> a.getUser().getId().equals(customer.getId()))).isFalse();
+    }
+
+    private String html(User staff, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(WebLogin.as(jwtUtils, staff, request))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+}

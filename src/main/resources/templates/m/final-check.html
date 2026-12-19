@@ -41,6 +41,21 @@
       <span class="pr" th:text="'NT$ ' + ${#numbers.formatInteger(linesTotal, 1, 'COMMA')}">NT$ 1,350</span>
     </div>
   </section>
+  <!-- 會員等級與金額統計：折扣後金額跟結帳頁同一套計算 -->
+  <section class="panel" th:if="${checkSummary != null}" style="margin-top:12px">
+    <div class="kv"><span class="k">會員等級</span><span class="v" th:text="${checkSummary.memberTier}">金卡</span></div>
+    <div class="kv"><span class="k">總金額</span>
+      <span class="v num" th:text="'NT$ ' + ${#numbers.formatInteger(checkSummary.total, 1, 'COMMA')}">NT$ 1,350</span></div>
+    <div class="kv"><span class="k">折扣後金額</span>
+      <span class="v num" style="color:var(--forest);font-weight:700"
+            th:text="'NT$ ' + ${#numbers.formatInteger(checkSummary.discounted, 1, 'COMMA')}">NT$ 1,215</span></div>
+    <p th:if="${checkSummary.discountedNote != null}" th:text="${checkSummary.discountedNote}"
+       style="margin:6px 0 0;font-size:12.5px;color:var(--mute)"></p>
+    <p th:if="${checkSummary.depositCredit > 0}"
+       th:text="'已付訂金 NT$ ' + ${#numbers.formatInteger(checkSummary.depositCredit, 1, 'COMMA')} + '，結帳時再折抵'"
+       style="margin:4px 0 0;font-size:12.5px;color:var(--forest)"></p>
+    <p th:if="${firstVisitQuestion != null}" style="margin:4px 0 0;font-size:12.5px;color:var(--mute)">首次體驗優惠以下方「第一次來店嗎？」的選擇為準</p>
+  </section>
 
   <div class="add-row">
     <button type="button" data-open-sheet="sheetGrooming"><svg class="i"><use href="#i-plus"/></svg>服務項目</button>

@@ -31,7 +31,7 @@
 
   <div class="quick">
     <a th:href="@{/m/walk-in/new(member=${c.username})}"><svg class="i"><use href="#i-plus"/></svg>現場開單</a>
-    <a th:href="@{/appointments/new(forUsername=${c.username})}"><svg class="i"><use href="#i-cal"/></svg>代客預約</a>
+    <a th:href="@{/m/appointments/book(forUsername=${c.username})}"><svg class="i"><use href="#i-cal"/></svg>代客預約</a>
     <a th:href="@{/admin/customers/{u}(u=${c.username},desktop=1)}"><svg class="i"><use href="#i-monitor"/></svg>網頁版</a>
   </div>
 
