@@ -80,7 +80,8 @@ public class PendingOperatorMatrixService {
         var appointmentById = appointments.stream().collect(Collectors.toMap(a -> a.getId(), a -> a));
         for (var entry : byAppointment.entrySet()) {
             var appointment = appointmentById.get(entry.getKey());
-            if (appointment == null)
+            // 已取消的預約不用補經手人（手機版 buildMobileGroups 也排除）
+            if (appointment == null || appointment.isCancelled())
                 continue;
             result.add(PendingOperatorMatrixResponse.builder()
                     .sourceLabel("預約現場開單")
