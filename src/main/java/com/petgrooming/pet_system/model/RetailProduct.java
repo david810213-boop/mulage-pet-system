@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.model;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -52,6 +53,10 @@ public class RetailProduct {
     // 零售商品與店用洗劑之間也不能重複（BarcodeService 檢查）。
     @Column(length = 32, unique = true)
     private String barcode;
+
+    // 效期：店家填最早到期那一批的日期，null＝沒有記錄效期
+    @Column(name = "expiry_date")
+    private LocalDate expiryDate;
 
 
     // 軟刪除：下架的商品不再顯示於加購清單，但保留歷史訂單的關聯資料

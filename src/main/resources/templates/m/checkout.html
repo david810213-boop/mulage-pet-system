@@ -62,6 +62,9 @@
   </div>
 
   <form method="post" id="payForm" th:action="${base} + '/checkout'">
+    <th:block th:if="${retailSellerRows != null}">
+      <div th:replace="~{fragments/retail-sellers :: sellers(${retailSellerRows}, ${sellerOptions})}"></div>
+    </th:block>
     <div class="section-h"><h2>付款方式</h2></div>
 
     <label class="pay">

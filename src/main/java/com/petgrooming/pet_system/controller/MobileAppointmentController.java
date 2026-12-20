@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
@@ -35,6 +36,7 @@ import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PaymentService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalletService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
@@ -74,6 +76,7 @@ public class MobileAppointmentController {
     private final AppointmentItemService appointmentItemService;
     private final UserService userService;
     private final RetailProductService retailProductService;
+    private final RetailSalesService retailSalesService; // 零售商品的銷售美容師
     private final FirstVisitService firstVisitService;
     private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
@@ -505,6 +508,8 @@ public class MobileAppointmentController {
                 ? wallet.getCardTierLabel() + " " + view.formatDiscount(wallet.getDiscount()) : null);
         model.addAttribute("bank", storeSettingsService.getBankAccountInfo(BankAccountPurpose.CHECKOUT));
         model.addAttribute("retailProducts", retailProductService.listActive());
+        model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, id));
+        model.addAttribute("sellerOptions", view.staffOptions());
         if (lockable != null) {
             model.addAttribute("lockPetId", pet.getId());
             model.addAttribute("lockItemId", lockable.getGroomingItemId());
@@ -519,7 +524,10 @@ public class MobileAppointmentController {
     @PostMapping("/appointments/{id}/checkout")
     public String checkoutSubmit(@PathVariable Long id,
             @RequestParam(required = false) PaymentMethod paymentMethod,
-            @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes redirectAttributes,
+            @RequestParam(defaultValue = "false") boolean useWalletBalance,
+            @RequestParam(required = false) List<Long> sellerProductIds,
+            @RequestParam(required = false) List<String> sellerStaffIds,
+            RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -529,6 +537,7 @@ public class MobileAppointmentController {
             return "redirect:/m/appointments/" + id + "/checkout";
         }
         try {
+            retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
             CheckoutRequest req = new CheckoutRequest();
             req.setPaymentMethod(paymentMethod);
             req.setUseWalletBalance(useWalletBalance);

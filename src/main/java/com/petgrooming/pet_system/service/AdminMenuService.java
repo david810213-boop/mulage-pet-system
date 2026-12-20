@@ -24,6 +24,7 @@ public class AdminMenuService {
                     new Page("簽名紀錄", "/admin/signature-records"))),
             new AdminMenuGroup("報表與紀錄", "chart", List.of(
                     new Page("財務報表", "/admin/report"),
+                    new Page("零售報表與銷售獎金", "/admin/retail-report"),
                     new Page("預收款餘額報表", "/admin/prepaid-report"),
                     new Page("操作紀錄", "/admin/operation-logs"),
                     new Page("慕馬對話紀錄", "/admin/assistant-logs"))),

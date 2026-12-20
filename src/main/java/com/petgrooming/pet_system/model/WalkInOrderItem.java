@@ -1,8 +1,11 @@
 package com.petgrooming.pet_system.model;
 
+import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.time.LocalDateTime;
 
 /**
  * 現場開單的單一項目。
@@ -86,6 +89,35 @@ public class WalkInOrderItem {
     @Column(name = "discount_eligible", nullable = false, columnDefinition = "boolean default true")
     @Builder.Default
     private boolean discountEligible = true;
+
+    // 零售商品的銷售美容師（銷售獎金歸屬），結帳時指定、之後可在零售報表補填，規則見 docs/adr/0016-retail-sales-bonus.md
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sold_by_id")
+    @ToString.Exclude
+    private User soldBy;
+
+    // 結帳當下的進貨成本；null＝功能上線前的舊單，以商品目前成本估算
+    @Column(name = "retail_unit_cost")
+    private Integer retailUnitCost;
+
+    // 結帳當下的團體獎金提撥比例（%）；null＝功能上線前的舊單，不計任何獎金
+    @Column(name = "retail_pool_rate")
+    private Integer retailPoolRate;
+
+    // 已結帳後單件退貨的時間；null＝沒有退貨
+    @Column(name = "returned_at")
+    private LocalDateTime returnedAt;
+
+    @Column(name = "returned_by", length = 100)
+    private String returnedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "return_refund_method", length = 20)
+    private PaymentMethod returnRefundMethod;
+
+    public boolean isReturned() {
+        return returnedAt != null;
+    }
 
     public boolean isOperatorFilled() {
         return operatorStaff != null;

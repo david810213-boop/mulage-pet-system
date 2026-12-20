@@ -49,6 +49,7 @@ public class PaymentService {
     private final GroomingItemRepository groomingItemRepository;
     private final DiscountCalculator discountCalculator; // 首次體驗／回洗優惠與會員折扣擇優
     private final RetailProductService retailProductService; // 預約結帳頁加購零售商品，結帳時扣庫存
+    private final RetailSalesService retailSalesService; // 結帳時記下零售成本與團體提撥比例
     private final BookingDepositService bookingDepositService; // 結帳折抵預約訂金
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
 
@@ -151,11 +152,13 @@ public class PaymentService {
      * 在寫入交易前執行，庫存不足時整筆結帳中止，不會留下已收款但庫存沒扣的狀態。
      */
     private void deductRetailStock(Long appointmentId) {
-        for (AppointmentItem item : appointmentItemRepository.findByAppointmentId(appointmentId)) {
+        List<AppointmentItem> items = appointmentItemRepository.findByAppointmentId(appointmentId);
+        for (AppointmentItem item : items) {
             if (item.getRetailProductId() != null) {
                 retailProductService.deductStock(item.getRetailProductId(), 1);
             }
         }
+        retailSalesService.stampAppointmentItems(items);
     }
 
     /**
@@ -299,9 +302,13 @@ public class PaymentService {
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到此預約的交易紀錄"));
 
         // 1. 若原本用儲值金付款，退回儲值餘額；儲值金＋其他付款只退扣掉的儲值金，其餘由店家退現金
-        int walletRefund = transaction.getPaymentMethod() == PaymentMethod.WALLET
+        // 單件退貨時已經退回儲值金的部分要扣掉，不重複退
+        int walletRefund = Math.max(0, (transaction.getPaymentMethod() == PaymentMethod.WALLET
                 ? transaction.collectedAmount()
-                : transaction.getWalletPortion();
+                : transaction.getWalletPortion())
+                - appointmentItemRepository.findByAppointmentId(appointmentId).stream()
+                        .filter(i -> i.isReturned() && i.getReturnRefundMethod() == PaymentMethod.WALLET)
+                        .mapToInt(AppointmentItem::getPrice).sum());
         if (walletRefund > 0) {
             walletService.refund(
                     appointment.getUser().getUsername(),
