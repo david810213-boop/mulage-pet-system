@@ -56,6 +56,7 @@ public class FinancialReportService {
     private final WalletRepository walletRepository;
 
     private static final String CANCELLATION = "取消扣款";
+    private static final String RETAIL_RETURN = "零售退貨";
     /** 取消收入查詢的起點：涵蓋系統上線前後的所有紀錄。 */
     private static final LocalDateTime ALL_TIME = LocalDateTime.of(2020, 1, 1, 0, 0);
 
@@ -81,14 +82,14 @@ public class FinancialReportService {
         report.setTodayRevenueTotal(sumSince(orders, todayStart, PaidOrder::amount));
         report.setTodayRevenueWallet(sumSince(orders, todayStart, PaidOrder::walletAmount));
         report.setTodayRevenueNonWallet(sumSince(orders, todayStart, PaidOrder::nonWalletAmount));
-        report.setTodayOrderCount(sumSince(orders, todayStart, o -> o.isCancellation() ? 0 : 1));
+        report.setTodayOrderCount(sumSince(orders, todayStart, o -> o.countsAsOrder() ? 1 : 0));
         report.setTodayCancellationIncome(sumSince(orders, todayStart, o -> o.isCancellation() ? o.amount() : 0));
         report.setTodayTopupCollected(topUpsSince(topUps, todayStart));
         report.setTodayRetailRevenue(sumSince(orders, todayStart, PaidOrder::retailRevenue));
         report.setMonthRevenueTotal(monthRevenue);
         report.setMonthRevenueWallet(sumSince(orders, monthStart, PaidOrder::walletAmount));
         report.setMonthRevenueNonWallet(sumSince(orders, monthStart, PaidOrder::nonWalletAmount));
-        report.setMonthOrderCount(sumSince(orders, monthStart, o -> o.isCancellation() ? 0 : 1));
+        report.setMonthOrderCount(sumSince(orders, monthStart, o -> o.countsAsOrder() ? 1 : 0));
         report.setMonthCancellationIncome(sumSince(orders, monthStart, o -> o.isCancellation() ? o.amount() : 0));
         report.setMonthTopupCollected(topUpsSince(topUps, monthStart));
         report.setMonthRetailRevenue(sumSince(orders, monthStart, PaidOrder::retailRevenue));
@@ -161,7 +162,7 @@ public class FinancialReportService {
 
         int revenue = orders.stream().mapToInt(PaidOrder::amount).sum();
         int cancellation = orders.stream().filter(PaidOrder::isCancellation).mapToInt(PaidOrder::amount).sum();
-        int orderCount = (int) orders.stream().filter(o -> !o.isCancellation()).count();
+        int orderCount = (int) orders.stream().filter(PaidOrder::countsAsOrder).count();
         int retailCost = orders.stream().mapToInt(PaidOrder::retailCost).sum();
         int supplyCost = supplyUsageRecordRepository.findByUsedAtBetween(start, end).stream()
                 .mapToInt(u -> u.getUnitCostSnapshot() * u.getQuantity())
@@ -289,7 +290,7 @@ public class FinancialReportService {
 
     /**
      * 一筆已結帳的訂單（預約結帳或現場單）。
-     * 零售營收以售價加總；零售成本以商品「目前」進貨單價估算（賣出當下沒有成本快照，因此是近似值）。
+     * 零售營收以售價加總；零售成本用結帳時記下的進貨成本，功能上線前的舊單以商品目前進貨成本估算。
      */
     private record PaidOrder(String source, String code, LocalDateTime paidAt, PaymentMethod method,
                              int baseAmount, int amount, String handledBy, int retailRevenue, int retailCost,
@@ -310,6 +311,11 @@ public class FinancialReportService {
 
         boolean isCancellation() {
             return CANCELLATION.equals(source);
+        }
+
+        /** 筆數與客單價只算真正的結帳，不算取消扣款與零售退貨。 */
+        boolean countsAsOrder() {
+            return !isCancellation() && !RETAIL_RETURN.equals(source);
         }
 
         int walletAmount() {
@@ -354,8 +360,17 @@ public class FinancialReportService {
                     t.getAppointment() != null ? String.format("AP%03d", t.getAppointment().getId()) : "—",
                     t.getPaymentTime(), t.getPaymentMethod(), t.getBaseAmount(), t.getFinalAmount(), t.getHandledBy(),
                     retailItems.stream().mapToInt(AppointmentItem::getPrice).sum(),
-                    estimatedCost(retailItems.stream().map(AppointmentItem::getRetailProductId).toList(), retailUnitCosts),
+                    retailItems.stream().mapToInt(i -> unitCost(i.getRetailUnitCost(), i.getRetailProductId(), retailUnitCosts)).sum(),
                     t.getWalletPortion(), t.getTailRounding() != null ? t.getTailRounding() : 0));
+            String code = t.getAppointment() != null ? String.format("AP%03d", t.getAppointment().getId()) : "—";
+            retailItems.stream().filter(AppointmentItem::isReturned)
+                    .collect(Collectors.groupingBy(i -> i.getReturnedAt() + "|" + i.getReturnRefundMethod() + "|" + i.getReturnedBy(),
+                            LinkedHashMap::new, Collectors.toList()))
+                    .forEach((key, items) -> orders.add(returnEntry(code, items.get(0).getReturnedAt(),
+                            items.get(0).getReturnRefundMethod(), items.get(0).getReturnedBy(),
+                            items.stream().mapToInt(AppointmentItem::getPrice).sum(),
+                            items.stream().mapToInt(i -> unitCost(i.getRetailUnitCost(), i.getRetailProductId(),
+                                    retailUnitCosts)).sum())));
         }
         for (WalkInOrder w : walkInOrderRepository.findAll()) {
             if (!w.isPaid() || w.getPaymentTime() == null) continue;
@@ -364,8 +379,16 @@ public class FinancialReportService {
             orders.add(new PaidOrder("現場開單", "現場單#" + w.getId(), w.getPaymentTime(), w.getPaymentMethod(),
                     w.getTotalAmount(), w.getChargedAmount() != null ? w.getChargedAmount() : w.getTotalAmount(), w.getCreatedBy(),
                     retailItems.stream().mapToInt(WalkInOrderItem::getPrice).sum(),
-                    estimatedCost(retailItems.stream().map(WalkInOrderItem::getRetailProductId).toList(), retailUnitCosts),
+                    retailItems.stream().mapToInt(i -> unitCost(i.getRetailUnitCost(), i.getRetailProductId(), retailUnitCosts)).sum(),
                     w.getWalletPortion(), w.getTailRounding() != null ? w.getTailRounding() : 0));
+            retailItems.stream().filter(WalkInOrderItem::isReturned)
+                    .collect(Collectors.groupingBy(i -> i.getReturnedAt() + "|" + i.getReturnRefundMethod() + "|" + i.getReturnedBy(),
+                            LinkedHashMap::new, Collectors.toList()))
+                    .forEach((key, items) -> orders.add(returnEntry("現場單#" + w.getId(), items.get(0).getReturnedAt(),
+                            items.get(0).getReturnRefundMethod(), items.get(0).getReturnedBy(),
+                            items.stream().mapToInt(WalkInOrderItem::getPrice).sum(),
+                            items.stream().mapToInt(i -> unitCost(i.getRetailUnitCost(), i.getRetailProductId(),
+                                    retailUnitCosts)).sum())));
         }
         // 店家規定（2026-11-18）：沒收的訂金與臨時取消扣的儲值金算營業收入，以取消時間計
         for (Appointment a : appointmentRepository.findCancellationIncomeBetween(ALL_TIME, LocalDateTime.now())) {
@@ -390,8 +413,16 @@ public class FinancialReportService {
         return costs;
     }
 
-    private static int estimatedCost(List<Long> retailProductIds, Map<Long, Integer> unitCosts) {
-        return retailProductIds.stream().mapToInt(id -> unitCosts.getOrDefault(id, 0)).sum();
+    // 結帳時記下的成本優先；功能上線前的舊單沒有，用商品目前的進貨成本估算
+    private static int unitCost(Integer snapshot, Long retailProductId, Map<Long, Integer> unitCosts) {
+        return snapshot != null ? snapshot : unitCosts.getOrDefault(retailProductId, 0);
+    }
+
+    // 單件退貨：退貨當天記一筆負數，營業額、零售營收與零售成本一起扣
+    private static PaidOrder returnEntry(String code, LocalDateTime at, PaymentMethod method, String by,
+                                         int amount, int cost) {
+        return new PaidOrder(RETAIL_RETURN, code + " 零售退貨", at, method, -amount, -amount, by,
+                -amount, -cost, 0, 0);
     }
 
     private static int sumSince(List<PaidOrder> orders, LocalDateTime from, ToIntFunction<PaidOrder> value) {

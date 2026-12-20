@@ -58,7 +58,7 @@ public class MobileViewHelper {
     public List<MobileLineItemView> fromAppointmentItems(List<AppointmentItem> items) {
         return items.stream().map(it -> MobileLineItemView.builder()
                 .id(it.getId())
-                .name(it.getItemName())
+                .name(it.isReturned() ? it.getItemName() + "（已退貨）" : it.getItemName())
                 .price(it.getPrice())
                 .retail(it.getRetailProductId() != null)
                 .note(it.getRetailProductId() != null ? "零售商品" : null)

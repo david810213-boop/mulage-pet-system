@@ -163,6 +163,9 @@
 
           <div class="card">
             <form method="post" th:action="@{/admin/walk-in-orders/{id}/checkout(id=${order.id})}">
+              <th:block th:if="${retailSellerRows != null}">
+                <div th:replace="~{fragments/retail-sellers :: sellers(${retailSellerRows}, ${sellerOptions})}"></div>
+              </th:block>
               <div class="field">
                 <label>付款方式</label>
                 <select name="paymentMethod" id="wioPaymentMethodSelect" required>

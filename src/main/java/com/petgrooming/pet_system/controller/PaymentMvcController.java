@@ -8,6 +8,7 @@ import com.petgrooming.pet_system.dto.PricingSettingsRequest;
 import com.petgrooming.pet_system.dto.TransactionResponse;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.User;
@@ -23,6 +24,8 @@ import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PaymentService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
+import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
 import jakarta.validation.Valid;
@@ -58,6 +61,8 @@ public class PaymentMvcController {
     private final AppointmentItemService appointmentItemService;
     private final CheckoutPreviewService checkoutPreviewService;
     private final RetailProductService retailProductService; // 預約結帳頁加購零售商品
+    private final RetailSalesService retailSalesService; // 零售商品的銷售美容師
+    private final UserService userService;
     private final GroomingService groomingService; // 編輯訂單新增服務項目
     private final MemberConsumptionService memberConsumptionService;
     private final WalkInOrderService walkInOrderService;
@@ -142,6 +147,10 @@ public class PaymentMvcController {
         model.addAttribute("paymentMethods", CheckoutPageSupport.CHECKOUT_PAYMENT_METHODS);
         model.addAttribute("bankAccountInfo", storeSettingsService.getBankAccountInfo(BankAccountPurpose.CHECKOUT));
         model.addAttribute("retailProducts", retailProductService.listActive()); // 結帳頁加購商品清單
+        if (user.isStaffOrAdmin()) {
+            model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, appointmentId));
+            model.addAttribute("sellerOptions", userService.operatorOptions());
+        }
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
     }
@@ -286,6 +295,8 @@ public class PaymentMvcController {
     @PostMapping("/checkout/{appointmentId}/submit")
     public String checkoutSubmit(@PathVariable Long appointmentId,
                                  @ModelAttribute CheckoutRequest req,
+                                 @RequestParam(required = false) List<Long> sellerProductIds,
+                                 @RequestParam(required = false) List<String> sellerStaffIds,
                                  RedirectAttributes redirectAttributes,
                                  Model model,
                                  @CurrentUser User user) {
@@ -293,6 +304,9 @@ public class PaymentMvcController {
         if (user == null) return "redirect:/auth/login";
 
         try {
+            if (user.isStaffOrAdmin()) {
+                retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, appointmentId, sellerProductIds, sellerStaffIds);
+            }
             var result = paymentService.checkout(appointmentId, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKOUT", "預約 #" + appointmentId,
                     req.getPaymentMethod() != null
