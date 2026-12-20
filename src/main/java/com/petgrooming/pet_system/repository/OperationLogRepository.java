@@ -23,6 +23,17 @@ public interface OperationLogRepository extends JpaRepository<OperationLog, Long
 
     Page<OperationLog> findByCategoryOrderByCreatedAtDescIdDesc(String category, Pageable pageable);
 
+    // 代客預約：新的紀錄是 STAFF_BOOK；之前記成 BOOK、備註以「代客建立」開頭的也算
+    @Query(value = """
+        select l from OperationLog l
+        where l.action = 'STAFF_BOOK' or (l.action = 'BOOK' and l.detail like '代客建立%')
+        order by l.createdAt desc, l.id desc
+    """, countQuery = """
+        select count(l) from OperationLog l
+        where l.action = 'STAFF_BOOK' or (l.action = 'BOOK' and l.detail like '代客建立%')
+    """)
+    Page<OperationLog> findStaffBookings(Pageable pageable);
+
     List<OperationLog> findByActorUsernameOrderByCreatedAtDesc(String actorUsername);
 
     List<OperationLog> findByCreatedAtBetweenOrderByCreatedAtDesc(LocalDateTime start, LocalDateTime end);

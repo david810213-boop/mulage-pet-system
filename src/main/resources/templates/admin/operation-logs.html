@@ -18,6 +18,8 @@
              th:classappend="${category == null or category == ''} ? ' btn-primary' : ' btn-outline'">全部</a>
           <a href="/admin/operation-logs?category=APPOINTMENT" class="btn"
              th:classappend="${category == 'APPOINTMENT'} ? ' btn-primary' : ' btn-outline'">預約</a>
+          <a href="/admin/operation-logs?category=STAFF_BOOK" class="btn"
+             th:classappend="${category == 'STAFF_BOOK'} ? ' btn-primary' : ' btn-outline'">代客預約</a>
           <a href="/admin/operation-logs?category=WALLET" class="btn"
              th:classappend="${category == 'WALLET'} ? ' btn-primary' : ' btn-outline'">會員錢包</a>
           <a href="/admin/operation-logs?category=WALKIN" class="btn"
