@@ -61,7 +61,7 @@ public class WalkInOrderResponse {
             ItemLine l = new ItemLine();
             l.setItemId(oi.getId());
             l.setGroomingItemId(oi.getGroomingItemId());
-            l.setItemName(oi.getItemName());
+            l.setItemName(oi.isReturned() ? oi.getItemName() + "（已退貨）" : oi.getItemName());
             l.setPrice(oi.getPrice());
             l.setPoints(oi.getPoints());
             if (oi.getOperatorStaff() != null) {

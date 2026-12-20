@@ -185,6 +185,9 @@
             method="post"
             th:action="@{/payments/checkout/{id}/submit(id=${appointmentId})}"
           >
+            <th:block th:if="${retailSellerRows != null}">
+              <div th:replace="~{fragments/retail-sellers :: sellers(${retailSellerRows}, ${sellerOptions})}"></div>
+            </th:block>
             <div class="field">
               <label>付款方式</label>
               <select name="paymentMethod" id="paymentMethodSelect" required>

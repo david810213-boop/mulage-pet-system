@@ -9,6 +9,7 @@ import com.petgrooming.pet_system.dto.WalkInOrderResponse;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CheckSummaryService;
@@ -22,6 +23,7 @@ import com.petgrooming.pet_system.service.NotificationSettingService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalkInOrderCheckService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
@@ -63,6 +65,7 @@ public class MobileWalkInOrderController {
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final RetailProductService retailProductService;
+    private final RetailSalesService retailSalesService; // 零售商品的銷售美容師
     private final StoreSettingsService storeSettingsService;
     private final WalletService walletService;
     private final FirstVisitService firstVisitService;
@@ -362,6 +365,8 @@ public class MobileWalkInOrderController {
         }
         model.addAttribute("bank", storeSettingsService.getBankAccountInfo(BankAccountPurpose.CHECKOUT));
         model.addAttribute("retailProducts", retailProductService.listActive());
+        model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.WALK_IN, id));
+        model.addAttribute("sellerOptions", view.staffOptions());
 
         // 鎖定固定套餐：狗狗、還沒鎖定、單子裡有帶體重級距的套餐項目
         // （跟網頁版現場單結帳頁同一套判斷，體重級距從完整服務項目清單反查）
@@ -388,7 +393,10 @@ public class MobileWalkInOrderController {
     @PostMapping("/{id}/checkout")
     public String checkoutSubmit(@PathVariable Long id,
             @RequestParam(required = false) PaymentMethod paymentMethod,
-            @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes ra,
+            @RequestParam(defaultValue = "false") boolean useWalletBalance,
+            @RequestParam(required = false) List<Long> sellerProductIds,
+            @RequestParam(required = false) List<String> sellerStaffIds,
+            RedirectAttributes ra,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -398,6 +406,7 @@ public class MobileWalkInOrderController {
             return "redirect:/m/walk-in/" + id + "/checkout";
         }
         try {
+            retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
             var result = walkInPaymentService.checkout(id, paymentMethod, useWalletBalance, user.getUsername());
             operationLogService.log(user, "WALKIN", "CHECKOUT", "現場單 #" + id,
                     result.getPaymentMethodLabel() + "（手機版）");

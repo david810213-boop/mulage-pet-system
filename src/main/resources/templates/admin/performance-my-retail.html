@@ -1,0 +1,72 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('我的零售銷售獎金 | 慕沐村 Mulage pet')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" th:with="t=${report.totals}">
+        <h2 style="margin-bottom: 4px">🛍 我的零售銷售獎金</h2>
+        <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1rem">
+          會員第一次買某個商品時，銷售美容師可以拿這筆毛利的 20%；回購的獎金提撥到團體獎金池，不列在這裡。
+        </p>
+
+        <form method="get" action="/admin/performance/my-retail" class="card"
+              style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 1rem">
+          <div class="field" style="margin: 0">
+            <label>開始日期</label>
+            <input type="date" name="from" th:value="${report.from}" required />
+          </div>
+          <div class="field" style="margin: 0">
+            <label>結束日期</label>
+            <input type="date" name="to" th:value="${report.to}" required />
+          </div>
+          <button type="submit" class="btn btn-primary">查詢</button>
+          <a class="btn btn-outline" style="text-decoration: none"
+             th:href="@{/admin/performance/my-retail(from=${today.withDayOfMonth(1)},to=${today})}">本月</a>
+          <a class="btn btn-outline" style="text-decoration: none"
+             th:href="@{/admin/performance/my-retail(from=${today.minusMonths(1).withDayOfMonth(1)},to=${today.withDayOfMonth(1).minusDays(1)})}">上月</a>
+        </form>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 1rem">
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">個人銷售獎金</div>
+            <div id="myRetailBonus" style="font-size: 26px; font-weight: 700; color: #2e7d32"
+                 th:text="'$' + ${#numbers.formatInteger(t.personalBonus, 1, 'COMMA')}">$0</div>
+          </div>
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">賣出件數</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="${t.quantity} + ' 件'">0 件</div>
+          </div>
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">銷售金額</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="'$' + ${#numbers.formatInteger(t.revenue, 1, 'COMMA')}">$0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <table data-tt>
+            <thead><tr><th>結帳時間</th><th>商品</th><th>數量</th><th>銷售金額</th><th>首次／回購</th><th>個人獎金</th></tr></thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(report.lines)}"><td colspan="6" class="empty">這段期間沒有您賣出的零售商品</td></tr>
+              <tr th:each="l : ${report.lines}">
+                <td th:text="${#temporals.format(l.paidAt, 'yyyy/MM/dd HH:mm')}"></td>
+                <td th:text="${l.productName}"></td>
+                <td>
+                  <span th:text="${l.quantity}"></span>
+                  <small th:if="${l.returnedQuantity > 0}" style="color: #c62828" th:text="'（退 ' + ${l.returnedQuantity} + '）'"></small>
+                </td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.revenue, 1, 'COMMA')}"></td>
+                <td>
+                  <span th:if="${l.quantity == 0}" style="color: #c62828">全部退貨</span>
+                  <span th:if="${l.quantity > 0}" th:text="${l.purchaseLabel()}">首次</span>
+                  <small th:if="${!l.bonusTracked}" style="display: block; color: var(--brown-light)">上線前（不計獎金）</small>
+                </td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.personalBonus, 1, 'COMMA')}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
