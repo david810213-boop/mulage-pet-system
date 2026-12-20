@@ -66,7 +66,7 @@ public class RetailReportService {
                 .map(g -> new RetailReportView.ProductRow(g.get(0).productId(), g.get(0).productName(), totals(g)))
                 .sorted(Comparator.comparingInt((RetailReportView.ProductRow r) -> r.totals().revenue()).reversed())
                 .toList();
-        List<RetailReportView.SellerRow> sellers = group(lines, l -> l.sellerId() == null ? UNASSIGNED : l.sellerId())
+        List<RetailReportView.SellerRow> sellers = group(lines, l -> l.sellerId() == null ? Long.valueOf(UNASSIGNED) : l.sellerId())
                 .values().stream()
                 .map(g -> new RetailReportView.SellerRow(g.get(0).sellerId(),
                         g.get(0).sellerId() == null ? "未指定" : g.get(0).sellerName(), totals(g)))
