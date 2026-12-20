@@ -439,8 +439,10 @@ public class WalkInOrderMvcController {
             model.addAttribute("errorMsg", e.getMessage());
         }
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
-        firstVisitService.questionForWalkIn(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
-        finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
+        var draft = finalCheckDraftService.findForWalkIn(id);
+        firstVisitService.questionForWalkIn(id)
+                .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
+        draft.ifPresent(d -> {
             model.addAttribute("draftNote", d.note());
             model.addAttribute("draftShampoo", d.shampooFormula());
             model.addAttribute("draftPhotoUrls", d.photoUrls());
@@ -459,10 +461,11 @@ public class WalkInOrderMvcController {
                                   @RequestParam(required = false) String shampooFormula,
                                   @RequestParam(required = false) List<String> photoUrls,
                                   @RequestParam(required = false) List<String> photoPublicIds,
+                                  @ModelAttribute FirstVisitReply firstVisitReply,
                                   RedirectAttributes ra, @CurrentUser User user) {
         try {
             finalCheckDraftService.saveForWalkIn(id, note, shampooFormula, photoUrls, photoPublicIds,
-                    user.getUsername());
+                    firstVisitReply, user.getUsername());
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id, note);
             ra.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
             return "redirect:/admin/walk-in-orders";

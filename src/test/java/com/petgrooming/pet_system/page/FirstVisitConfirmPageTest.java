@@ -101,6 +101,37 @@ class FirstVisitConfirmPageTest extends IntegrationTestBase {
     }
 
     @Test
+    void draftKeepsTheAnswerAndCatBathDate() throws Exception {
+        PetResponse cat = testData.cat(customer);
+        Long id = appointment(cat, "CAT");
+        LocalDate bath = LocalDate.now().minusDays(30);
+
+        // 網頁版先保存：只選了答案和日期也能保存，毛孩檔案先不動
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/appointments/" + id + "/final-check/draft"))
+                        .param("note", "").param("firstVisitAnswer", "VISITED_BEFORE")
+                        .param("lastBathDate", bath.toString()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(petRepository.findById(cat.getId()).orElseThrow().isVisitedBeforeSystem()).isFalse();
+        for (String url : List.of("/appointments/" + id + "/final-check", "/m/appointments/" + id + "/final-check")) {
+            assertThat(html(url)).as(url)
+                    .containsPattern("value=\"VISITED_BEFORE\"[^>]*checked")
+                    .contains("value=\"" + bath + "\"")
+                    .doesNotContain("data-fv-bath hidden");
+        }
+
+        // 手機版現場單先保存「第一次來店」：不帶日期
+        PetResponse cat2 = testData.cat(customer);
+        Long order = walkIn(cat2.getName());
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/walk-in/" + order + "/final-check/draft"))
+                        .param("note", "毛有點打結").param("firstVisitAnswer", "FIRST_VISIT")
+                        .param("lastBathDate", bath.toString()))
+                .andExpect(status().is3xxRedirection());
+        String page = html("/admin/walk-in-orders/" + order + "/final-check");
+        assertThat(page).containsPattern("value=\"FIRST_VISIT\"[^>]*checked")
+                .doesNotContain("value=\"" + bath + "\"");
+    }
+
+    @Test
     void mobileWalkInCheckAsksAndRecordsTheAnswer() throws Exception {
         PetResponse dog = testData.dog(customer);
         Long id = walkIn(dog.getName());
