@@ -17,6 +17,7 @@ import com.petgrooming.pet_system.service.StoreSupplyService;
 import com.petgrooming.pet_system.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -221,6 +222,8 @@ public class MobileDailyController {
             m.put("stock", p.getStockQuantity());
             m.put("low", p.getStockQuantity() > 0 && p.getStockQuantity() <= StoreRules.LOW_STOCK_THRESHOLD);
             m.put("out", p.getStockQuantity() <= 0);
+            m.put("expiryDate", p.getExpiryDate());
+            m.put("expiryStatus", RetailProductService.expiryStatus(p.getExpiryDate(), LocalDate.now()));
             return m;
         }).toList();
 
@@ -228,8 +231,29 @@ public class MobileDailyController {
         model.addAttribute("rows", rows);
         model.addAttribute("lowCount", list.stream().filter(p -> p.getStockQuantity() <= StoreRules.LOW_STOCK_THRESHOLD).count());
         model.addAttribute("isAdmin", user.isAdmin()); // 盤點只有管理者
+        model.addAttribute("expiringCount", rows.stream().filter(r -> r.get("expiryStatus") != null).count());
+        model.addAttribute("warnDays", RetailProductService.EXPIRY_WARN_DAYS);
         model.addAttribute("activeTab", "more");
         return "m/retail";
+    }
+
+    // 效期留空＝清除
+    @PostMapping("/retail/{id}/expiry")
+    public String setRetailExpiry(@PathVariable Long id, RedirectAttributes ra,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate expiryDate,
+            @CurrentUser User user) {
+        if (user == null) {
+            return "redirect:/auth/login";
+        }
+        try {
+            retailProductService.setExpiryDate(id, expiryDate);
+            operationLogService.log(user, "RETAIL", "UPDATE_RETAIL_EXPIRY",
+                    "商品 #" + id + " 效期" + (expiryDate == null ? "清除" : "設為 " + expiryDate), "手機版");
+            ra.addFlashAttribute("toast", expiryDate == null ? "已清除效期" : "已更新效期");
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            ra.addFlashAttribute("toastError", "更新失敗：" + e.getMessage());
+        }
+        return "redirect:/m/retail";
     }
 
     // ── 盤點（只有管理者）───────────
