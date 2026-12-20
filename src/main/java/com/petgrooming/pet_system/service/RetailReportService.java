@@ -189,10 +189,16 @@ public class RetailReportService {
         String orderCode = head.source() == RetailSaleSource.APPOINTMENT
                 ? String.format("AP%03d", head.orderId()) : "現場單#" + head.orderId();
         return new Line(head.source(), head.orderId(), orderCode, head.paidAt(), head.memberName(), head.productId(),
-                product != null ? product.getName() : head.itemName().replace("（會員價）", ""),
+                product != null ? productLabel(product) : head.itemName().replace("（會員價）", ""),
                 kept.size(), revenue, cost, profit, first, guest, tracked,
                 seller == null ? null : seller.getId(), seller == null ? null : displayName(seller),
                 personal, pool, returnedQty, head.price());
+    }
+
+    // 同名商品（例如不同顏色的胸背）靠備註區分，報表上一起顯示
+    static String productLabel(RetailProduct p) {
+        String note = p.getDescription();
+        return note == null || note.isBlank() ? p.getName() : p.getName() + "（" + note.trim() + "）";
     }
 
     private static String displayName(User u) {
@@ -203,7 +209,7 @@ public class RetailReportService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> productOptions() {
         Map<Long, String> names = new HashMap<>();
-        retailProductRepository.findAll().forEach(p -> names.put(p.getId(), p.getName()));
+        retailProductRepository.findAll().forEach(p -> names.put(p.getId(), productLabel(p)));
         return names.entrySet().stream()
                 .sorted(Map.Entry.comparingByValue())
                 .<Map<String, Object>>map(e -> Map.of("id", e.getKey(), "name", e.getValue()))

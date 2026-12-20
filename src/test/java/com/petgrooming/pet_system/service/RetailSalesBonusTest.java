@@ -202,6 +202,20 @@ class RetailSalesBonusTest extends IntegrationTestBase {
                 .noneMatch(l -> l.orderId().equals(order));
     }
 
+    @Test
+    void productNameShowsDescriptionToTellSameNamesApart() {
+        RetailProduct blue = product(1000, 600);
+        blue.setDescription("藍色");
+        retailProductRepository.save(blue);
+        Long order = sell(testData.customer(), blue, 1);
+
+        assertThat(line(report(blue), order).productName()).isEqualTo(blue.getName() + "（藍色）");
+        assertThat(report(blue).products()).singleElement()
+                .satisfies(r -> assertThat(r.productName()).isEqualTo(blue.getName() + "（藍色）"));
+        assertThat(retailReportService.productOptions())
+                .anyMatch(o -> o.get("id").equals(blue.getId()) && o.get("name").equals(blue.getName() + "（藍色）"));
+    }
+
     // ── 測試資料 ─────────────────────────────
 
     private RetailProduct product(int price, int cost) {
