@@ -321,10 +321,12 @@ public class MobileAppointmentController {
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("photoEnabled", true); // 核對照片
         model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
-        firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
+        var draft = finalCheckDraftService.findForAppointment(id);
+        firstVisitService.questionForAppointment(id)
+                .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
         // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
         shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
-        finalCheckDraftService.findForAppointment(id).ifPresent(d -> {
+        draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
@@ -342,14 +344,15 @@ public class MobileAppointmentController {
             @RequestParam(required = false) String note,
             @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) List<String> photoUrls,
-            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes redirectAttributes,
+            @RequestParam(required = false) List<String> photoPublicIds,
+            @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
         }
         try {
             finalCheckDraftService.saveForAppointment(id, note, shampooFormula, photoUrls, photoPublicIds,
-                    user.getUsername());
+                    firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
