@@ -75,6 +75,7 @@ public class OperationLog {
     private static final Map<String, String> ACTION_LABELS = Map.ofEntries(
             // 預約
             Map.entry("BOOK", "建立預約"),
+            Map.entry("STAFF_BOOK", "代客預約"),
             Map.entry("ONLINE_BOOKING_ON", "開放線上預約"),
             Map.entry("ONLINE_BOOKING_OFF", "暫停線上預約"),
             Map.entry("UPDATE_NOTIFICATION", "更新 LINE 通知設定"),

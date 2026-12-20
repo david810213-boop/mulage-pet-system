@@ -140,9 +140,12 @@ public class AppointmentBookingMvcController {
 
         try {
             AppointmentResponse res = appointmentService.book(req, bookingUsername, true, user.getUsername());
-            operationLogService.log(user, "APPOINTMENT", "BOOK",
-                    "預約 " + res.getAppointmentCode(),
-                    targetMemberName != null ? "代客建立（" + targetMemberName + "）：" + res.getPetName() : res.getPetName());
+            if (!bookingUsername.equals(user.getUsername())) {
+                operationLogService.logStaffBooking(user, res,
+                        targetMemberName != null ? targetMemberName : res.getOwnerName(), "網頁版");
+            } else {
+                operationLogService.log(user, "APPOINTMENT", "BOOK", "預約 " + res.getAppointmentCode(), res.getPetName());
+            }
             String status = res.getStatus() == AppointmentStatus.AWAITING_DEPOSIT
                     ? "待顧客付訂金，訂金確認後才會通知顧客並同步 Google 日曆"
                     : "已確認，已通知顧客（有綁定 LINE 時）並同步 Google 日曆";

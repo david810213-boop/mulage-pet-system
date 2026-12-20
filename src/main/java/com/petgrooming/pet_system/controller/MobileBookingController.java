@@ -100,9 +100,7 @@ public class MobileBookingController {
         } else {
             try {
                 AppointmentResponse res = appointmentService.book(req, member.getUsername(), true, user.getUsername());
-                operationLogService.log(user, "APPOINTMENT", "BOOK",
-                        "預約 " + res.getAppointmentCode(),
-                        "代客建立（" + displayName(member) + "）：" + res.getPetName() + "（手機版）");
+                operationLogService.logStaffBooking(user, res, displayName(member), "手機版");
                 redirectAttributes.addFlashAttribute("toast",
                         res.getStatus() == AppointmentStatus.AWAITING_DEPOSIT
                                 ? "已建立預約，待顧客付訂金"
