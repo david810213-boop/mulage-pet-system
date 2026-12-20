@@ -32,12 +32,13 @@
           </div>
           <div style="flex:1; min-width:300px;">
             <h3 style="font-size: 15px; margin-bottom: 8px;">📥 CSV 批次匯入</h3>
-            <pre style="background: var(--cream-50); padding: 8px; border-radius: 6px; font-size: 12px; margin:0 0 6px; overflow-x:auto;">名稱,條碼,售價,成本,庫存,說明
-潔牙骨,4710000000001,150,90,20,小型犬用
-寵物濕紙巾,,120,60,30,</pre>
+            <pre style="background: var(--cream-50); padding: 8px; border-radius: 6px; font-size: 12px; margin:0 0 6px; overflow-x:auto;">名稱,條碼,售價,成本,庫存,說明,會員價,效期
+潔牙骨,4710000000001,150,90,20,小型犬用,135,2027/06/30
+寵物濕紙巾,,120,60,30,,,</pre>
             <p style="font-size: 12px; color: var(--brown-light); margin: 0 0 8px; line-height:1.6;">
               條碼留空會由系統產生店內條碼。已經存在的商品（同條碼，或沒條碼但同名稱）只更新資料，<strong>庫存不動</strong>，庫存請用盤點調整；
-              新商品的庫存就是目前實際數量。Excel 請把條碼欄設成「文字」格式，內容不要有逗號。
+              新商品的庫存就是目前實際數量。會員價、效期可以留空；效期填最早到期那一批的日期（例如 2027/06/30）。
+              CSV 有效期欄但留空，已存在商品的效期會清除；沒有效期欄（舊格式）則不動。Excel 請把條碼欄設成「文字」格式，內容不要有逗號。
             </p>
             <form method="post" action="/admin/retail-products/import" enctype="multipart/form-data" style="display:flex; gap:8px; align-items:center;">
               <input type="file" name="file" accept=".csv" required />

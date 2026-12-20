@@ -12,6 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +23,7 @@ import java.util.Optional;
 /**
  * 零售商品／店用洗劑 CSV 批次匯入。
  *
- * 零售商品欄位：名稱,條碼,售價,成本,庫存,說明,會員價（會員價選填；舊格式沒有這一欄也可以匯入）
+ * 零售商品欄位：名稱,條碼,售價,成本,庫存,說明,會員價,效期（會員價、效期選填；舊格式沒有這兩欄也可以匯入）
  * 店用洗劑欄位：名稱,條碼,庫存,安全庫存,成本
  *
  * 規則：
@@ -62,6 +66,9 @@ public class InventoryImportService {
                 boolean hasMemberPriceColumn = c.length > 6;
                 String memberPriceRaw = col(c, 6);
                 Integer memberPrice = memberPriceRaw.isEmpty() ? null : intCol(memberPriceRaw, "會員價", true);
+                // 第 8 欄效期，規則同會員價：沒有這一欄＝不動；有這一欄但空白＝不記錄效期
+                boolean hasExpiryColumn = c.length > 7;
+                LocalDate expiryDate = dateCol(col(c, 7), "效期");
 
                 Optional<RetailProduct> existing = code != null
                         ? retailProductRepository.findByBarcode(code)
@@ -83,9 +90,15 @@ public class InventoryImportService {
                     } else {
                         retailProductService.update(p.getId(), name, price, keepDesc, cost, keepCode);
                     }
+                    if (hasExpiryColumn) {
+                        retailProductService.setExpiryDate(p.getId(), expiryDate);
+                    }
                     updated++;
                 } else {
-                    retailProductService.create(name, price, stock, desc, cost, code, memberPrice);
+                    RetailProduct p = retailProductService.create(name, price, stock, desc, cost, code, memberPrice);
+                    if (expiryDate != null) {
+                        retailProductService.setExpiryDate(p.getId(), expiryDate);
+                    }
                     created++;
                 }
                 ok++;
@@ -160,6 +173,21 @@ public class InventoryImportService {
             throw new IllegalArgumentException("條碼變成科學記號（" + raw + "），請在 Excel 把條碼欄設成「文字」格式後重新存檔");
         }
         return BarcodeService.normalize(raw);
+    }
+
+    // Excel 中文版存出的日期常是 2027/3/5，也接受 2027-03-05、2027.03.05
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("uuuu/M/d")
+            .withResolverStyle(ResolverStyle.STRICT);
+
+    private static LocalDate dateCol(String raw, String label) {
+        if (raw.isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(raw.replace('-', '/').replace('.', '/'), DATE);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(label + "格式錯誤：" + raw + "（請填 2027/03/05 這種格式）");
+        }
     }
 
     private static int intCol(String raw, String label, boolean required) {
