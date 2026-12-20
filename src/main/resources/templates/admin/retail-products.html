@@ -93,12 +93,36 @@
               <label>條碼 <span style="color: var(--brown-light); font-size: 12px;">（留空自動產生）</span></label>
               <input type="text" name="barcode" placeholder="可直接用掃碼槍掃" autocomplete="off" />
             </div>
+            <div class="field" style="margin: 0; width: 150px;">
+              <label>效期 <span style="color: var(--brown-light); font-size: 12px;">（選填）</span></label>
+              <input type="date" name="expiryDate" title="填最早到期那一批的日期" />
+            </div>
             <button type="submit" class="btn btn-primary">新增</button>
           </form>
         </div>
 
+        <!-- 效期提醒：已過期或在提醒天數內 -->
+        <div class="card" id="expiryAlert" th:unless="${#lists.isEmpty(expiring)}"
+             style="margin-bottom: 1.25rem; border-left: 4px solid #e0a100;">
+          <h3 style="font-size: 15px; margin-bottom: 8px;"
+              th:text="'⏰ 效期提醒（已過期或 ' + ${warnDays} + ' 天內到期，共 ' + ${#lists.size(expiring)} + ' 項）'">⏰ 效期提醒</h3>
+          <ul style="margin: 0; padding-left: 1.2rem; font-size: 14px; line-height: 1.8;">
+            <li th:each="e : ${expiring}">
+              <span th:text="${e.name}">商品</span>：
+              <span th:text="${#temporals.format(e.expiryDate, 'yyyy/MM/dd')}">2027/01/01</span>
+              <strong th:if="${e.daysLeft lt 0}" style="color:#c62828;">已過期</strong>
+              <strong th:unless="${e.daysLeft lt 0}" style="color:#b26a00;"
+                      th:text="'剩 ' + ${e.daysLeft} + ' 天'">剩 30 天</strong>
+              <span style="color: var(--brown-light);" th:text="'（庫存 ' + ${e.stockQuantity} + '）'">（庫存 3）</span>
+            </li>
+          </ul>
+        </div>
+
         <!-- 商品清單 -->
         <div class="card">
+          <label style="display: inline-flex; gap: 6px; align-items: center; font-size: 14px; margin-bottom: 10px; cursor: pointer;">
+            <input type="checkbox" id="expiryFilter" /> 只看快到期／已過期
+          </label>
           <table data-tt>
             <thead>
               <tr>
@@ -108,15 +132,19 @@
                 <th>會員價</th>
                 <th>進貨成本</th>
                 <th>庫存量</th>
+                <th>效期</th>
                 <th>備註</th>
                 <th style="min-width: 260px;">操作</th>
               </tr>
             </thead>
             <tbody>
               <tr th:if="${#lists.isEmpty(products)}">
-                <td colspan="8" class="empty">目前沒有商品，先在上方新增一筆</td>
+                <td colspan="9" class="empty">目前沒有商品，先在上方新增一筆</td>
               </tr>
-              <tr th:each="p : ${products}" th:attr="data-scan-target='RETAIL-' + ${p.id}">
+              <tr th:each="p : ${products}"
+                  th:with="expired=${p.expiryDate != null and p.expiryDate.isBefore(today)},
+                           expiring=${p.expiryDate != null and !p.expiryDate.isAfter(warnUntil)}"
+                  th:attr="data-scan-target='RETAIL-' + ${p.id},data-expiring=${expiring}">
                 <td th:text="${p.name}"></td>
                 <td style="font-family: monospace; font-size: 12px;" th:text="${p.barcode} ?: '—'"></td>
                 <td th:text="'$' + ${p.price}"></td>
@@ -124,6 +152,12 @@
                 <td th:text="'$' + ${p.unitCost}"></td>
                 <td th:text="${p.stockQuantity}"
                     th:style="${p.stockQuantity} lt 5 ? 'color:#c62828; font-weight:700;' : ''"></td>
+                <td style="white-space: nowrap;">
+                  <span th:text="${p.expiryDate != null} ? ${#temporals.format(p.expiryDate, 'yyyy/MM/dd')} : '—'"
+                        th:style="${expired} ? 'color:#c62828; font-weight:700;' : (${expiring} ? 'color:#b26a00; font-weight:700;' : '')"></span>
+                  <small th:if="${expired}" style="color:#c62828;">已過期</small>
+                  <small th:if="${expiring and !expired}" style="color:#b26a00;">快到期</small>
+                </td>
                 <td th:text="${p.description} ?: '—'"></td>
                 <td>
                   <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
@@ -141,6 +175,9 @@
                              style="width: 90px; font-size: 12px;" placeholder="備註" />
                       <input type="text" name="barcode" th:value="${p.barcode}" autocomplete="off"
                              style="width: 140px; font-size: 12px;" placeholder="條碼（空白＝自動）" title="條碼" />
+                      <input type="hidden" name="withExpiry" value="true" />
+                      <input type="date" name="expiryDate" th:value="${p.expiryDate}"
+                             style="width: 130px; font-size: 12px;" title="效期（最早到期那一批，空白＝不記錄）" />
                       <button type="submit" class="btn btn-outline" style="padding: 3px 8px; font-size: 12px;">儲存</button>
                     </form>
                     <!-- 調整庫存 -->
@@ -235,6 +272,18 @@
         });
         inputs.forEach(function (i) {
           i.form.addEventListener("submit", function () { submitting = true; });
+        });
+      })();
+    </script>
+    <script>
+      // 只看快到期／已過期
+      (function () {
+        var box = document.getElementById("expiryFilter");
+        if (!box) return;
+        box.addEventListener("change", function () {
+          document.querySelectorAll("tr[data-expiring]").forEach(function (tr) {
+            tr.style.display = box.checked && tr.dataset.expiring !== "true" ? "none" : "";
+          });
         });
       })();
     </script>

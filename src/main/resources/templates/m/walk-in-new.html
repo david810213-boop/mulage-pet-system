@@ -170,7 +170,11 @@
 
       <th:block th:unless="${retailProducts.isEmpty()}">
         <div class="section-h"><h2>零售商品</h2><small>有庫存的商品</small></div>
-        <div class="qty-row" th:each="p : ${retailProducts}">
+        <input type="search" id="retailSearch" placeholder="輸入商品名稱或條碼搜尋" aria-label="搜尋零售商品"
+               autocomplete="off" style="width:100%;box-sizing:border-box;margin:0 0 8px" />
+        <div class="form-err" id="retailSearchEmpty" hidden>找不到符合的商品</div>
+        <div class="qty-row" th:each="p : ${retailProducts}" data-retail-row
+             th:attr="data-keywords=${p.name} + ' ' + ${p.barcode != null ? p.barcode : ''}">
           <input type="hidden" name="retailProductIds" th:value="${p.id}" />
           <span class="nm"><span th:text="${p.name}">洗毛精</span><small class="num" th:text="${p.price} + ' 元' + (${p.memberPrice != null} ? '（會員價 ' + ${p.memberPrice} + '）' : '') + '，庫存 ' + ${p.stockQuantity}">450 元（會員價 400），庫存 8</small></span>
           <span class="stepper">
@@ -196,6 +200,27 @@
     </div>
   </div>
 
+  <script>
+    // 零售商品搜尋：多個關鍵字用空白隔開要全部符合；已填數量的商品一律保留，避免看不到已選的
+    (function () {
+      var box = document.getElementById("retailSearch");
+      if (!box) return;
+      var rows = Array.prototype.slice.call(document.querySelectorAll("[data-retail-row]"));
+      box.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+      box.addEventListener("input", function () {
+        var q = box.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        var shown = 0;
+        rows.forEach(function (row) {
+          var text = (row.dataset.keywords || "").toLowerCase();
+          var qty = Number(row.querySelector("input[name=retailQuantities]").value) || 0;
+          var hit = qty > 0 || q.every(function (w) { return text.indexOf(w) >= 0; });
+          row.style.display = hit ? "" : "none";
+          if (hit) shown++;
+        });
+        document.getElementById("retailSearchEmpty").hidden = shown > 0;
+      });
+    })();
+  </script>
   <script>
     (function () {
       var form = document.getElementById("orderForm");

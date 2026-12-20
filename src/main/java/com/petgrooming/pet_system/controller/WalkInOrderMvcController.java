@@ -90,7 +90,8 @@ public class WalkInOrderMvcController {
                         "id", p.getId(),
                         "name", p.getName(),
                         "price", p.getPrice(),
-                        "stockQuantity", p.getStockQuantity()))
+                        "stockQuantity", p.getStockQuantity(),
+                        "barcode", p.getBarcode() == null ? "" : p.getBarcode()))
                 .toList());
         // 經手人改綁員工帳號，前端下拉選單資料來源（STAFF + ADMIN，店主可能也會親自美容）
         // ⚠️ 絕不能把 User entity 整包丟進頁面（含密碼雜湊），只給 id + 姓名

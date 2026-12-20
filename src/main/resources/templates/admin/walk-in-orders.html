@@ -402,6 +402,7 @@
       </div>
     </div>
 
+    <script src="/js/select-search.js?v=1"></script>
     <script th:inline="javascript">
       // 從後端帶入可用項目清單（含不可線上預約的調理項目），JS 動態組出下拉選單
       const GROOMING_ITEMS = /*[[${groomingItems}]]*/ [];
@@ -604,11 +605,15 @@
       // 零售商品加購列（商品下拉 + 數量 + 移除鈕）
       function addRetailItemRow() {
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex; gap:8px; margin-bottom:8px; align-items:center;';
+        row.style.cssText = 'display:flex; gap:8px; margin-bottom:8px; align-items:flex-end;';
 
+        // 搜尋框會插在下拉選單上方，兩者一起包在這一格
+        const pick = document.createElement('div');
+        pick.style.cssText = 'flex:2; min-width:0;';
         const select = document.createElement('select');
         select.name = 'retailProductIds';
-        select.style.cssText = 'flex:2; padding:7px 8px; border:1px solid var(--cream-300); border-radius:var(--radius-sm);';
+        select.dataset.search = '輸入商品名稱或條碼搜尋';
+        select.style.cssText = 'width:100%; padding:7px 8px; border:1px solid var(--cream-300); border-radius:var(--radius-sm);';
         const emptyOpt = document.createElement('option');
         emptyOpt.value = '';
         emptyOpt.textContent = '請選擇商品';
@@ -616,6 +621,7 @@
         RETAIL_PRODUCTS.forEach(function (p) {
           const opt = document.createElement('option');
           opt.value = p.id;
+          opt.dataset.keywords = p.barcode || '';
           opt.textContent = p.name + '（$' + p.price + (p.memberPrice != null ? '，會員價 $' + p.memberPrice : '') + '，庫存 ' + p.stockQuantity + '）';
           select.appendChild(opt);
         });
@@ -633,10 +639,15 @@
         removeBtn.style.cssText = 'padding:6px 10px; border:none; background:#f5eee4; border-radius:var(--radius-sm); cursor:pointer; color:#c62828;';
         removeBtn.onclick = function () { row.remove(); };
 
-        row.appendChild(select);
+        pick.appendChild(select);
+        row.appendChild(pick);
         row.appendChild(qtyInput);
         row.appendChild(removeBtn);
         document.getElementById('retailItemRows').appendChild(row);
+        if (window.SelectSearch) {
+          window.SelectSearch.enhance(select);
+          pick.querySelector('input.select-search').focus();
+        }
       }
 
       // 至少要有一個「有效選擇」的美容項目或零售商品，兩者擇一或都有皆可，

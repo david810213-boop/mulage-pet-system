@@ -21,14 +21,21 @@
     <input type="text" data-scan="find" placeholder="點這裡後用掃碼槍掃商品條碼" autocomplete="off" />
   </div>
   <div class="form-err" data-scan-msg style="margin:-6px 0 10px"></div>
+  <label th:if="${expiringCount > 0}" style="display:flex;gap:8px;align-items:center;font-size:14px;margin:0 0 10px">
+    <input type="checkbox" id="expFilter" />
+    <span th:text="'只看快到期／已過期（' + ${expiringCount} + ' 項，' + ${warnDays} + ' 天內）'">只看快到期／已過期</span>
+  </label>
 
 
   <div class="stock-row" th:each="r : ${rows}" th:classappend="${r.out} ? 'out' : (${r.low} ? 'low' : '')"
-       th:attr="data-scan-target='RETAIL-' + ${r.id}">
+       th:attr="data-scan-target='RETAIL-' + ${r.id},data-expiring=${r.expiryStatus != null}">
     <div class="info">
       <span class="nm" th:text="${r.name}">天然洗毛精</span>
       <small class="num" th:text="'售價 ' + ${#numbers.formatInteger(r.price, 1, 'COMMA')}
           + (${r.memberPrice != null} ? '・會員價 ' + ${#numbers.formatInteger(r.memberPrice, 1, 'COMMA')} : '')">售價 450・會員價 400</small>
+      <small class="num" th:if="${r.expiryDate != null}"
+             th:style="${r.expiryStatus == '已過期'} ? 'color:#c62828;font-weight:700' : (${r.expiryStatus != null} ? 'color:#b26a00;font-weight:700' : '')"
+             th:text="'效期 ' + ${#temporals.format(r.expiryDate, 'yyyy/MM/dd')} + (${r.expiryStatus != null} ? '・' + ${r.expiryStatus} : '')">效期 2027/01/01</small>
     </div>
     <div class="qty num" th:text="${r.out} ? '缺貨' : ${r.stock}">3</div>
     <div class="acts">
@@ -38,6 +45,8 @@
               th:attr="data-mode='out',data-id=${r.id},data-name=${r.name},data-stock=${r.stock}">報損</button>
       <button type="button" class="act ghost" data-open-sheet="sheetAdj" th:if="${isAdmin}"
               th:attr="data-mode='count',data-id=${r.id},data-name=${r.name},data-stock=${r.stock}">盤點</button>
+      <button type="button" class="act ghost" data-open-sheet="sheetExp"
+              th:attr="data-id=${r.id},data-name=${r.name},data-expiry=${r.expiryDate}">效期</button>
     </div>
   </div>
 
@@ -62,6 +71,21 @@
     <div class="btn-row">
       <button type="button" class="btn sec" data-close-sheet>取消</button>
       <button type="submit" class="btn pri" id="aSubmit">確定</button>
+    </div>
+  </form>
+</section>
+
+<section class="sheet" id="sheetExp" role="dialog" aria-modal="true" aria-labelledby="hExp">
+  <div class="grab"></div>
+  <h3 id="hExp">效期</h3>
+  <p style="margin:0 0 14px;font-size:14px;color:var(--mute)" id="expWhat"></p>
+  <form method="post" id="expForm" class="js-once">
+    <input type="date" name="expiryDate" id="expInput" aria-label="效期"
+           style="width:100%;font-size:17px;padding:10px;margin-bottom:8px" />
+    <p style="font-size:12px;color:var(--mute);margin:0 0 12px">填最早到期那一批的日期；清空後儲存＝不記錄效期</p>
+    <div class="btn-row">
+      <button type="button" class="btn sec" data-close-sheet>取消</button>
+      <button type="submit" class="btn pri">儲存</button>
     </div>
   </form>
 </section>
@@ -121,6 +145,27 @@
       document.getElementById("adjActual").value = v;
       document.getElementById("aSubmit").disabled = true;
     });
+  })();
+</script>
+<script>
+  (function () {
+    var form = document.getElementById("expForm");
+    var input = document.getElementById("expInput");
+    document.querySelectorAll("[data-open-sheet=sheetExp]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        form.action = "/m/retail/" + encodeURIComponent(b.dataset.id) + "/expiry";
+        document.getElementById("expWhat").textContent = b.dataset.name;
+        input.value = b.dataset.expiry || "";
+      });
+    });
+    var box = document.getElementById("expFilter");
+    if (box) {
+      box.addEventListener("change", function () {
+        document.querySelectorAll(".stock-row[data-expiring]").forEach(function (row) {
+          row.style.display = box.checked && row.dataset.expiring !== "true" ? "none" : "";
+        });
+      });
+    }
   })();
 </script>
 <script src="/js/barcode-scan.js?v=2"></script>
