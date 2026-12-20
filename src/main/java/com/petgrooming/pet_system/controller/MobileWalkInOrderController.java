@@ -205,9 +205,11 @@ public class MobileWalkInOrderController {
         // 非會員單沒有毛孩檔案，不開放核對照片
         model.addAttribute("photoEnabled", o.getMemberUsername() != null && !o.getMemberUsername().isBlank());
         model.addAttribute("draftAction", "/m/walk-in/" + id + "/final-check/draft");
-        firstVisitService.questionForWalkIn(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
+        var draft = finalCheckDraftService.findForWalkIn(id);
+        firstVisitService.questionForWalkIn(id)
+                .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
         shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
-        finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
+        draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
@@ -225,14 +227,15 @@ public class MobileWalkInOrderController {
             @RequestParam(required = false) String note,
             @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) List<String> photoUrls,
-            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes ra,
+            @RequestParam(required = false) List<String> photoPublicIds,
+            @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes ra,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
         }
         try {
             finalCheckDraftService.saveForWalkIn(id, note, shampooFormula, photoUrls, photoPublicIds,
-                    user.getUsername());
+                    firstVisitReply, user.getUsername());
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             ra.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");

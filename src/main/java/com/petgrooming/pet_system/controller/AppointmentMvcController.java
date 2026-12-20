@@ -330,8 +330,10 @@ public class AppointmentMvcController {
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
-        firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
-        finalCheckDraftService.findForAppointment(id).ifPresent(d -> addDraft(model, d));
+        var draft = finalCheckDraftService.findForAppointment(id);
+        firstVisitService.questionForAppointment(id)
+                .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
+        draft.ifPresent(d -> addDraft(model, d));
         shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "appointments/final-check";
     }
@@ -344,10 +346,11 @@ public class AppointmentMvcController {
                                   @RequestParam(required = false) String shampooFormula,
                                   @RequestParam(required = false) List<String> photoUrls,
                                   @RequestParam(required = false) List<String> photoPublicIds,
+                                  @ModelAttribute FirstVisitReply firstVisitReply,
                                   RedirectAttributes redirectAttributes, @CurrentUser User user) {
         try {
             finalCheckDraftService.saveForAppointment(id, note, shampooFormula, photoUrls, photoPublicIds,
-                    user.getUsername());
+                    firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id, note);
             redirectAttributes.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
             return "redirect:/appointments?status=IN_PROGRESS";
@@ -386,7 +389,8 @@ public class AppointmentMvcController {
             model.addAttribute("retailProducts", retailProductService.listActive());
             model.addAttribute("performanceCategories", PerformanceCategory.values());
             model.addAttribute("errorMsg", "請完整填寫備注並完成簽名");
-            firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
+            firstVisitService.questionForAppointment(id)
+                    .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withAnswer(firstVisitReply)));
             model.addAttribute("staffList", userService.operatorOptions());
             model.addAttribute("draftNote", req.getNote());
             model.addAttribute("draftShampoo", req.getShampooFormula());
@@ -414,7 +418,8 @@ public class AppointmentMvcController {
             model.addAttribute("staffList", userService.operatorOptions());
             model.addAttribute("draftNote", req.getNote());
             model.addAttribute("draftShampoo", req.getShampooFormula());
-            firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
+            firstVisitService.questionForAppointment(id)
+                    .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withAnswer(firstVisitReply)));
             return "appointments/final-check";
         }
     }
