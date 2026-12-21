@@ -6,11 +6,25 @@
   <body>
     <style>
       /* 預約列表：依日期分組，每筆一張卡片（表格列加圓角框），欄位仍上下對齊 */
+      /* 欄寬固定（項目欄吃剩下的寬度），長項目名稱在項目欄內換行，整張表不會超出畫面 */
       .appt-table {
         width: 100%;
+        table-layout: fixed;
         border-collapse: separate;
         border-spacing: 0 6px;
         font-size: 13px;
+      }
+      .appt-table col.c-time { width: 66px; }
+      .appt-table col.c-who { width: 120px; }
+      .appt-table col.c-amount { width: 78px; }
+      .appt-table col.c-status { width: 116px; }
+      .appt-table col.c-acts { width: 180px; }
+      /* 平板直放或視窗較窄時，縮小其他欄位，把寬度留給項目 */
+      @media (max-width: 1100px) {
+        .appt-table col.c-who { width: 104px; }
+        .appt-table col.c-status { width: 100px; }
+        .appt-table col.c-acts { width: 150px; }
+        .appt-table td { padding-left: 8px; padding-right: 8px; }
       }
       .appt-table thead th {
         background: transparent;
@@ -67,7 +81,6 @@
       }
       .appt-table td.time-cell {
         text-align: center;
-        width: 56px;
       }
       .time-cell .start {
         font-size: 16px;
@@ -86,9 +99,11 @@
       /* 項目全部列出，一項一行 */
       .appt-table td.items-cell {
         white-space: normal;
-        width: 100%;
-        min-width: 180px;
         line-height: 1.55;
+      }
+      .appt-table td.who-cell {
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       .appt-table td.amount-cell {
         text-align: right;
@@ -97,7 +112,6 @@
       }
       .appt-table td.status-cell {
         white-space: normal;
-        min-width: 160px;
       }
       /* 操作按鈕橫排，放不下才換行；給固定最小寬度，避免欄位被壓窄後按鈕一個疊一個 */
       .appt-table td.action-cell {
@@ -110,7 +124,6 @@
         gap: 4px 6px;
         align-items: center;
         justify-content: flex-end;
-        min-width: 230px;
       }
       .action-cell .acts .btn {
         min-height: 0;
@@ -590,6 +603,14 @@
 
         <div class="table-scroll">
           <table data-tt data-tt-quick="4" data-tt-limit="0" class="appt-table">
+            <colgroup>
+              <col class="c-time" />
+              <col class="c-who" />
+              <col />
+              <col class="c-amount" />
+              <col class="c-status" />
+              <col class="c-acts" />
+            </colgroup>
             <thead>
               <tr>
                 <th style="text-align: center">時間</th>

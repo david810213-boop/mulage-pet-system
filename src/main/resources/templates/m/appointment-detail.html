@@ -17,10 +17,12 @@
 <main class="wrap">
 
   <section class="pet-hero">
-    <div class="row1">
+    <!-- 點頭像或名字：彈出這隻毛孩的過往美容紀錄與洗劑配方，不用離開預約 -->
+    <div class="row1 pet-history-open" role="button" tabindex="0" data-open-sheet="sheetHistory"
+         aria-label="看過往美容紀錄與洗劑配方">
       <span class="av lg" th:classappend="${card.species}" th:text="${card.petInitial}">豆</span>
       <div style="flex:1;min-width:0">
-        <div class="nm" th:text="${card.petName}">豆豆</div>
+        <div class="nm"><span th:text="${card.petName}">豆豆</span><small class="history-hint">過往紀錄 ›</small></div>
         <div class="meta">
           <span th:text="${card.speciesLabel}">狗狗</span><th:block th:if="${pet != null and pet.breed != null and !pet.breed.isEmpty()}">，<span th:text="${pet.breed}">柴犬</span></th:block>
         </div>
@@ -214,6 +216,39 @@
       <button type="submit" class="btn pri">確定改期</button>
     </div>
   </form>
+</section>
+<section class="sheet" id="sheetHistory" role="dialog" aria-modal="true" aria-labelledby="hHistory">
+  <div class="grab"></div>
+  <h3 id="hHistory" th:text="${card.petName} + ' 的過往紀錄'">豆豆 的過往紀錄</h3>
+
+  <div class="history-h">美容紀錄 <small>最近 10 筆，核對時填的備注</small></div>
+  <div class="rec" th:if="${history.notes.isEmpty()}"><p style="color:var(--mute)">還沒有美容紀錄</p></div>
+  <div class="rec" th:each="n : ${history.notes}">
+    <div class="h">
+      <b th:text="${n.serviceDate != null} ? ${#temporals.format(n.serviceDate, 'yyyy/M/d')} : ''">2026/9/12</b>
+      <span th:text="${n.staffName}">小芸</span>
+    </div>
+    <p th:text="${n.note}">耳朵有點紅，建議觀察</p>
+    <div class="rec-photos" th:if="${!n.photos.isEmpty()}">
+      <a th:each="url : ${n.photos}" th:href="${url}" target="_blank" rel="noopener">
+        <img th:src="${url}" alt="美容紀錄照片" loading="lazy" />
+      </a>
+    </div>
+  </div>
+
+  <div class="history-h">🔒 歷次洗劑配方 <small>最近 10 筆，家長看不到</small></div>
+  <div class="rec" th:if="${history.formulas.isEmpty()}"><p style="color:var(--mute)">還沒有洗劑配方</p></div>
+  <div class="rec" th:each="f : ${history.formulas}">
+    <div class="h">
+      <b th:text="${f.serviceDate != null} ? ${#temporals.format(f.serviceDate, 'yyyy/M/d')} : ''">2026/9/12</b>
+      <span th:text="${f.code}">AP012</span>
+    </div>
+    <p style="white-space:pre-wrap" th:text="${f.formula}">燕麥洗毛精＋護毛素</p>
+  </div>
+
+  <div class="btn-row">
+    <button type="button" class="btn sec" data-close-sheet>關閉</button>
+  </div>
 </section>
 <script th:replace="~{m/fragments/app :: sheets}"></script>
 
