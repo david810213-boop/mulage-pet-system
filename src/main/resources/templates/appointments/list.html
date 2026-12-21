@@ -5,32 +5,118 @@
   ></head>
   <body>
     <style>
-      /* 此頁表格：文字強制不換行，欄寬依內容自動調整 */
+      /* 預約列表：依日期分組，每筆一張卡片（表格列加圓角框），欄位仍上下對齊 */
       .appt-table {
-        width: auto;
-        max-width: 100%;
-        table-layout: auto;
-        font-size: 12.5px;
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0 6px;
+        font-size: 13px;
       }
-      .appt-table th,
+      .appt-table thead th {
+        background: transparent;
+        border: 0;
+        padding: 4px 12px 0;
+      }
       .appt-table td {
         white-space: nowrap;
-        padding: 8px 12px;
+        padding: 9px 12px;
+        background: var(--paper);
+        border-top: 1px solid var(--cream-300);
+        border-bottom: 1px solid var(--cream-300);
       }
-      /* 「項目」欄：多個服務名稱之間換行排列，但每個名稱本身不換行 */
+      .appt-table tbody tr.appt-row:nth-child(even) td {
+        background: var(--paper);
+      }
+      .appt-table tbody tr.appt-row:hover td {
+        background: var(--accent-tint);
+      }
+      .appt-table tr.appt-row td:first-child {
+        border-left: 1px solid var(--cream-300);
+        border-radius: 12px 0 0 12px;
+      }
+      .appt-table tr.appt-row td:last-child {
+        border-right: 1px solid var(--cream-300);
+        border-radius: 0 12px 12px 0;
+      }
+      .appt-table tr.appt-row.cancelled td {
+        opacity: 0.55;
+      }
+      /* 日期標題列 */
+      .appt-table tr.day-row td {
+        background: transparent;
+        border: 0;
+        padding: 12px 4px 0;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--brown-dark);
+      }
+      .day-row .day-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        background: var(--brown-dark);
+        color: var(--cream-100);
+      }
+      .day-row .day-count {
+        margin-left: 8px;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--brown-light);
+      }
+      .appt-table td.time-cell {
+        text-align: center;
+        width: 56px;
+      }
+      .time-cell .start {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--brown-dark);
+      }
+      .time-cell .end,
+      .who-cell .sub {
+        font-size: 11.5px;
+        color: var(--brown-light);
+      }
+      .who-cell .pet {
+        font-size: 14px;
+        font-weight: 700;
+      }
+      /* 項目全部列出，一項一行 */
       .appt-table td.items-cell {
         white-space: normal;
+        width: 100%;
+        min-width: 180px;
+        line-height: 1.55;
       }
-      .appt-table td.items-cell div {
-        white-space: nowrap;
-        font-size: 12px;
+      .appt-table td.amount-cell {
+        text-align: right;
+        font-size: 14px;
+        font-weight: 700;
       }
-      /* 操作欄的提示文字較長，允許獨立換行但不擠壓其他欄位 */
+      .appt-table td.status-cell {
+        white-space: normal;
+        min-width: 160px;
+      }
+      /* 操作按鈕橫排，放不下才換行；給固定最小寬度，避免欄位被壓窄後按鈕一個疊一個 */
       .appt-table td.action-cell {
         white-space: normal;
+        text-align: right;
       }
-
-      /* 若表格總寬度超過畫面，允許整頁橫向捲動，而不是壓縮欄位 */
+      .action-cell .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        align-items: center;
+        justify-content: flex-end;
+        min-width: 230px;
+      }
+      .action-cell .acts .btn {
+        min-height: 0;
+        white-space: nowrap;
+      }
+      /* 畫面太窄時整張表橫向捲動，不壓縮欄位 */
       .table-scroll {
         overflow-x: auto;
       }
@@ -503,24 +589,21 @@
         </details>
 
         <div class="table-scroll">
-          <table data-tt data-tt-quick="7" data-tt-limit="0" class="appt-table">
+          <table data-tt data-tt-quick="4" data-tt-limit="0" class="appt-table">
             <thead>
               <tr>
-                <th>預約編號</th>
-                <th>飼主</th>
-                <th>寵物</th>
-                <th>日期</th>
-                <th>時間</th>
+                <th style="text-align: center">時間</th>
+                <th>毛孩／飼主</th>
                 <th>項目</th>
-                <th>金額</th>
+                <th style="text-align: right">金額</th>
                 <th>狀態</th>
-                <th>操作</th>
+                <th style="text-align: right">操作</th>
               </tr>
             </thead>
             <tbody>
               <tr th:if="${appointments == null or appointments.isEmpty()}">
                 <td
-                  colspan="9"
+                  colspan="6"
                   style="
                     text-align: center;
                     color: var(--brown-light);
@@ -530,28 +613,36 @@
                   目前沒有預約紀錄
                 </td>
               </tr>
+              <th:block th:each="a, it : ${appointments}">
+              <!-- 日期標題：清單已依日期排序，跟上一筆不同天時才顯示 -->
               <tr
-                th:each="a : ${appointments}"
-                th:style="${a.cancelled} ? 'opacity:0.55;' : ''"
+                class="day-row"
+                data-tt-skip
+                th:if="${it.first or appointments[it.index - 1].date != a.date}"
               >
-                <td th:text="${a.appointmentCode}"></td>
-                <td th:text="${a.ownerName}"></td>
-                <td th:text="${a.petName + ' (' + a.petType + ')'}"></td>
-                <td th:text="${a.date}"></td>
-                <td th:text="${a.startTime + ' ~ ' + a.endTime}"></td>
-
-                <td class="items-cell">
-                  <div
-                    th:each="itemName : ${a.displayItemNames}"
-                    th:text="${itemName}"
-                    style="font-size: 13px; margin-bottom: 2px"
-                  >
-                    美容項目名稱
-                  </div>
+                <td colspan="6">
+                  <span th:text="${#temporals.format(a.date, 'M/d（E）')}">12/22（週二）</span>
+                  <span class="day-tag" th:if="${a.date == #temporals.createToday()}">今天</span>
+                  <span class="day-count" th:text="${dayCounts.get(a.date)} + ' 筆'">4 筆</span>
                 </td>
-
-                <td th:text="${a.firstVisitAssessment and !a.checkinOrderConfirmed} ? '現場報價' : ${'$' + a.totalAmount}"></td>
-                <td th:attr="data-tt-value=${a.cancelled} ? '已取消' : (${a.paid} ? '已結帳' : '未結帳')">
+              </tr>
+              <tr class="appt-row" th:classappend="${a.cancelled} ? 'cancelled' : ''">
+                <td class="time-cell">
+                  <div class="start" th:text="${#temporals.format(a.startTime, 'HH:mm')}">11:00</div>
+                  <div class="end" th:text="${#temporals.format(a.endTime, 'HH:mm')}">11:30</div>
+                </td>
+                <td class="who-cell">
+                  <div class="pet">
+                    <span th:text="${a.petType == 'CAT'} ? '🐱' : (${a.petType == 'DOG'} ? '🐶' : '')"></span>
+                    <span th:text="${a.petName}">毛孩</span>
+                  </div>
+                  <div class="sub" th:text="${a.ownerName} + '・' + ${a.appointmentCode}">飼主・AP001</div>
+                </td>
+                <td class="items-cell">
+                  <div th:each="itemName : ${a.displayItemNames}" th:text="${itemName}">美容項目名稱</div>
+                </td>
+                <td class="amount-cell" th:text="${a.firstVisitAssessment and !a.checkinOrderConfirmed} ? '現場報價' : ${'$' + #numbers.formatInteger(a.totalAmount, 0, 'COMMA')}"></td>
+                <td class="status-cell" th:attr="data-tt-value=${a.cancelled} ? '已取消' : (${a.paid} ? '已結帳' : '未結帳')">
                   <span
                     class="badge"
                     style="
@@ -611,7 +702,7 @@
                       margin-top: 2px;
                     "
                   >
-                    確認時間：<span
+                    確認 <span
                       th:text="${#temporals.format(a.confirmedTime, 'MM/dd HH:mm')}"
                     ></span>
                   </div>
@@ -629,10 +720,7 @@
                   </div>
                 </td>
                 <td class="action-cell">
-                  <div
-                    th:if="${!a.cancelled}"
-                    style="display: flex; flex-direction: column; gap: 4px"
-                  >
+                  <div th:if="${!a.cancelled}" class="acts">
                     <!-- 店家確認預約 -->
                     <form
                       th:if="${user.staffOrAdmin and a.status.name() == 'PENDING_CONFIRM'}"
@@ -843,6 +931,7 @@
                   </div>
                 </td>
               </tr>
+              </th:block>
             </tbody>
           </table>
           <div th:if="${page != null}"

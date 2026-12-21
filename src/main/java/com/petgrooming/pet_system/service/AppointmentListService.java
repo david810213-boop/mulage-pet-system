@@ -11,11 +11,14 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 預約列表頁的篩選與統計（網頁版預約列表、員工手機版預約頁）。
@@ -29,7 +32,6 @@ public class AppointmentListService {
     private static final Comparator<AppointmentAdminResponse> BY_DATE_TIME =
             Comparator.comparing(AppointmentAdminResponse::getDate)
                     .thenComparing(AppointmentAdminResponse::getStartTime);
-    private static final Sort NEWEST_ID_FIRST = Sort.by(Sort.Direction.DESC, "id");
     private static final Sort LATEST_FIRST = Sort.by(Sort.Direction.DESC, "date", "startTime");
     private static final Sort EARLIEST_FIRST = Sort.by(Sort.Direction.ASC, "date", "startTime");
     /** 網頁版每頁筆數。 */
@@ -69,14 +71,17 @@ public class AppointmentListService {
                             int page, int totalPages, long totalCount) {
     }
 
-    /** 店家後台看完整資訊（含內部備註、確認狀態），依條件分頁，新建立的在前。 */
+    /**
+     * 店家後台看完整資訊（含內部備註、確認狀態），依條件分頁。
+     * 畫面依日期分組：今天起由近到遠在前、過去的由近到遠在後，同一天依時間早到晚。
+     */
     public StaffList forStaff(Filter filter, int page, LocalDate today) {
         int pageIndex = Math.max(page, 1) - 1;
         String keyword = isBlank(filter.keyword()) ? null : filter.keyword().trim();
         Boolean paid = isBlank(filter.paidStatus()) ? null : Boolean.valueOf("PAID".equals(filter.paidStatus()));
-        Page<Long> ids = appointmentRepository.findIdsForAdmin(filter.dateFrom(), filter.dateTo(),
-                parseStatus(filter.status()), paid, likePattern(keyword), keywordId(keyword),
-                PageRequest.of(pageIndex, STAFF_PAGE_SIZE, NEWEST_ID_FIRST));
+        Page<Long> ids = appointmentRepository.findIdsForAdminByDay(filter.dateFrom(), filter.dateTo(),
+                parseStatus(filter.status()), paid, likePattern(keyword), keywordId(keyword), today,
+                PageRequest.of(pageIndex, STAFF_PAGE_SIZE));
         // 統計卡片一律以今天為準，不受篩選影響
         List<AppointmentAdminResponse> todays = appointmentQueryService.getForAdminBetween(today, today);
         StaffSummary summary = new StaffSummary(
@@ -88,11 +93,30 @@ public class AppointmentListService {
                 pageIndex + 1, Math.max(ids.getTotalPages(), 1), ids.getTotalElements());
     }
 
-    public List<AppointmentResponse> forCustomer(String username, Filter filter) {
+    /** 會員自己的預約，排序同店家版（今天起由近到遠在前，過去的在後）。 */
+    public List<AppointmentResponse> forCustomer(String username, Filter filter, LocalDate today) {
         return appointmentQueryService.getMyAppointments(username).stream()
                 .filter(a -> filter.matches(a.getDate(), a.getStatus(), a.isPaid(),
                         a.getAppointmentCode(), a.getId(), a.getOwnerName(), a.getPetName()))
+                .sorted(byDay(today, AppointmentResponse::getDate, AppointmentResponse::getStartTime))
                 .toList();
+    }
+
+    /** 列表上每天的筆數（日期標題用），依清單順序。 */
+    public static <T> Map<LocalDate, Long> countPerDay(List<T> list, Function<T, LocalDate> date) {
+        return list.stream().collect(Collectors.groupingBy(date, LinkedHashMap::new, Collectors.counting()));
+    }
+
+    /** 今天起的日期由近到遠排前面，過去的日期由近到遠排後面；同一天依開始時間早到晚。 */
+    static <T> Comparator<T> byDay(LocalDate today, Function<T, LocalDate> date, Function<T, LocalTime> start) {
+        Comparator<T> upcomingFirst = Comparator.comparing(a -> date.apply(a).isBefore(today));
+        Comparator<T> nearestDay = (a, b) -> {
+            LocalDate da = date.apply(a);
+            LocalDate db = date.apply(b);
+            return da.isBefore(today) ? db.compareTo(da) : da.compareTo(db);
+        };
+        return upcomingFirst.thenComparing(nearestDay)
+                .thenComparing(start, Comparator.nullsLast(Comparator.naturalOrder()));
     }
 
     /**
