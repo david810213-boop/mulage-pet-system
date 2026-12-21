@@ -16,6 +16,31 @@
       .table-scroll table td {
         white-space: nowrap;
       }
+      /* 時段一天有十幾格：縮小格距，名額、物種、按鈕排在同一行，一屏看得到更多時段
+         （全站輸入框預設寬 100%、高 44px，放在表格裡會一個控制項佔一行） */
+      .table-scroll table th {
+        padding: 8px 10px;
+      }
+      .table-scroll table td {
+        padding: 6px 10px;
+      }
+      .table-scroll td form {
+        flex-wrap: nowrap !important;
+      }
+      .table-scroll td input[type="number"],
+      .table-scroll td select {
+        width: auto;
+        min-height: 34px;
+        padding: 4px 8px !important;
+        font-size: 13.5px;
+      }
+      .table-scroll td input[type="number"] {
+        width: 64px !important;
+      }
+      .table-scroll td .btn {
+        padding: 4px 10px !important;
+        min-height: 32px;
+      }
     </style>
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
