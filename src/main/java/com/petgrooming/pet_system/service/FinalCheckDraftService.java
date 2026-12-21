@@ -100,12 +100,15 @@ public class FinalCheckDraftService {
             throw new BusinessException("上次洗澡日期不能是未來的日期");
         }
         if (noteTrim.isEmpty() && photos.isEmpty() && formula == null && reply.firstVisitAnswer() == null) {
-            throw new BusinessException("請先填寫美容狀況備註、洗劑配方或加上照片再保存");
+            throw new BusinessException("請先填寫美容狀況備註或加上照片再保存");
         }
         FinalCheckDraft draft = draftRepository.findByOrderTypeAndOrderId(type, orderId)
                 .orElseGet(() -> FinalCheckDraft.builder().orderType(type).orderId(orderId).build());
         draft.setNote(noteTrim);
-        draft.setShampooFormula(formula);
+        // 核對頁已經不填洗劑配方（改在結帳頁填），沒帶這個欄位時保留之前存的
+        if (shampooFormula != null) {
+            draft.setShampooFormula(formula);
+        }
         draft.setPhotoUrls(photos.stream().map(p -> p[0]).collect(Collectors.joining("|")));
         draft.setPhotoPublicIds(photos.stream().map(p -> p[1]).collect(Collectors.joining("|")));
         draft.setFirstVisitAnswer(reply.firstVisitAnswer() == null ? null : reply.firstVisitAnswer().name());

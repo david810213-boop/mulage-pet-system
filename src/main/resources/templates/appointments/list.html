@@ -728,6 +728,13 @@
                       style="font-size: 11px; color: var(--brown-light)"
                       >請先完成核對才能結帳</span
                     >
+                    <a
+                      th:if="${user.staffOrAdmin and !a.paid and !a.cancelled and a.status.name() != 'IN_PROGRESS' and a.status.name() != 'COMPLETED'}"
+                      th:href="@{/appointments/{id}/reschedule(id=${a.id})}"
+                      class="btn btn-outline"
+                      style="padding: 3px 10px; font-size: 12px; display: inline-block; text-decoration: none"
+                      >📅 改期</a
+                    >
                     <form
                       th:unless="${a.paid}"
                       th:action="@{/appointments/{id}/cancel(id=${a.id})}"

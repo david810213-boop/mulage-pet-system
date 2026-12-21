@@ -25,6 +25,7 @@ import com.petgrooming.pet_system.service.PaymentService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
 import com.petgrooming.pet_system.service.RetailSalesService;
+import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
@@ -68,6 +69,7 @@ public class PaymentMvcController {
     private final WalkInOrderService walkInOrderService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final BookingDepositService bookingDepositService; // 結帳頁顯示訂金折抵
+    private final ShampooFormulaService shampooFormulaService; // 結帳頁填洗劑配方（只給員工）
 
     // 交易紀錄：預約結帳（Transaction）跟現場開單（WalkInOrder）是兩張資料表，
     // 「交易紀錄」頁面要呈現完整消費全貌，合併成同一份清單並依付款時間排序
@@ -150,6 +152,8 @@ public class PaymentMvcController {
         if (user.isStaffOrAdmin()) {
             model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, appointmentId));
             model.addAttribute("sellerOptions", userService.operatorOptions());
+            model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(appointmentId));
+            shampooFormulaService.lastForAppointment(appointmentId).ifPresent(v -> model.addAttribute("lastShampoo", v));
         }
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
@@ -297,6 +301,7 @@ public class PaymentMvcController {
                                  @ModelAttribute CheckoutRequest req,
                                  @RequestParam(required = false) List<Long> sellerProductIds,
                                  @RequestParam(required = false) List<String> sellerStaffIds,
+                                 @RequestParam(required = false) String shampooFormula,
                                  RedirectAttributes redirectAttributes,
                                  Model model,
                                  @CurrentUser User user) {
@@ -306,6 +311,10 @@ public class PaymentMvcController {
         try {
             if (user.isStaffOrAdmin()) {
                 retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, appointmentId, sellerProductIds, sellerStaffIds);
+                if (shampooFormulaService.saveAtCheckoutForAppointment(appointmentId, shampooFormula)) {
+                    operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + appointmentId,
+                            shampooFormula.trim());
+                }
             }
             var result = paymentService.checkout(appointmentId, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKOUT", "預約 #" + appointmentId,
