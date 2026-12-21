@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.petgrooming.pet_system.annotation.CurrentUser;
+import com.petgrooming.pet_system.dto.BreedGroupView;
 import com.petgrooming.pet_system.dto.PetRequest;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.PetType;
@@ -80,6 +81,12 @@ public class PetController {
     @GetMapping("/api/pets/breeds")
     public List<String> listBreeds(@RequestParam PetType petType) {
         return priceSheetService.breedNames(petType);
+    }
+
+    /** 品種選單分組：一張價目表一組（例如「短毛貓」底下列暹羅、孟加拉…）；沒有使用價目表時是空的。 */
+    @GetMapping("/api/pets/breed-groups")
+    public List<BreedGroupView> listBreedGroups(@RequestParam PetType petType) {
+        return priceSheetService.breedGroups(petType);
     }
 
     // ── GET /api/pets/cat-breeds ────────────────────────────────────────────
