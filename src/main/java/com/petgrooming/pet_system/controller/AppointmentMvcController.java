@@ -78,6 +78,7 @@ public class AppointmentMvcController {
                        @RequestParam(required = false) String paidStatus,
                        @RequestParam(required = false) String keyword,
                        @RequestParam(required = false) String range,
+                       @RequestParam(defaultValue = "1") int page,
                        @CurrentUser User user) {
 
         model.addAttribute("user", user);
@@ -94,7 +95,10 @@ public class AppointmentMvcController {
         var filter = new AppointmentListService.Filter(dateFrom, dateTo, status, paidStatus, keyword);
         if (user.isStaffOrAdmin()) {
             LocalDate today = LocalDate.now();
-            var list = appointmentListService.forStaff(filter, today);
+            var list = appointmentListService.forStaff(filter, page, today);
+            model.addAttribute("page", list.page());
+            model.addAttribute("totalPages", list.totalPages());
+            model.addAttribute("totalCount", list.totalCount());
             model.addAttribute("todayCount", list.summary().todayCount());
             model.addAttribute("completedCount", list.summary().completedCount());
             model.addAttribute("todayRevenue", list.summary().todayRevenue());

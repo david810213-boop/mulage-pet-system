@@ -96,7 +96,7 @@ class StaffPageQueryCountTest extends IntegrationTestBase {
     void dashboardTodayAndDetailDoNotLoadHistory() throws Exception {
         User staff = testData.staff();
         Long detailId = history(1).get(0);
-        for (String page : new String[]{"/dashboard", "/m/today", "/m/appointments/" + detailId}) {
+        for (String page : new String[]{"/dashboard", "/m/today", "/m/appointments/" + detailId, "/m/appointments"}) {
             measure(staff, page); // 先跑一次，排除第一次載入的快取差異
             QueryCounter.Usage before = measure(staff, page);
             history(10);
