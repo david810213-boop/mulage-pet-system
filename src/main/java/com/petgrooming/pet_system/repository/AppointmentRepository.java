@@ -116,6 +116,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                @Param("status") AppointmentStatus status, @Param("paid") Boolean paid,
                                @Param("kw") String keyword, @Param("kwId") Long keywordId, Pageable pageable);
 
+    // 網頁版預約列表：條件同 findIdsForAdmin，依日期分組顯示，所以排序寫在查詢裡（Pageable 不能帶排序）：
+    // 今天起由近到遠排在前面，過去的接在後面由近到遠；同一天依開始時間早到晚。
+    @Query(
+            value = "SELECT a.id FROM Appointment a JOIN a.user u " + ADMIN_FILTER
+                    + " ORDER BY CASE WHEN a.date >= :today THEN 0 ELSE 1 END, "
+                    + "CASE WHEN a.date >= :today THEN a.date END ASC, a.date DESC, a.startTime ASC, a.id ASC",
+            countQuery = "SELECT COUNT(a) FROM Appointment a JOIN a.user u " + ADMIN_FILTER)
+    Page<Long> findIdsForAdminByDay(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                                    @Param("status") AppointmentStatus status, @Param("paid") Boolean paid,
+                                    @Param("kw") String keyword, @Param("kwId") Long keywordId,
+                                    @Param("today") LocalDate today, Pageable pageable);
+
     /** 日期區間內、狀態不是 excluded 的預約 id；排序與筆數由 Pageable 指定。 */
     @Query("SELECT a.id FROM Appointment a WHERE a.date BETWEEN :from AND :to AND a.status <> :excluded")
     List<Long> findIdsByDateBetweenAndStatusNot(@Param("from") LocalDate from, @Param("to") LocalDate to,
