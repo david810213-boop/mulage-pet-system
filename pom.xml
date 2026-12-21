@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.10</version>
+		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.petgrooming</groupId>
@@ -28,7 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
-		<springdoc.version>3.0.3</springdoc.version>
+		<springdoc.version>3.3.0</springdoc.version>
 		<!-- Spring Boot 4.0.x 帶的版本有已知漏洞（GHSA-hf6x-8p5f-cgmf、GHSA-v3jc-474w-2wm6），
 		     之後升級 Spring Boot 時，內建版本不低於這裡就可以刪掉 -->
 		<httpclient5.version>5.6.6</httpclient5.version>
@@ -59,7 +59,7 @@
 		<dependency>
 			<groupId>io.sentry</groupId>
 			<artifactId>sentry-spring-boot-4</artifactId>
-			<version>8.68.0</version>
+			<version>8.69.0</version>
 		</dependency>
 		<!-- 需求（追加，2026-09-17）：健康檢查路徑（/actuator/health），供
 		     Railway 平滑部署健康檢查跟外部 Uptime 監控服務使用。 -->
@@ -115,7 +115,7 @@
 		<dependency>
 			<groupId>com.google.auth</groupId>
 			<artifactId>google-auth-library-oauth2-http</artifactId>
-			<version>1.59.0</version>
+			<version>1.61.0</version>
 		</dependency>
 		<!-- 
 		<dependency>
@@ -161,7 +161,7 @@
 		<dependency>
 			<groupId>com.tngtech.archunit</groupId>
 			<artifactId>archunit-junit5</artifactId>
-			<version>1.4.1</version>
+			<version>1.5.1</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -186,18 +186,18 @@
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-api</artifactId>
-			<version>0.11.5</version>
+			<version>0.13.0</version>
 		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-impl</artifactId>
-			<version>0.11.5</version>
+			<version>0.13.0</version>
 			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-jackson</artifactId>
-			<version>0.11.5</version>
+			<version>0.13.0</version>
 			<scope>runtime</scope>
 		</dependency>
 		<!-- 需求 3：積分統計匯出 Excel 用 -->
@@ -293,7 +293,7 @@
 			<plugin>
 				<groupId>com.github.spotbugs</groupId>
 				<artifactId>spotbugs-maven-plugin</artifactId>
-				<version>4.9.8.3</version>
+				<version>4.10.5.0</version>
 				<configuration>
 					<effort>Default</effort>
 					<threshold>Medium</threshold>
