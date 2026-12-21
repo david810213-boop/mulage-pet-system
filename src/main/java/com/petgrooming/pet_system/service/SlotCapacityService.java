@@ -121,11 +121,14 @@ public class SlotCapacityService {
     /**
      * 查某時段目前限定的物種（null＝不限制），該日該時段
      * 還沒建立計數列的話，回傳範本裡設定的預設值。
+     * 計數列存的 null 是店家把這一天改成「不限制」，不能退回範本：Optional.map 遇到 null
+     * 會變成空值而落到 orElseGet，所以先判斷有沒有這一列。
      */
     public PetType getAllowedPetType(LocalDate date, LocalTime time) {
-        return slotRepo.findBySlotDateAndSlotTime(date, time)
-                .map(SlotCapacity::getAllowedPetType)
-                .orElseGet(() -> defaultSlotCapacityTemplateService.getAllowedPetType(time));
+        Optional<SlotCapacity> slot = slotRepo.findBySlotDateAndSlotTime(date, time);
+        return slot.isPresent()
+                ? slot.get().getAllowedPetType()
+                : defaultSlotCapacityTemplateService.getAllowedPetType(time);
     }
 
     /**

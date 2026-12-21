@@ -55,9 +55,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByUserIdAndPetNameAndDepositLargeFirstVisitTrueAndPaidFalse(Long userId, String petName);
 
     // 用 JOIN FETCH 把 user、selectedItems 併進同一條查詢（避免 N+1）。selectedItems 是多對多，
-    // JOIN 之後同一筆預約會重複出現，用 DISTINCT 讓 Hibernate 合併回一筆。
+    // JOIN 之後同一筆預約在 SQL 結果會重複出現，Hibernate 6 以後會自動合併回一筆，不要加 DISTINCT：
+    // SQL 的 DISTINCT 會讓 MySQL 把整列（含簽名圖片的 LONGTEXT 欄位）放進暫存表比對，
+    // 歷史預約一多就超過暫存表上限，整頁 500（The table '/tmp/#sql…' is full）。
     @Query(
-            "SELECT DISTINCT a FROM Appointment a " +
+            "SELECT a FROM Appointment a " +
             "LEFT JOIN FETCH a.user " +
             "LEFT JOIN FETCH a.selectedItems " +
             "ORDER BY a.id DESC")
@@ -66,7 +68,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     // 後台只需要一部分預約時（某段日期、待確認、單筆），不要撈全部歷史再在記憶體篩選；
     // 跟 findAllWithUserAndItems() 一樣 JOIN FETCH 使用者與選擇項目，一條 SQL 查完。
     @Query(
-            "SELECT DISTINCT a FROM Appointment a " +
+            "SELECT a FROM Appointment a " +
             "LEFT JOIN FETCH a.user " +
             "LEFT JOIN FETCH a.selectedItems " +
             "WHERE a.date BETWEEN :from AND :to " +
@@ -74,7 +76,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findWithUserAndItemsByDateBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Query(
-            "SELECT DISTINCT a FROM Appointment a " +
+            "SELECT a FROM Appointment a " +
             "LEFT JOIN FETCH a.user " +
             "LEFT JOIN FETCH a.selectedItems " +
             "WHERE a.status = :status AND a.date >= :from " +
@@ -83,7 +85,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                                        @Param("from") LocalDate from);
 
     @Query(
-            "SELECT DISTINCT a FROM Appointment a " +
+            "SELECT a FROM Appointment a " +
             "LEFT JOIN FETCH a.user " +
             "LEFT JOIN FETCH a.selectedItems " +
             "WHERE a.id = :id")

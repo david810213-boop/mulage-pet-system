@@ -59,6 +59,7 @@
 4. **Appointment / WalkInOrderItem 的品項名稱是「快照」**，不是即時關聯——服務項目改名不會影響歷史紀錄顯示的名稱，這是刻意設計
 5. **服務項目種子資料用 Flyway 管理**：schema 仍由 Hibernate `ddl-auto=update` 自動處理，但 `GroomingItem`/`GroomingItemComponent` 的種子資料全部搬到 `src/main/resources/db/migration/Vn__xxx.sql`，由 `DataSeedMigrationRunner`（`ApplicationRunner`，手動控制在 Hibernate 建表之後才執行 `Flyway.migrate()`）負責。**以後新增服務項目種子資料，寫新的 `Vn__xxx.sql` 遷移檔案，不要再回頭改 `DataInitializer.java`**。店家會持續自己在後台調整的營運設定（時段容量範本、公休設定、匯款帳戶等）維持 `existsBy()`/lazy 初始化寫法，不走 Flyway
 6. **CSV 匯入的編碼問題**（2026-09 踩坑）：讀取上傳檔案不能無條件假設 UTF-8——Windows 存出的 CSV 常是 Big5，`InputStreamReader` 解碼失敗時不會拋例外，而是靜默替換成 `U+FFFD`，導致 CJK 欄位（姓名、寵物名字、品種）整批變亂碼或解析失敗，但純數字/ASCII 欄位（電話、金額）不受影響，容易誤判成「只有部分資料匯入失敗」。**CSV 讀取一律先偵測編碼（BOM 判斷 + 嘗試 UTF-8 嚴格解碼失敗後退回 Big5/GBK），去除開頭 BOM，且解析失敗要記錄清楚是第幾列、哪個欄位，不要靜默跳過**
+7. **JOIN FETCH 查詢不要加 `DISTINCT`**（2026-12 踩坑）：Hibernate 6 以後會自動把 JOIN 出來的重複主實體合併，`DISTINCT` 反而會原樣送進 SQL，MySQL 要把整列（預約含兩個存簽名圖片的 `LONGTEXT` 欄位）放進暫存表比對，歷史資料一多就報 `The table '/tmp/#sql…' is full`，預約列表整頁 500
 
 ## 六、效能：查詢次數與載入範圍
 
