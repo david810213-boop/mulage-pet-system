@@ -7,7 +7,7 @@
 
 <header class="profile" th:classappend="${species}">
   <div class="bar">
-    <a href="/m/pets" class="icon-btn" aria-label="回毛孩列表"><svg class="i"><use href="#i-back"/></svg></a>
+    <a th:href="${backUrl}" class="icon-btn" th:aria-label="${backLabel}"><svg class="i"><use href="#i-back"/></svg></a>
     <button type="button" class="icon-btn" data-open-sheet="sheetEdit" aria-label="修改體重、毛長"><svg class="i"><use href="#i-edit"/></svg></button>
   </div>
   <div class="who-line">
@@ -76,7 +76,7 @@
     </p>
   </section>
 
-  <div class="section-h"><h2>美容紀錄</h2><small>核對時填的備注</small></div>
+  <div class="section-h" id="records"><h2>美容紀錄</h2><small>核對時填的備注</small></div>
   <section class="panel">
     <div class="rec" th:if="${notes.isEmpty()}"><p style="color:var(--mute)">還沒有美容紀錄</p></div>
     <div class="rec" th:each="n : ${notes}">

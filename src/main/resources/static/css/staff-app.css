@@ -995,6 +995,32 @@ svg.i {
   font-size: 21px;
 }
 
+.pet-hero a.pet-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pet-hero a.pet-link span {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.pet-hero a.pet-link small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--wood-ink);
+  white-space: nowrap;
+}
+
+/* 從預約詳情跳到美容紀錄時，標題不要被頂端擋住 */
+#records {
+  scroll-margin-top: 12px;
+}
+
 .pet-hero .meta {
   font-size: 13px;
   color: var(--mute);

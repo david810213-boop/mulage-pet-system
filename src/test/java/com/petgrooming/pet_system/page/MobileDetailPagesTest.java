@@ -112,6 +112,47 @@ class MobileDetailPagesTest extends IntegrationTestBase {
                 .andExpect(content().string(containsString("data-confirm=\"確定結束服務嗎？")));
     }
 
+    @Test
+    void petNameLinksToGroomingRecordsAndBack() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var dog = testData.dog(customer);
+        Appointment a = appointmentRepository.save(Appointment.builder()
+                .user(customer).petName(dog.getName()).petType("DOG")
+                .date(TestData.uniqueFutureDate()).startTime(LocalTime.NOON).endTime(LocalTime.of(14, 0))
+                .totalAmount(0).paid(false).status(AppointmentStatus.CONFIRMED)
+                .build());
+
+        String petUrl = "/m/pets/" + dog.getId() + "?fromAppointment=" + a.getId() + "#records";
+        mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/appointments/" + a.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"" + petUrl + "\"")));
+        mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/pets/" + dog.getId())
+                        .param("fromAppointment", a.getId().toString())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/m/appointments/" + a.getId() + "\"")))
+                .andExpect(content().string(containsString("id=\"records\"")));
+        mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/pets/" + dog.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/m/pets\"")));
+    }
+
+    @Test
+    void unknownPetShowsNameWithoutLink() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        Appointment a = appointmentRepository.save(Appointment.builder()
+                .user(customer).petName("檔案裡沒有的毛孩").petType("DOG")
+                .date(TestData.uniqueFutureDate()).startTime(LocalTime.NOON).endTime(LocalTime.of(14, 0))
+                .totalAmount(0).paid(false).status(AppointmentStatus.CONFIRMED)
+                .build());
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/appointments/" + a.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("檔案裡沒有的毛孩")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("?fromAppointment="))));
+    }
+
     private void open(User staff, Long id) throws Exception {
         mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/walk-in/" + id))).andExpect(status().isOk());
     }

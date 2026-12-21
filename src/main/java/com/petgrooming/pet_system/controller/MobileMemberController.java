@@ -104,8 +104,10 @@ public class MobileMemberController {
     }
 
     // ── 毛孩檔案 ────────────────────────────────────────────────────────
+    // fromAppointment：從手機版預約詳情點毛孩名字進來時，返回鍵回到那筆預約
     @GetMapping("/pets/{id}")
-    public String pet(@PathVariable Long id, Model model, @CurrentUser User user) {
+    public String pet(@PathVariable Long id, @RequestParam(required = false) Long fromAppointment,
+            Model model, @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
         }
@@ -153,6 +155,8 @@ public class MobileMemberController {
         model.addAttribute("notes", notes);
         model.addAttribute("records", records);
         model.addAttribute("upcoming", upcoming);
+        model.addAttribute("backUrl", fromAppointment != null ? "/m/appointments/" + fromAppointment : "/m/pets");
+        model.addAttribute("backLabel", fromAppointment != null ? "回預約詳情" : "回毛孩列表");
         model.addAttribute("activeTab", "pets");
         return "m/pet";
     }

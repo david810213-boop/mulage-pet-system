@@ -20,7 +20,13 @@
     <div class="row1">
       <span class="av lg" th:classappend="${card.species}" th:text="${card.petInitial}">豆</span>
       <div style="flex:1;min-width:0">
-        <div class="nm" th:text="${card.petName}">豆豆</div>
+        <!-- 點名字直接看這隻毛孩以前的美容紀錄（找不到毛孩檔案時只顯示名字） -->
+        <a class="nm pet-link" th:if="${pet != null}"
+           th:href="@{'/m/pets/' + ${pet.id} + '?fromAppointment=' + ${a.id} + '#records'}"
+           aria-label="看這隻毛孩的美容紀錄">
+          <span th:text="${card.petName}">豆豆</span><small>美容紀錄 ›</small>
+        </a>
+        <div class="nm" th:if="${pet == null}" th:text="${card.petName}">豆豆</div>
         <div class="meta">
           <span th:text="${card.speciesLabel}">狗狗</span><th:block th:if="${pet != null and pet.breed != null and !pet.breed.isEmpty()}">，<span th:text="${pet.breed}">柴犬</span></th:block>
         </div>
