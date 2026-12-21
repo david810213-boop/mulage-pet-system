@@ -21,6 +21,7 @@ import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
+import com.petgrooming.pet_system.service.PetHistoryService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
@@ -82,6 +83,7 @@ public class MobileAppointmentController {
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
+    private final PetHistoryService petHistoryService; // 預約詳情的過往紀錄彈窗
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final PaymentService paymentService;
@@ -125,6 +127,8 @@ public class MobileAppointmentController {
         model.addAttribute("a", a);
         model.addAttribute("card", card);
         model.addAttribute("pet", pet);
+        model.addAttribute("history", petHistoryService.forPet(pet != null ? pet.getId() : null,
+                a.getOwnerEmail(), a.getPetName()));
         model.addAttribute("step", cards.stepIndex(card.getStage()));
         // 結帳一定要先開單、服務、核對（PaymentService 也會擋），還沒核對的不顯示結帳
         model.addAttribute("canCheckout", !a.isCancelled() && !a.isPaid() && !a.isPendingWireTransfer()

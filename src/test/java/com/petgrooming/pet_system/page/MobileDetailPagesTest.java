@@ -11,16 +11,20 @@ import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.GroomingItem;
+import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository;
+import com.petgrooming.pet_system.repository.PetGroomingNoteRepository;
+import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.service.WalkInOrderService;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.support.WebLogin;
 import com.petgrooming.pet_system.utils.JwtUtils;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -44,6 +48,8 @@ class MobileDetailPagesTest extends IntegrationTestBase {
     @Autowired private WalkInOrderRepository walkInOrderRepository;
     @Autowired private WalkInOrderService walkInOrderService;
     @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private PetGroomingNoteRepository petGroomingNoteRepository;
+    @Autowired private PetRepository petRepository;
 
     private MockMvc mvc;
 
@@ -113,32 +119,36 @@ class MobileDetailPagesTest extends IntegrationTestBase {
     }
 
     @Test
-    void petNameLinksToGroomingRecordsAndBack() throws Exception {
+    void detailShowsPetHistorySheet() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();
         var dog = testData.dog(customer);
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        petGroomingNoteRepository.save(PetGroomingNote.builder()
+                .pet(petRepository.getReferenceById(dog.getId())).staff(staff)
+                .note("耳朵有點紅" + tag).serviceDate(LocalDate.now().minusDays(30)).build());
+        appointmentRepository.save(Appointment.builder()
+                .user(customer).petName(dog.getName()).petType("DOG")
+                .date(LocalDate.now().minusDays(30)).startTime(LocalTime.NOON).endTime(LocalTime.of(14, 0))
+                .totalAmount(800).paid(true).status(AppointmentStatus.COMPLETED)
+                .shampooFormula("燕麥洗毛精" + tag)
+                .build());
         Appointment a = appointmentRepository.save(Appointment.builder()
                 .user(customer).petName(dog.getName()).petType("DOG")
                 .date(TestData.uniqueFutureDate()).startTime(LocalTime.NOON).endTime(LocalTime.of(14, 0))
                 .totalAmount(0).paid(false).status(AppointmentStatus.CONFIRMED)
                 .build());
 
-        String petUrl = "/m/pets/" + dog.getId() + "?fromAppointment=" + a.getId() + "#records";
         mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/appointments/" + a.getId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("href=\"" + petUrl + "\"")));
-        mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/pets/" + dog.getId())
-                        .param("fromAppointment", a.getId().toString())))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("href=\"/m/appointments/" + a.getId() + "\"")))
-                .andExpect(content().string(containsString("id=\"records\"")));
-        mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/pets/" + dog.getId())))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("href=\"/m/pets\"")));
+                .andExpect(content().string(containsString("data-open-sheet=\"sheetHistory\"")))
+                .andExpect(content().string(containsString("id=\"sheetHistory\"")))
+                .andExpect(content().string(containsString("耳朵有點紅" + tag)))
+                .andExpect(content().string(containsString("燕麥洗毛精" + tag)));
     }
 
     @Test
-    void unknownPetShowsNameWithoutLink() throws Exception {
+    void historySheetOpensForPetWithoutRecords() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();
         Appointment a = appointmentRepository.save(Appointment.builder()
@@ -149,8 +159,8 @@ class MobileDetailPagesTest extends IntegrationTestBase {
 
         mvc.perform(WebLogin.as(jwtUtils, staff, get("/m/appointments/" + a.getId())))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("檔案裡沒有的毛孩")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("?fromAppointment="))));
+                .andExpect(content().string(containsString("還沒有美容紀錄")))
+                .andExpect(content().string(containsString("還沒有洗劑配方")));
     }
 
     private void open(User staff, Long id) throws Exception {
