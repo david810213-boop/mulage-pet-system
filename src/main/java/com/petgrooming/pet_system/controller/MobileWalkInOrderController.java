@@ -208,7 +208,6 @@ public class MobileWalkInOrderController {
         var draft = finalCheckDraftService.findForWalkIn(id);
         firstVisitService.questionForWalkIn(id)
                 .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
-        shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
@@ -263,7 +262,7 @@ public class MobileWalkInOrderController {
             return "redirect:/auth/login";
         }
         try {
-            shampooFormulaService.setForWalkIn(id, shampooFormula);
+            shampooFormulaService.keepAtFinalCheckForWalkIn(id, shampooFormula);
             walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds,
                     firstVisitReply);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id,
@@ -370,6 +369,8 @@ public class MobileWalkInOrderController {
         model.addAttribute("retailProducts", retailProductService.listActive());
         model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.WALK_IN, id));
         model.addAttribute("sellerOptions", view.staffOptions());
+        model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
+        shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
 
         // 鎖定固定套餐：狗狗、還沒鎖定、單子裡有帶體重級距的套餐項目
         // （跟網頁版現場單結帳頁同一套判斷，體重級距從完整服務項目清單反查）
@@ -399,6 +400,7 @@ public class MobileWalkInOrderController {
             @RequestParam(defaultValue = "false") boolean useWalletBalance,
             @RequestParam(required = false) List<Long> sellerProductIds,
             @RequestParam(required = false) List<String> sellerStaffIds,
+            @RequestParam(required = false) String shampooFormula,
             RedirectAttributes ra,
             @CurrentUser User user) {
         if (user == null) {
@@ -410,6 +412,10 @@ public class MobileWalkInOrderController {
         }
         try {
             retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
+                operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id,
+                        shampooFormula.trim() + "（手機版）");
+            }
             var result = walkInPaymentService.checkout(id, paymentMethod, useWalletBalance, user.getUsername());
             operationLogService.log(user, "WALKIN", "CHECKOUT", "現場單 #" + id,
                     result.getPaymentMethodLabel() + "（手機版）");

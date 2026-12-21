@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  洗劑配方（只給員工看）：放在結帳頁，跟這筆結帳一起存在預約／現場單上，不進美容紀錄，家長在 LINE 看不到。
+  核對頁要拿給家長簽名，所以不放在核對頁。
+  formula：這筆目前的配方；last：這隻毛孩上一次的配方（ShampooFormulaView，可能是 null）。
+-->
+
+<!-- 網頁版結帳頁 -->
+<div th:fragment="web(formula, last)" class="card" style="margin-bottom: 1rem">
+  <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 4px">🔒 洗劑配方（家長看不到，選填）</h3>
+  <div th:if="${last != null}"
+       style="display:flex; align-items:flex-start; gap:8px; font-size:12.5px; color:var(--brown-mid);
+              background:var(--cream-100); border-radius:8px; padding:8px 10px; margin:6px 0 8px">
+    <div style="flex:1">
+      上次<span th:if="${last.serviceDate != null}"
+        th:text="'（' + ${#temporals.format(last.serviceDate, 'yyyy/MM/dd')} + '）'"></span>：
+      <span th:text="${last.formula}" style="white-space:pre-wrap"></span>
+    </div>
+    <button type="button" class="btn btn-outline" data-use-last-shampoo th:attr="data-formula=${last.formula}"
+            style="padding:2px 10px; font-size:12px; flex:none">沿用上次</button>
+  </div>
+  <textarea name="shampooFormula" id="shampooFormula" rows="2" maxlength="500"
+            placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
+  <p style="font-size: 12px; color: var(--brown-light); margin-top: 4px">按結帳時一起存進這筆消費紀錄。</p>
+  <script>
+    document.querySelectorAll("[data-use-last-shampoo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var box = document.getElementById("shampooFormula");
+        box.value = b.dataset.formula || "";
+        box.focus();
+      });
+    });
+  </script>
+</div>
+
+<!-- 手機版結帳頁 -->
+<th:block th:fragment="mobile(formula, last)">
+  <div class="section-h"><h2>🔒 洗劑配方</h2><small>家長看不到・選填・結帳時一起存</small></div>
+  <div class="field">
+    <div th:if="${last != null}"
+         style="display:flex;align-items:flex-start;gap:8px;font-size:13px;background:#f6f3ec;border-radius:10px;padding:8px 10px;margin-bottom:8px">
+      <div style="flex:1;min-width:0">
+        <span style="color:#8a7f70">上次<span th:if="${last.serviceDate != null}"
+          th:text="'（' + ${#temporals.format(last.serviceDate, 'M/d')} + '）'"></span>：</span>
+        <span th:text="${last.formula}" style="white-space:pre-wrap"></span>
+      </div>
+      <button type="button" class="btn sec" data-use-last-shampoo th:attr="data-formula=${last.formula}"
+              style="flex:none;padding:6px 10px;font-size:12.5px;min-height:0">沿用上次</button>
+    </div>
+    <textarea name="shampooFormula" id="shampooFormula" maxlength="500" rows="2"
+              placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
+  </div>
+  <script>
+    document.querySelectorAll("[data-use-last-shampoo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var box = document.getElementById("shampooFormula");
+        box.value = b.dataset.formula || "";
+        box.focus();
+      });
+    });
+  </script>
+</th:block>
+</body>
+</html>

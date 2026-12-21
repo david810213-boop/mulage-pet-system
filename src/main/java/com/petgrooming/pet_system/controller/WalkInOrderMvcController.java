@@ -239,6 +239,8 @@ public class WalkInOrderMvcController {
             model.addAttribute("retailProducts", retailProductService.listActive()); // 加購商品清單
             model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.WALK_IN, id));
             model.addAttribute("sellerOptions", userService.operatorOptions());
+            model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
+            shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
             // 僅限既有客戶／適用物種，這隻寵物不符合資格的項目直接從選單濾掉
             boolean isExisting = walkInOrderService.isExistingCustomerPet(id);
             String petType = walkInOrderService.getPetTypeForOrder(id);
@@ -379,10 +381,14 @@ public class WalkInOrderMvcController {
                            @RequestParam(defaultValue = "false") boolean useWalletBalance,
                            @RequestParam(required = false) List<Long> sellerProductIds,
                            @RequestParam(required = false) List<String> sellerStaffIds,
+                           @RequestParam(required = false) String shampooFormula,
                            RedirectAttributes ra,
                            @CurrentUser User user) {
         try {
             retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
+                operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id, shampooFormula.trim());
+            }
             var result = walkInPaymentService.checkout(id, paymentMethod, useWalletBalance, user.getUsername());
             operationLogService.log(user, "WALKIN", "CHECKOUT", "現場單 #" + result.getId(),
                     result.getPaymentMethodLabel());
@@ -449,7 +455,6 @@ public class WalkInOrderMvcController {
             model.addAttribute("draftPhotoIds", d.photoPublicIds());
             model.addAttribute("draftSavedLabel", d.savedLabel());
         });
-        shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "admin/walk-in-order-final-check";
     }
 
@@ -501,7 +506,7 @@ public class WalkInOrderMvcController {
                              @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes ra,
                              @CurrentUser User user) {
         try {
-            shampooFormulaService.setForWalkIn(id, shampooFormula);
+            shampooFormulaService.keepAtFinalCheckForWalkIn(id, shampooFormula);
             walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds,
                     firstVisitReply);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id, note);

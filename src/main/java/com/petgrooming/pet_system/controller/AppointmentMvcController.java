@@ -11,6 +11,7 @@ import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
@@ -40,6 +41,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -338,7 +340,6 @@ public class AppointmentMvcController {
         firstVisitService.questionForAppointment(id)
                 .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
         draft.ifPresent(d -> addDraft(model, d));
-        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "appointments/final-check";
     }
 
@@ -398,12 +399,11 @@ public class AppointmentMvcController {
             model.addAttribute("staffList", userService.operatorOptions());
             model.addAttribute("draftNote", req.getNote());
             model.addAttribute("draftShampoo", req.getShampooFormula());
-            shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
             return "appointments/final-check";
         }
 
         try {
-            shampooFormulaService.setForAppointment(id, req.getShampooFormula());
+            shampooFormulaService.keepAtFinalCheckForAppointment(id, req.getShampooFormula());
             appointmentCheckInService.finalCheck(id, req, firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id, req.getNote());
             redirectAttributes.addFlashAttribute("successMsg", "核對完成，已可進行結帳");
@@ -454,5 +454,66 @@ public class AppointmentMvcController {
     public String adminDashboard(Model model) {
         // 這裡不需要再撈 user 來檢查了，因為警衛（RoleInterceptor）已經幫你嚴格把關！
         return "appointments/admin_dashboard";
+    }
+
+    // ── GET /appointments/{id}/reschedule：網頁版改期（跟手機版同一套規則，見 AppointmentService.reschedule）──
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @GetMapping("/{id}/reschedule")
+    public String rescheduleForm(@PathVariable Long id,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                 Model model, RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        AppointmentAdminResponse a = appointmentQueryService.findForAdmin(id).orElse(null);
+        if (a == null || !canReschedule(a)) {
+            redirectAttributes.addFlashAttribute("errorMsg", "只有還沒開始服務的預約可以改期");
+            return "redirect:/appointments";
+        }
+        LocalDate shown = date != null ? date : a.getDate();
+        model.addAttribute("user", user);
+        model.addAttribute("appointment", a);
+        model.addAttribute("date", shown);
+        model.addAttribute("minDate", LocalDate.now());
+        model.addAttribute("slots", appointmentQueryService.getAvailableSlots(shown, petTypeOf(a.getPetType())));
+        model.addAttribute("durationMinutes",
+                java.time.Duration.between(a.getStartTime(), a.getEndTime()).toMinutes());
+        return "appointments/reschedule";
+    }
+
+    // ── POST /appointments/{id}/reschedule ──────────────────────────────────
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
+    @PostMapping("/{id}/reschedule")
+    public String reschedule(@PathVariable Long id,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                             @RequestParam(required = false) @DateTimeFormat(pattern = "HH:mm") LocalTime startTime,
+                             RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        try {
+            appointmentService.reschedule(id, date, startTime, user.getUsername());
+            operationLogService.log(user, "APPOINTMENT", "RESCHEDULE", "預約 #" + id,
+                    "已改期為 " + date + " " + startTime);
+            redirectAttributes.addFlashAttribute("successMsg", "已改期為 " + date + " " + startTime);
+            return "redirect:/appointments";
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("errorMsg", "改期失敗：" + e.getMessage());
+            if (date != null) {
+                redirectAttributes.addAttribute("date", date.toString());
+            }
+            return "redirect:/appointments/" + id + "/reschedule";
+        }
+    }
+
+    /** 跟手機版預約明細的「改期」按鈕同一個條件。 */
+    static boolean canReschedule(AppointmentAdminResponse a) {
+        return !a.isCancelled() && !a.isPaid()
+                && a.getStatus() != AppointmentStatus.IN_PROGRESS && a.getStatus() != AppointmentStatus.COMPLETED;
+    }
+
+    private static PetType petTypeOf(String petType) {
+        if (petType == null) {
+            return null;
+        }
+        try {
+            return PetType.valueOf(petType.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
