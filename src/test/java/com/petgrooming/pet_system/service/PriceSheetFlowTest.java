@@ -86,6 +86,21 @@ class PriceSheetFlowTest extends IntegrationTestBase {
     }
 
     @Test
+    void breedGroupsFollowThePriceSheets() {
+        create(sheet("捲毛", 500, 700));
+        create(new PriceSheetForm(PetType.DOG, "測試不分品種", true, List.of(),
+                List.of(new Service("測試剪指甲", ServiceKind.BATH, null, true, true, null)),
+                List.of(new Row(10.0, List.of(new Cell(200, null))))));
+
+        assertThat(priceSheetService.breedGroups(PetType.DOG))
+                .anySatisfy(g -> {
+                    assertThat(g.name()).isEqualTo("捲毛");
+                    assertThat(g.breeds()).containsExactly(BREED);
+                })
+                .noneMatch(g -> g.name().equals("測試不分品種"));
+    }
+
+    @Test
     void changingPriceKeepsTheItemAndRemovedCellIsRetired() {
         Long sheetId = create(sheet("捲毛", 500, 700));
         GroomingItem before = cell(sheetId, 5.0);

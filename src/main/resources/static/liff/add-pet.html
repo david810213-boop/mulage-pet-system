@@ -479,6 +479,9 @@
     <script>
       const LIFF_ID = window.STORE.liff.addPet; // 後台「店家設定」填的 LIFF ID
       let jwtToken = null;
+      // LINE 登入完成前就點了「貓」時，品種清單要等拿到登入憑證再載入，不然會查不到而留下空的選單
+      let resolveToken;
+      const tokenReady = new Promise((resolve) => (resolveToken = resolve));
       let myPhone = ""; // 從個人資料帶入，不用在這頁重複填
       // 編輯模式——LIFF「我的毛孩」點編輯會帶 ?editPetId=123 連過來，
       // 這頁偵測到就切換成編輯既有寵物（而不是新增），重用同一套表單跟品種下拉邏輯，
@@ -515,6 +518,7 @@
             return;
           }
           jwtToken = data.token;
+          resolveToken();
           loadWeightHint();
 
           // 家長手機不用再重複填一次，直接沿用「編輯個人信息」裡
@@ -668,13 +672,24 @@
         }
       }
 
-      let catBreedOptionsLoaded = false;
+      let catBreedLoading = null;
 
       // 資安提醒（跟其他 LIFF 頁面一致）：品種名稱雖然來自後台維護的固定清單，
       // 這裡還是統一用 textContent 賦值（下拉選單 option 用 DOM API 建立，不是
       // innerHTML 樣板字串），不會有存放型 XSS 風險。
-      async function loadCatBreedOptions() {
-        if (catBreedOptionsLoaded) return;
+      // 同時點好幾次只載入一次；載入失敗下次選「貓」時再試
+      function loadCatBreedOptions() {
+        if (!catBreedLoading) {
+          catBreedLoading = fillCatBreedOptions().catch((e) => {
+            console.error("載入貓咪品種清單失敗", e);
+            catBreedLoading = null;
+          });
+        }
+        return catBreedLoading;
+      }
+
+      async function fillCatBreedOptions() {
+        await tokenReady;
         const select = document.getElementById("breedCatSelect");
         // 找不到我的品種選項固定放最後一個（在 HTML 裡已經寫死），
         // 這裡只在它前面插入實際品種選項。
@@ -685,28 +700,39 @@
           opt.textContent = text;
           select.insertBefore(opt, otherOption);
         };
-        // 店家依品種定價時，選價目表上的品種才找得到價格
-        const pricedBreeds = await fetchPricedBreeds("CAT");
-        if (pricedBreeds.length) {
-          pricedBreeds.forEach((name) => addOption(name, name));
-          document.getElementById("breedCatHint").textContent = "選好品種後，預約時會顯示對應的價格";
-          catBreedOptionsLoaded = true;
+        // 店家依品種定價時，品種照價目表分組（例如「短毛貓」底下列暹羅、孟加拉），選表上的品種才找得到價格
+        const groups = await fetchJson("/api/pets/breed-groups?petType=CAT");
+        if (groups.length) {
+          groups.forEach((g) => {
+            const group = document.createElement("optgroup");
+            group.label = g.name;
+            g.breeds.forEach((name) => {
+              const opt = document.createElement("option");
+              opt.value = name;
+              opt.textContent = name;
+              group.appendChild(opt);
+            });
+            select.insertBefore(group, otherOption);
+          });
+          document.getElementById("breedCatHint").textContent = "選好品種與體重後，預約時只會顯示這隻貓咪的價格";
           return;
         }
-        try {
-          const res = await fetch("/api/pets/cat-breeds", {
-            headers: { Authorization: "Bearer " + jwtToken },
-          });
-          const breeds = await res.json();
-          breeds.forEach((b) => addOption(b.breedName, `${b.breedName}（${b.coatCategoryLabel}）`));
-          catBreedOptionsLoaded = true;
-        } catch (e) {
-          console.error("載入貓咪品種清單失敗", e);
-        }
+        const breeds = await fetchJson("/api/pets/cat-breeds");
+        breeds.forEach((b) => addOption(b.breedName, `${b.breedName}（${b.coatCategoryLabel}）`));
+      }
+
+      // 查詢失敗時丟出錯誤，讓呼叫的地方可以下次再試
+      async function fetchJson(url) {
+        const res = await fetch(url, { headers: { Authorization: "Bearer " + jwtToken } });
+        if (!res.ok) throw new Error(url + " 回應 " + res.status);
+        const data = await res.json();
+        if (!Array.isArray(data)) throw new Error(url + " 回傳的不是清單");
+        return data;
       }
 
       // 店家品種價目表上的品種；沒有使用價目表，或查詢失敗時是空的
       async function fetchPricedBreeds(petType) {
+        await tokenReady;
         try {
           const res = await fetch("/api/pets/breeds?petType=" + petType, {
             headers: { Authorization: "Bearer " + jwtToken },

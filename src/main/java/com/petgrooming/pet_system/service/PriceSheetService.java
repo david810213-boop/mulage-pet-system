@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.dto.BreedGroupView;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.PriceSheetForm;
 import com.petgrooming.pet_system.dto.PriceSheetForm.Cell;
@@ -67,6 +68,23 @@ public class PriceSheetService {
     public List<String> breedNames(PetType petType) {
         return priceSheetRepository.findByPetTypeOrderBySortOrderAscIdAsc(petType).stream()
                 .flatMap(sheet -> sheet.getBreeds().stream()).distinct().toList();
+    }
+
+    /**
+     * 價目表的品種依表分組，給貓咪的品種選單用（例如「短毛貓：暹羅、孟加拉…」）；
+     * 不分品種的表不列，同一個品種出現在多張表時只放在第一張。
+     */
+    @Transactional(readOnly = true)
+    public List<BreedGroupView> breedGroups(PetType petType) {
+        Set<String> seen = new HashSet<>();
+        List<BreedGroupView> groups = new ArrayList<>();
+        for (PriceSheet sheet : priceSheetRepository.findByPetTypeOrderBySortOrderAscIdAsc(petType)) {
+            List<String> breeds = sheet.getBreeds().stream().filter(seen::add).toList();
+            if (!sheet.isAllBreeds() && !breeds.isEmpty()) {
+                groups.add(new BreedGroupView(sheet.getName(), breeds));
+            }
+        }
+        return groups;
     }
 
     @Transactional(readOnly = true)
