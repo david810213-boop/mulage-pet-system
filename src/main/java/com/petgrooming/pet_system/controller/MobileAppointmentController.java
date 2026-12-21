@@ -325,7 +325,6 @@ public class MobileAppointmentController {
         firstVisitService.questionForAppointment(id)
                 .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
         // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
-        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
@@ -385,7 +384,7 @@ public class MobileAppointmentController {
             req.setSignatureData(signatureData);
             req.setPhotoUrls(photoUrls);
             req.setPhotoPublicIds(photoPublicIds);
-            shampooFormulaService.setForAppointment(id, shampooFormula);
+            shampooFormulaService.keepAtFinalCheckForAppointment(id, shampooFormula);
             appointmentCheckInService.finalCheck(id, req, firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
@@ -513,6 +512,8 @@ public class MobileAppointmentController {
         model.addAttribute("retailProducts", retailProductService.listActive());
         model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, id));
         model.addAttribute("sellerOptions", view.staffOptions());
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
+        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         if (lockable != null) {
             model.addAttribute("lockPetId", pet.getId());
             model.addAttribute("lockItemId", lockable.getGroomingItemId());
@@ -530,6 +531,7 @@ public class MobileAppointmentController {
             @RequestParam(defaultValue = "false") boolean useWalletBalance,
             @RequestParam(required = false) List<Long> sellerProductIds,
             @RequestParam(required = false) List<String> sellerStaffIds,
+            @RequestParam(required = false) String shampooFormula,
             RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
@@ -541,6 +543,10 @@ public class MobileAppointmentController {
         }
         try {
             retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
+            if (shampooFormulaService.saveAtCheckoutForAppointment(id, shampooFormula)) {
+                operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + id,
+                        shampooFormula.trim() + "（手機版）");
+            }
             CheckoutRequest req = new CheckoutRequest();
             req.setPaymentMethod(paymentMethod);
             req.setUseWalletBalance(useWalletBalance);

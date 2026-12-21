@@ -65,6 +65,7 @@
     <th:block th:if="${retailSellerRows != null}">
       <div th:replace="~{fragments/retail-sellers :: sellers(${retailSellerRows}, ${sellerOptions})}"></div>
     </th:block>
+    <th:block th:replace="~{fragments/shampoo-formula :: mobile(${shampooFormula}, ${lastShampoo})}"></th:block>
     <div class="section-h"><h2>付款方式</h2></div>
 
     <label class="pay">

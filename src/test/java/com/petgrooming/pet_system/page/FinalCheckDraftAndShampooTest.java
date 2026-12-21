@@ -38,8 +38,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 核對頁「先保存」與洗劑配方：四個核對頁都打開過，保存的備注與配方會帶回頁面，
- * 完成核對後配方存在預約／現場單、草稿刪除；配方只有員工看得到。
+ * 核對頁「先保存」與洗劑配方：核對頁要給家長簽名，不放洗劑配方；配方在四個結帳頁填，
+ * 結帳時存在預約／現場單；先保存的核對單帶回頁面、完成核對後刪除；配方只有員工看得到。
  */
 class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
 
@@ -60,7 +60,7 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
     }
 
     @Test
-    void appointmentDraftThenFinalCheckKeepsFormula() throws Exception {
+    void formulaIsFilledAtCheckoutNotAtFinalCheck() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();
         PetResponse dog = testData.dog(customer);
@@ -69,33 +69,86 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         appointmentRepository.save(previous);
         Appointment current = appointment(customer, dog.getName());
 
-        String page = html(staff, "/appointments/" + current.getId() + "/final-check");
-        assertThat(page).contains("洗劑配方").contains("燕麥洗劑 1:5").contains("沿用上次").contains("保存核對單");
+        // 核對頁要給家長簽名，不出現洗劑配方
+        assertThat(html(staff, "/appointments/" + current.getId() + "/final-check"))
+                .doesNotContain("洗劑配方").contains("保存核對單");
+        assertThat(html(staff, "/m/appointments/" + current.getId() + "/final-check")).doesNotContain("洗劑配方");
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/appointments/" + current.getId() + "/final-check/draft"))
-                        .param("note", "耳朵乾淨")
-                        .param("shampooFormula", "燕麥洗劑 1:4＋護毛素"))
+                        .param("note", "耳朵乾淨"))
                 .andExpect(status().is3xxRedirection());
-
-        page = html(staff, "/appointments/" + current.getId() + "/final-check");
-        assertThat(page).contains("耳朵乾淨").contains("燕麥洗劑 1:4＋護毛素").contains("保存");
-        assertThat(html(staff, "/m/appointments/" + current.getId() + "/final-check"))
-                .contains("耳朵乾淨").contains("燕麥洗劑 1:4＋護毛素");
+        assertThat(html(staff, "/appointments/" + current.getId() + "/final-check")).contains("耳朵乾淨");
         assertThat(html(staff, "/m/appointments/" + current.getId())).contains("核對單已保存");
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/appointments/" + current.getId() + "/final-check"))
                         .param("note", "耳朵乾淨")
-                        .param("shampooFormula", "燕麥洗劑 1:4＋護毛素")
                         .param("signatureData", TestData.SIGNATURE))
+                .andExpect(status().is3xxRedirection());
+        assertThat(draftRepository.findByOrderTypeAndOrderId(FinalCheckDraft.APPOINTMENT, current.getId())).isEmpty();
+
+        // 結帳頁有洗劑配方、上次的配方與「沿用上次」，網頁版、手機版都有
+        assertThat(html(staff, "/payments/checkout/" + current.getId()))
+                .contains("洗劑配方").contains("燕麥洗劑 1:5").contains("沿用上次");
+        assertThat(html(staff, "/m/appointments/" + current.getId() + "/checkout"))
+                .contains("洗劑配方").contains("燕麥洗劑 1:5").contains("沿用上次");
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/payments/checkout/" + current.getId() + "/submit"))
+                        .param("paymentMethod", "CASH")
+                        .param("shampooFormula", "  燕麥洗劑 1:4＋護毛素  "))
                 .andExpect(status().is3xxRedirection());
 
         Appointment done = appointmentRepository.findById(current.getId()).orElseThrow();
-        assertThat(done.isFinalCheckDone()).isTrue();
+        assertThat(done.isPaid()).isTrue();
         assertThat(done.getShampooFormula()).isEqualTo("燕麥洗劑 1:4＋護毛素");
-        assertThat(draftRepository.findByOrderTypeAndOrderId(FinalCheckDraft.APPOINTMENT, current.getId())).isEmpty();
-
         assertThat(html(staff, "/admin/customers/" + customer.getUsername()))
                 .contains("歷次洗劑配方").contains("燕麥洗劑 1:4＋護毛素").contains("燕麥洗劑 1:5");
+    }
+
+    /** 這次改版前「先保存」核對單裡已經填的配方，核對送出後搬到預約上，結帳頁帶出來。 */
+    @Test
+    void formulaSavedInOldDraftMovesToTheAppointment() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        PetResponse dog = testData.dog(customer);
+        Appointment current = appointment(customer, dog.getName());
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check/draft"))
+                        .param("note", "毛有點打結")
+                        .param("shampooFormula", "低敏洗劑"))
+                .andExpect(status().is3xxRedirection());
+        // 再保存一次（核對頁已經沒有配方欄位）不會把配方清掉
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check/draft"))
+                        .param("note", "毛有點打結，已梳開"))
+                .andExpect(status().is3xxRedirection());
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check"))
+                        .param("note", "毛有點打結，已梳開")
+                        .param("signatureData", TestData.SIGNATURE))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(appointmentRepository.findById(current.getId()).orElseThrow().getShampooFormula()).isEqualTo("低敏洗劑");
+        assertThat(html(staff, "/m/appointments/" + current.getId() + "/checkout")).contains("低敏洗劑");
+    }
+
+    @Test
+    void walkInCheckoutSavesFormula() throws Exception {
+        User staff = testData.staff();
+        User member = testData.customer();
+        WalkInOrder order = walkIn(staff, member);
+        order.setFinalCheckDone(true);
+        walkInOrderRepository.save(order);
+
+        assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/checkout")).contains("洗劑配方");
+        assertThat(html(staff, "/m/walk-in/" + order.getId() + "/checkout")).contains("洗劑配方");
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/walk-in/" + order.getId() + "/checkout"))
+                        .param("paymentMethod", "CASH")
+                        .param("shampooFormula", "除蚤洗劑 1:3"))
+                .andExpect(status().is3xxRedirection());
+
+        WalkInOrder paid = walkInOrderRepository.findById(order.getId()).orElseThrow();
+        assertThat(paid.isPaid()).isTrue();
+        assertThat(paid.getShampooFormula()).isEqualTo("除蚤洗劑 1:3");
     }
 
     @Test
@@ -118,14 +171,14 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         User member = testData.customer();
         WalkInOrder order = walkIn(staff, member);
 
-        assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/final-check")).contains("洗劑配方");
-        assertThat(html(staff, "/m/walk-in/" + order.getId() + "/final-check")).contains("洗劑配方").contains("先保存");
+        assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/final-check")).doesNotContain("洗劑配方");
+        assertThat(html(staff, "/m/walk-in/" + order.getId() + "/final-check")).doesNotContain("洗劑配方").contains("先保存");
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/walk-in/" + order.getId() + "/final-check/draft"))
-                        .param("shampooFormula", "低敏洗劑"))
+                        .param("note", "指甲已修短"))
                 .andExpect(status().is3xxRedirection());
 
-        assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/final-check")).contains("低敏洗劑");
+        assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/final-check")).contains("指甲已修短");
         assertThat(html(staff, "/m/walk-in/" + order.getId())).contains("核對單已保存");
         assertThat(html(staff, "/admin/walk-in-orders")).contains("簽名結帳（已保存）");
     }
