@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.FirstVisitReply;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
+import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.CancelAppointmentRequest;
 import com.petgrooming.pet_system.dto.FinalCheckDraftView;
 import com.petgrooming.pet_system.dto.FinalCheckRequest;
@@ -107,12 +108,16 @@ public class AppointmentMvcController {
             model.addAttribute("pendingCount", list.summary().pendingCount());
             model.addAttribute("today", today);
             model.addAttribute("appointments", list.appointments());
+            model.addAttribute("dayCounts",
+                    AppointmentListService.countPerDay(list.appointments(), AppointmentAdminResponse::getDate));
             model.addAttribute("checkDraftIds", finalCheckDraftService.appointmentIdsWithDraft(
                     list.appointments().stream()
                             .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS && a.isServiceEndedDone())
                             .map(AppointmentAdminResponse::getId).toList()));
         } else {
-            model.addAttribute("appointments", appointmentListService.forCustomer(user.getUsername(), filter));
+            var mine = appointmentListService.forCustomer(user.getUsername(), filter, LocalDate.now());
+            model.addAttribute("appointments", mine);
+            model.addAttribute("dayCounts", AppointmentListService.countPerDay(mine, AppointmentResponse::getDate));
         }
         model.addAttribute("dateFrom", dateFrom);
         model.addAttribute("dateTo", dateTo);

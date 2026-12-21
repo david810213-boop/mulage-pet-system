@@ -182,7 +182,7 @@ class AppointmentListPageTest extends IntegrationTestBase {
     }
 
     @Test
-    void staffListIsPagedNewestFirst() throws Exception {
+    void staffListIsPagedInDatabase() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();
         LocalDate date = TestData.uniqueFutureDate();
@@ -192,22 +192,51 @@ class AppointmentListPageTest extends IntegrationTestBase {
         for (int i = 0; i < total; i++) {
             created.add(appointment(customer, date, AppointmentStatus.CONFIRMED, false, tag + "-" + i).getId());
         }
-        List<Long> newestFirst = created.stream().sorted(java.util.Comparator.reverseOrder()).toList();
+        // 同一天同一時段：依建立順序
+        int size = com.petgrooming.pet_system.service.AppointmentListService.STAFF_PAGE_SIZE;
 
         Map<String, Object> first = webList(staff, "keyword", tag, "range", "all");
-        assertThat(adminIds(first)).containsExactlyElementsOf(
-                newestFirst.subList(0, com.petgrooming.pet_system.service.AppointmentListService.STAFF_PAGE_SIZE));
+        assertThat(adminIds(first)).containsExactlyElementsOf(created.subList(0, size));
         assertThat(first).containsEntry("page", 1).containsEntry("totalPages", 2).containsEntry("totalCount", (long) total);
 
         Map<String, Object> second = webList(staff, "keyword", tag, "range", "all", "page", 2);
-        assertThat(adminIds(second)).containsExactlyElementsOf(
-                newestFirst.subList(com.petgrooming.pet_system.service.AppointmentListService.STAFF_PAGE_SIZE, total));
+        assertThat(adminIds(second)).containsExactlyElementsOf(created.subList(size, total));
         assertThat(second).containsEntry("page", 2);
 
         String html = mvc.perform(get("/appointments").param("keyword", tag).param("range", "all")
                         .cookie(new Cookie("JWT_TOKEN", jwtUtils.generateToken(staff.getUsername(), staff.getRole().name()))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("第 1 / 2 頁（共 " + total + " 筆）").contains("page=2");
+    }
+
+    @Test
+    void listIsGroupedByDayWithTodayAndUpcomingFirst() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        LocalDate today = LocalDate.now();
+        String tag = tag();
+        Appointment past2 = appointment(customer, today.minusDays(2), AppointmentStatus.COMPLETED, true, tag + "前",
+                LocalTime.of(10, 0));
+        Appointment past1 = appointment(customer, today.minusDays(1), AppointmentStatus.COMPLETED, true, tag + "昨",
+                LocalTime.of(10, 0));
+        Appointment todayLate = appointment(customer, today, AppointmentStatus.CONFIRMED, false, tag + "晚",
+                LocalTime.of(15, 0));
+        Appointment todayEarly = appointment(customer, today, AppointmentStatus.CONFIRMED, false, tag + "早",
+                LocalTime.of(10, 0));
+        Appointment future = appointment(customer, today.plusDays(3), AppointmentStatus.CONFIRMED, false, tag + "後",
+                LocalTime.of(9, 0));
+        List<Long> expected = List.of(todayEarly.getId(), todayLate.getId(), future.getId(), past1.getId(), past2.getId());
+
+        assertThat(adminIds(webList(staff, "keyword", tag, "range", "all"))).containsExactlyElementsOf(expected);
+        assertThat(customerIds(webList(customer, "keyword", tag))).containsExactlyElementsOf(expected);
+
+        String html = mvc.perform(get("/appointments").param("keyword", tag).param("range", "all")
+                        .cookie(new Cookie("JWT_TOKEN", jwtUtils.generateToken(staff.getUsername(), staff.getRole().name()))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // 四個日期各一個標題，今天有兩筆
+        assertThat(html.split("class=\"day-row\"", -1)).hasSize(5);
+        assertThat(html).contains("class=\"day-tag\"").contains("2 筆")
+                .contains("15:00").contains(tag + "晚");
     }
 
     @Test
