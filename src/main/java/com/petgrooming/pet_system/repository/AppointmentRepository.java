@@ -1,7 +1,10 @@
 package com.petgrooming.pet_system.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.DepositRefundStatus;
@@ -90,6 +93,43 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             "LEFT JOIN FETCH a.selectedItems " +
             "WHERE a.id = :id")
     Optional<Appointment> findWithUserAndItemsById(@Param("id") Long id);
+
+    @Query(
+            "SELECT a FROM Appointment a " +
+            "LEFT JOIN FETCH a.user " +
+            "LEFT JOIN FETCH a.selectedItems " +
+            "WHERE a.id IN :ids")
+    List<Appointment> findWithUserAndItemsByIdIn(@Param("ids") Collection<Long> ids);
+
+    String ADMIN_FILTER =
+            "WHERE (:from IS NULL OR a.date >= :from) AND (:to IS NULL OR a.date <= :to) " +
+            "AND (:status IS NULL OR a.status = :status) AND (:paid IS NULL OR a.paid = :paid) " +
+            "AND (:kw IS NULL OR LOWER(a.petName) LIKE :kw OR LOWER(u.name) LIKE :kw OR a.id = :kwId)";
+
+    // 預約列表分頁：先在資料庫依條件查出這一頁的預約 id（不帶 JOIN FETCH，資料庫才能只取這一頁），
+    // 再用 findWithUserAndItemsByIdIn 帶出內容。條件是 null 就不限；排序由 Pageable 指定。
+    // kw 是已轉小寫、前後加 % 的關鍵字，比對毛孩名字與飼主名字；kwId 是關鍵字當成預約編號解析出的 id。
+    @Query(
+            value = "SELECT a.id FROM Appointment a JOIN a.user u " + ADMIN_FILTER,
+            countQuery = "SELECT COUNT(a) FROM Appointment a JOIN a.user u " + ADMIN_FILTER)
+    Page<Long> findIdsForAdmin(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                               @Param("status") AppointmentStatus status, @Param("paid") Boolean paid,
+                               @Param("kw") String keyword, @Param("kwId") Long keywordId, Pageable pageable);
+
+    /** 日期區間內、狀態不是 excluded 的預約 id；排序與筆數由 Pageable 指定。 */
+    @Query("SELECT a.id FROM Appointment a WHERE a.date BETWEEN :from AND :to AND a.status <> :excluded")
+    List<Long> findIdsByDateBetweenAndStatusNot(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                                                @Param("excluded") AppointmentStatus excluded, Pageable pageable);
+
+    /** 日期區間內每天的預約數（不含 excluded 狀態），每列是 [日期, 筆數]。 */
+    @Query("SELECT a.date, COUNT(a) FROM Appointment a WHERE a.date BETWEEN :from AND :to AND a.status <> :excluded "
+            + "GROUP BY a.date")
+    List<Object[]> countPerDayBetween(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                                      @Param("excluded") AppointmentStatus excluded);
+
+    long countByStatus(AppointmentStatus status);
+
+    long countByStatusAndDateGreaterThanEqual(AppointmentStatus status, LocalDate date);
 
     // 加鎖讀取（SELECT ... FOR UPDATE）：同一筆的結帳／確認收款／退款依序執行。
     // 只讀回判斷用的欄位：鎖定讀取一定讀到最新已提交的值，不受快取中的舊實體與交易快照影響（見 docs/adr/0008）。

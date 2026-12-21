@@ -181,6 +181,58 @@ class AppointmentListPageTest extends IntegrationTestBase {
         assertThat(upcoming).containsKeys("pendingCount", "servingCount");
     }
 
+    @Test
+    void staffListIsPagedNewestFirst() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        LocalDate date = TestData.uniqueFutureDate();
+        String tag = tag();
+        List<Long> created = new java.util.ArrayList<>();
+        int total = com.petgrooming.pet_system.service.AppointmentListService.STAFF_PAGE_SIZE + 5;
+        for (int i = 0; i < total; i++) {
+            created.add(appointment(customer, date, AppointmentStatus.CONFIRMED, false, tag + "-" + i).getId());
+        }
+        List<Long> newestFirst = created.stream().sorted(java.util.Comparator.reverseOrder()).toList();
+
+        Map<String, Object> first = webList(staff, "keyword", tag, "range", "all");
+        assertThat(adminIds(first)).containsExactlyElementsOf(
+                newestFirst.subList(0, com.petgrooming.pet_system.service.AppointmentListService.STAFF_PAGE_SIZE));
+        assertThat(first).containsEntry("page", 1).containsEntry("totalPages", 2).containsEntry("totalCount", (long) total);
+
+        Map<String, Object> second = webList(staff, "keyword", tag, "range", "all", "page", 2);
+        assertThat(adminIds(second)).containsExactlyElementsOf(
+                newestFirst.subList(com.petgrooming.pet_system.service.AppointmentListService.STAFF_PAGE_SIZE, total));
+        assertThat(second).containsEntry("page", 2);
+
+        String html = mvc.perform(get("/appointments").param("keyword", tag).param("range", "all")
+                        .cookie(new Cookie("JWT_TOKEN", jwtUtils.generateToken(staff.getUsername(), staff.getRole().name()))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("第 1 / 2 頁（共 " + total + " 筆）").contains("page=2");
+    }
+
+    @Test
+    void mobileTabsFollowDatesAndStatus() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        LocalDate today = LocalDate.now();
+        String tag = tag();
+        // 排在「過去 60 天」最前面（前一天的最晚時段），共用資料庫裡其他測試的歷史預約再多也看得到
+        Appointment recent = appointment(customer, today.minusDays(1), AppointmentStatus.COMPLETED, true, tag + "近",
+                LocalTime.of(18, 30));
+        Appointment old = appointment(customer, today.minusDays(90), AppointmentStatus.COMPLETED, true, tag + "舊");
+        Appointment serving = appointment(customer, today.minusDays(1), AppointmentStatus.IN_PROGRESS, false, tag + "中",
+                LocalTime.of(18, 0));
+        Appointment upcoming = appointment(customer, today.plusDays(1), AppointmentStatus.CONFIRMED, false, tag + "後");
+
+        assertThat(cardIds(mobileList(staff, "f", "past"))).contains(recent.getId(), serving.getId())
+                .doesNotContain(old.getId(), upcoming.getId());
+        assertThat(cardIds(mobileList(staff, "f", "serving"))).contains(serving.getId())
+                .doesNotContain(recent.getId(), upcoming.getId());
+        assertThat(cardIds(mobileList(staff))).contains(upcoming.getId())
+                .doesNotContain(recent.getId(), old.getId(), serving.getId());
+        assertThat(cardIds(mobileList(staff, "q", "AP" + String.format("%03d", old.getId())))).containsExactly(old.getId());
+    }
+
     @SuppressWarnings("unchecked")
     private static List<Long> cardIds(Map<String, Object> model) {
         return ((Map<String, List<Object>>) model.get("groups")).values().stream()
