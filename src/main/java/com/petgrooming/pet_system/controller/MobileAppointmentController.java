@@ -324,6 +324,8 @@ public class MobileAppointmentController {
         model.addAttribute("staffOptions", view.staffOptions()); // 核對加項目可選經手人
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("photoEnabled", true); // 核對照片
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
+        model.addAttribute("shampooHistory", shampooFormulaService.recentForAppointment(id, 3));
         model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
         var draft = finalCheckDraftService.findForAppointment(id);
         firstVisitService.questionForAppointment(id)
