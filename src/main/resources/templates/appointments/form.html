@@ -338,8 +338,8 @@
               </script>
             </div>
 
-            <!-- ── 寵物美容定型化契約 ── -->
-            <div class="field" style="margin-bottom: 1.5rem">
+            <!-- ── 寵物美容定型化契約（員工代客預約時顧客不在現場，不簽） ── -->
+            <div class="field" style="margin-bottom: 1.5rem" th:unless="${user.staffOrAdmin}">
               <label
                 style="
                   display: block;
@@ -496,7 +496,7 @@
                 type="submit"
                 class="btn btn-primary"
                 id="submitBtn"
-                disabled
+                th:disabled="${!user.staffOrAdmin}"
                 style="padding: 10px 24px; min-width: auto; height: auto"
               >
                 確認送出預約
@@ -519,6 +519,21 @@
         </div>
       </div>
     </div>
+    <script>
+      document.getElementById("submitBtn").form.addEventListener("submit", function (e) {
+        if (!document.getElementById("startTimeHidden").value) {
+          e.preventDefault();
+          alert("請先選擇預約時段");
+          return;
+        }
+        // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
+        if (!document.querySelector('input[name="selectedItems"]:checked')
+            && !confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {
+          e.preventDefault();
+        }
+      });
+    </script>
+    <th:block th:unless="${user.staffOrAdmin}">
     <script src="/liff/contract-loader.js?v=3"></script>
     <script>
       // 契約沒有載入成功，或店家還沒設定契約時，不能勾選同意
@@ -623,26 +638,17 @@
 
       agreeCheckbox.addEventListener("change", updateSubmitState);
 
-      // 送出表單前，把簽名畫布內容轉成圖片資料寫入隱藏欄位；並確認已選擇時段
-      document.querySelector("form").addEventListener("submit", function (e) {
-        if (!document.getElementById("startTimeHidden").value) {
-          e.preventDefault();
-          alert("請先選擇預約時段");
-          return;
-        }
+      // 送出表單前，把簽名畫布內容轉成圖片資料寫入隱藏欄位
+      document.getElementById("submitBtn").form.addEventListener("submit", function (e) {
+        if (e.defaultPrevented) return;
         if (!hasSigned) {
-          e.preventDefault();
-          return;
-        }
-        // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
-        if (!document.querySelector('input[name="selectedItems"]:checked')
-            && !confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {
           e.preventDefault();
           return;
         }
         hiddenInput.value = canvas.toDataURL("image/png");
       });
     </script>
+    </th:block>
     <script>
       let selectedSlotEl = null;
 

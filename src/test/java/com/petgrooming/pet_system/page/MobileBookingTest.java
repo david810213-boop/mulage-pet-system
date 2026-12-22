@@ -3,17 +3,21 @@ package com.petgrooming.pet_system.page;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.SignatureRecord;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.service.SignatureRecordService;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.support.WebLogin;
 import com.petgrooming.pet_system.utils.JwtUtils;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,13 +26,14 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** 手機版代客預約：選會員 → 選毛孩 → 選時段、項目、簽名後送出。 */
+/** 手機版代客預約：選會員 → 選毛孩 → 選時段、項目後送出，不簽契約。 */
 class MobileBookingTest extends IntegrationTestBase {
 
     @Autowired private WebApplicationContext context;
     @Autowired private JwtUtils jwtUtils;
     @Autowired private TestData testData;
     @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private SignatureRecordService signatureRecordService;
 
     private MockMvc mvc;
 
@@ -59,7 +64,7 @@ class MobileBookingTest extends IntegrationTestBase {
 
         assertThat(html).contains("id=\"bookForm\"")
                 .contains("name=\"petId\" value=\"" + cat.getId() + "\"")
-                .contains("id=\"signPad\"");
+                .doesNotContain("signPad", "契約");
     }
 
     @Test
@@ -88,8 +93,7 @@ class MobileBookingTest extends IntegrationTestBase {
                         .param("petId", dog.getId().toString())
                         .param("date", date.toString())
                         .param("startTime", "12:00")
-                        .param("endTime", "14:00")
-                        .param("contractSignatureData", TestData.SIGNATURE)))
+                        .param("endTime", "14:00")))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
 
@@ -98,10 +102,13 @@ class MobileBookingTest extends IntegrationTestBase {
         Appointment saved = appointmentRepository.findById(id).orElseThrow();
         assertThat(saved.getUser().getId()).isEqualTo(customer.getId());
         assertThat(saved.getDate()).isEqualTo(date);
+        assertThat(saved.getContractAgreedAt()).isNull();
+        assertThat(saved.getContractVersion()).isNull();
+        assertThat(signatureRecordService.findByOrder(SignatureRecord.ORDER_APPOINTMENT, id)).isEmpty();
     }
 
     @Test
-    void missingSignatureStaysOnForm() throws Exception {
+    void failedSubmitStaysOnFormAndKeepsDate() throws Exception {
         User staff = testData.staff();
         User customer = testData.customer();
         var dog = testData.dog(customer);
@@ -111,15 +118,48 @@ class MobileBookingTest extends IntegrationTestBase {
                         .param("forUsername", customer.getUsername())
                         .param("petId", dog.getId().toString())
                         .param("date", date.toString())
-                        .param("startTime", "12:00")
-                        .param("endTime", "14:00")))
+                        .param("startTime", "03:00")
+                        .param("endTime", "04:00")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("m/book"))
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("請詳閱定型化契約").contains("value=\"" + date + "\"");
+        assertThat(html).contains("超出營業時間").contains("value=\"" + date + "\"");
         assertThat(appointmentRepository.findAll().stream()
                 .anyMatch(a -> a.getUser().getId().equals(customer.getId()))).isFalse();
+    }
+
+    @Test
+    void desktopStaffBookingNeedsNoContractButMemberStillSigns() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        var dog = testData.dog(customer);
+
+        assertThat(html(staff, get("/appointments/new").param("forUsername", customer.getUsername())))
+                .doesNotContain("id=\"signaturePad\"", "contract-loader.js");
+        assertThat(html(customer, get("/appointments/new"))).contains("id=\"signaturePad\"", "contract-loader.js");
+
+        LocalDate date = testData.openFutureDate();
+        mvc.perform(WebLogin.as(jwtUtils, customer, desktopSubmit(dog.getId(), date)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("appointments/form"));
+        assertThat(bookingsOf(customer)).isEmpty();
+
+        mvc.perform(WebLogin.as(jwtUtils, staff, desktopSubmit(dog.getId(), date)
+                        .param("forUsername", customer.getUsername())))
+                .andExpect(redirectedUrl("/appointments"));
+        assertThat(bookingsOf(customer)).singleElement()
+                .satisfies(a -> assertThat(a.getContractAgreedAt()).isNull());
+    }
+
+    private List<Appointment> bookingsOf(User customer) {
+        return appointmentRepository.findAll().stream()
+                .filter(a -> a.getUser().getId().equals(customer.getId())).toList();
+    }
+
+    private static MockHttpServletRequestBuilder desktopSubmit(Long petId, LocalDate date) {
+        return post("/appointments/submit").param("petId", petId.toString()).param("date", date.toString())
+                .param("startTime", "12:00").param("endTime", "14:00");
     }
 
     private String html(User staff, MockHttpServletRequestBuilder request) throws Exception {
