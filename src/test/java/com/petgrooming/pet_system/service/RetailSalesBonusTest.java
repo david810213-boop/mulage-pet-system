@@ -220,7 +220,7 @@ class RetailSalesBonusTest extends IntegrationTestBase {
 
     private RetailProduct product(int price, int cost) {
         return retailProductRepository.save(RetailProduct.builder()
-                .name("獎金測試商品" + UUID.randomUUID().toString().substring(0, 8))
+                .name("零售測試商品" + UUID.randomUUID().toString().substring(0, 8))
                 .price(price).unitCost(cost).stockQuantity(100).build());
     }
 
