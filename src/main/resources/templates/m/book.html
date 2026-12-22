@@ -50,8 +50,6 @@
     <input type="hidden" name="date" id="dateHidden" />
     <input type="hidden" name="startTime" id="startHidden" />
     <input type="hidden" name="endTime" id="endHidden" />
-    <input type="hidden" name="contractSignatureData" id="signatureData" />
-    <input type="hidden" name="contractVersion" id="contractVersion" />
 
     <div class="section-h"><h2>日期與時段</h2></div>
     <div class="field">
@@ -87,45 +85,12 @@
         <span class="pr" th:text="${item.price != null ? #numbers.formatDecimal(item.price, 1, 'COMMA', 0, 'POINT') : '0'}">150</span>
       </label>
     </details>
-
-    <div class="section-h" style="margin-top:18px"><h2>定型化契約</h2></div>
-    <details class="more-items" id="contractDetails">
-      <summary>請顧客閱讀契約全文<svg class="i"><use href="#i-chev"/></svg></summary>
-      <div class="panel" style="max-height:50vh;overflow:auto;font-size:13.5px">
-        <div id="contractBodyHolder"></div>
-        <p style="margin-top:12px"><b>乙方（企業經營者）簽名：</b></p>
-        <img th:if="${companySignatureImage != null}" th:src="${companySignatureImage}" alt="乙方簽名" style="max-width:160px;max-height:70px" />
-        <p th:if="${companySignatureImage == null}" style="font-size:12px;color:var(--mute)">（尚未設定乙方簽名檔）</p>
-      </div>
-    </details>
-    <label class="pick" style="margin-top:8px">
-      <input type="checkbox" id="agreeBox" />
-      <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
-      <span class="nm">顧客已閱讀並同意定型化契約</span>
-    </label>
-    <!-- 契約第二十一條影像使用：另外勾選，預設不同意 -->
-    <label class="pick" style="margin-top:8px">
-      <input type="checkbox" name="photoShareConsent" value="true" th:checked="${photoConsent}" />
-      <span class="box"><svg class="i"><use href="#i-check"/></svg></span>
-      <span class="nm" style="font-size:13.5px">（選填）顧客同意依契約第二十一條，在不揭露個資的前提下分享美容照片。請當面詢問，未詢問請勿勾選</span>
-    </label>
-
-    <div class="section-h" style="margin-top:18px"><h2>顧客簽名</h2></div>
-    <div class="sign" id="signBox">
-      <div class="base"></div>
-      <div class="ph" id="signPh">請顧客在這裡親筆簽名</div>
-      <canvas id="signPad" aria-label="簽名板"></canvas>
-    </div>
-    <div class="sign-tools">
-      <span>簽名須為親筆手寫，系統才會受理此預約</span>
-      <button type="button" id="signClear">清除重簽</button>
-    </div>
   </form>
   </th:block>
 </main>
 
 <div class="actionbar" th:if="${pet != null}">
-  <div class="hint" id="bookHint">選好時段、勾選同意契約並簽名後即可送出</div>
+  <div class="hint" id="bookHint">選好時段後即可送出</div>
   <div class="total-row">
     <div class="sum"><small id="countLabel">已選 0 項</small><b class="num" id="totalLabel">NT$ 0</b></div>
     <button type="submit" form="bookForm" class="btn pri" id="submitBtn" disabled>確認預約</button>
@@ -133,7 +98,6 @@
 </div>
 
 <th:block th:if="${pet != null}">
-<script src="/liff/contract-loader.js?v=3"></script>
 <script>
   (function () {
     var form = document.getElementById("bookForm");
@@ -144,7 +108,6 @@
     var slotMsg = document.getElementById("slotMsg");
     var startHidden = document.getElementById("startHidden");
     var endHidden = document.getElementById("endHidden");
-    var agree = document.getElementById("agreeBox");
     var submit = document.getElementById("submitBtn");
     var hint = document.getElementById("bookHint");
 
@@ -236,89 +199,10 @@
     dateInput.addEventListener("change", loadSlots);
     if (dateInput.value) loadSlots();
 
-    // ── 契約：載入成功才能勾同意；店家還沒設定契約時不能送出（跟網頁版代客預約相同） ──
-    agree.disabled = true;
-    StoreContract.load(document.getElementById("contractBodyHolder")).then(function (version) {
-      document.getElementById("contractVersion").value = version || "";
-      agree.disabled = !version;
-      if (!version) agree.checked = false;
-      update();
-    });
-    agree.addEventListener("change", update);
-
-    // ── 顧客簽名板 ──
-    var canvas = document.getElementById("signPad");
-    var box = document.getElementById("signBox");
-    var ph = document.getElementById("signPh");
-    var hidden = document.getElementById("signatureData");
-    var ctx = canvas.getContext("2d");
-    var drawing = false, strokes = 0, lastW = 0;
-
-    function setup() {
-      var r = canvas.getBoundingClientRect();
-      if (!r.width || r.width === lastW) return;
-      // 寬度變了（例如轉橫向）就重設畫布；已經簽的會清掉，請顧客重簽
-      lastW = r.width;
-      var ratio = window.devicePixelRatio || 1;
-      canvas.width = r.width * ratio;
-      canvas.height = r.height * ratio;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#1b2e26";
-      clearPad();
-    }
-    function pos(e) {
-      var r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    }
-    function clearPad() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      strokes = 0;
-      hidden.value = "";
-      ph.hidden = false;
-      box.classList.remove("signed");
-      update();
-    }
-    canvas.addEventListener("pointerdown", function (e) {
-      e.preventDefault();
-      canvas.setPointerCapture(e.pointerId);
-      drawing = true;
-      ph.hidden = true;
-      var p = pos(e);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x + 0.1, p.y + 0.1);
-      ctx.stroke();
-    });
-    canvas.addEventListener("pointermove", function (e) {
-      if (!drawing) return;
-      e.preventDefault();
-      var p = pos(e);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-    });
-    function end() {
-      if (!drawing) return;
-      drawing = false;
-      strokes++;
-      box.classList.add("signed");
-      hidden.value = canvas.toDataURL("image/png");
-      update();
-    }
-    canvas.addEventListener("pointerup", end);
-    canvas.addEventListener("pointercancel", end);
-    document.getElementById("signClear").addEventListener("click", clearPad);
-
     function update() {
       var hasSlot = !!startHidden.value;
-      var signed = strokes > 0;
-      submit.disabled = !(hasSlot && agree.checked && signed);
-      hint.textContent = !hasSlot ? "還沒選時段"
-        : !agree.checked ? "還沒勾選同意契約"
-        : !signed ? "還差顧客簽名"
-        : "確認無誤就可以送出";
+      submit.disabled = !hasSlot;
+      hint.textContent = hasSlot ? "確認無誤就可以送出" : "還沒選時段";
     }
 
     form.addEventListener("submit", function (e) {
@@ -332,9 +216,6 @@
       submit.disabled = true;
       submit.textContent = "送出中…";
     });
-
-    window.addEventListener("resize", setup);
-    setup();
   })();
 </script>
 <th:block th:replace="~{fragments/weight-reminder :: weightReminder}"></th:block>

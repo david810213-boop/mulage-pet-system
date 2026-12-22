@@ -860,7 +860,7 @@
           ${footerHtml}
         </div>
         <div class="detail-hint">查看完整明細 →</div>
-        <button class="calendar-add-btn" style="border:0; cursor:pointer;" onclick="event.stopPropagation(); openContract(${a.id})">📄 查看本次簽署的契約</button>
+        ${a.contractSigned ? `<button class="calendar-add-btn" style="border:0; cursor:pointer;" onclick="event.stopPropagation(); openContract(${a.id})">📄 查看本次簽署的契約</button>` : ""}
         ${canAddToCalendar ? `<a class="calendar-add-btn" href="${buildGoogleCalendarUrl(a)}" target="_blank" onclick="event.stopPropagation();">📅 加入我的 Google 日曆</a>` : ""}
         ${depositHtml}
         ${canCancel ? `<button class="cancel-btn" onclick="event.stopPropagation(); cancelAppointment(${a.id}, '${a.appointmentCode}')">取消預約</button>` : ""}

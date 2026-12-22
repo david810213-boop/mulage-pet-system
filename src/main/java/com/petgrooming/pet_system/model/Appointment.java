@@ -120,7 +120,7 @@ public class Appointment {
     private String cancelledBy;
 
     // ── 定型化契約簽署紀錄 ───────────────────────────────────────────────
-    // 顧客預約前必須詳閱契約，並在簽名板上親筆簽名，才能送出預約
+    // 顧客自己預約前必須詳閱契約，並在簽名板上親筆簽名，才能送出；員工代客預約不簽，以下欄位都是 null
     @Column(name = "contract_signature_image", columnDefinition = "LONGTEXT")
     private String contractSignatureImage;   // 手寫簽名圖片（base64 PNG dataURL）
 
