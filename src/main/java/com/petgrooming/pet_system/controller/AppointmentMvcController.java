@@ -341,6 +341,8 @@ public class AppointmentMvcController {
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
+        model.addAttribute("shampooHistory", shampooFormulaService.recentForAppointment(id, 3));
         var draft = finalCheckDraftService.findForAppointment(id);
         firstVisitService.questionForAppointment(id)
                 .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));

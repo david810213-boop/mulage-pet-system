@@ -204,6 +204,8 @@ public class MobileWalkInOrderController {
         model.addAttribute("activeTab", "walkin");
         // 非會員單沒有毛孩檔案，不開放核對照片
         model.addAttribute("photoEnabled", o.getMemberUsername() != null && !o.getMemberUsername().isBlank());
+        model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
+        model.addAttribute("shampooHistory", shampooFormulaService.recentForWalkIn(id, 3));
         model.addAttribute("draftAction", "/m/walk-in/" + id + "/final-check/draft");
         var draft = finalCheckDraftService.findForWalkIn(id);
         firstVisitService.questionForWalkIn(id)

@@ -185,10 +185,35 @@ public class ShampooFormulaService {
         return last(o.getMember().getUsername(), o.getPetName(), WALK_IN, orderId);
     }
 
+    /** 核對頁的員工備忘：這隻毛孩最近幾次的配方，不含正在核對的這一筆。 */
+    @Transactional(readOnly = true)
+    public List<ShampooFormulaView> recentForAppointment(Long appointmentId, int limit) {
+        Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
+        if (a == null || a.getUser() == null) {
+            return List.of();
+        }
+        return recent(a.getUser().getUsername(), a.getPetName(), APPOINTMENT, appointmentId, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShampooFormulaView> recentForWalkIn(Long orderId, int limit) {
+        WalkInOrder o = walkInOrderRepository.findById(orderId).orElse(null);
+        if (o == null || o.getMember() == null) {
+            return List.of();
+        }
+        return recent(o.getMember().getUsername(), o.getPetName(), WALK_IN, orderId, limit);
+    }
+
     private Optional<ShampooFormulaView> last(String username, String petName, String excludeType, Long excludeId) {
+        return recent(username, petName, excludeType, excludeId, 1).stream().findFirst();
+    }
+
+    private List<ShampooFormulaView> recent(String username, String petName, String excludeType, Long excludeId,
+            int limit) {
         return historyByPetName(username).getOrDefault(petName == null ? "" : petName, List.of()).stream()
                 .filter(v -> !(v.sourceType().equals(excludeType) && v.recordId().equals(excludeId)))
-                .findFirst();
+                .limit(limit)
+                .toList();
     }
 
     static String normalize(String formula) {

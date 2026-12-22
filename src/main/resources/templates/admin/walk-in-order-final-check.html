@@ -19,7 +19,11 @@
         </div>
 
         <div th:if="${order != null}">
-          <h2 style="margin-bottom: 4px">現場單核對</h2>
+          <div style="display: flex; align-items: center; gap: 10px">
+            <h2 style="margin-bottom: 4px; flex: 1">現場單核對</h2>
+            <!-- 員工備忘（洗劑配方）：核對頁要給家長簽名，只放小鎖頭，內容在抽屜裡 -->
+            <button th:replace="~{fragments/shampoo-formula :: webMemoButton(${draftShampoo != null ? draftShampoo : shampooFormula})}"></button>
+          </div>
           <p style="font-size: 13px; color: var(--brown-light); margin-bottom: 1.25rem">
             請與家長當面核對本次美容狀況，填寫備注並請家長簽名確認後才能結帳
           </p>
@@ -290,6 +294,7 @@
               <a href="/admin/walk-in-orders" class="btn btn-outline">取消</a>
             </div>
           </form>
+          <th:block th:replace="~{fragments/shampoo-formula :: webMemoDrawer(${draftShampoo != null ? draftShampoo : shampooFormula}, ${shampooHistory}, 'finalCheckForm')}"></th:block>
         </div>
       </div>
     </div>

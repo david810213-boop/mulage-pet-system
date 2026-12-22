@@ -438,6 +438,8 @@ public class WalkInOrderMvcController {
             var orderForCheck = walkInOrderService.getById(id);
             model.addAttribute("order", orderForCheck);
             checkSummaryService.forWalkIn(id).ifPresent(v -> model.addAttribute("checkSummary", v));
+            model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
+            model.addAttribute("shampooHistory", shampooFormulaService.recentForWalkIn(id, 3));
             // 非會員單沒有毛孩檔案，不開放核對照片
             model.addAttribute("photoEnabled", orderForCheck.getMemberUsername() != null
                     && !orderForCheck.getMemberUsername().isBlank());
