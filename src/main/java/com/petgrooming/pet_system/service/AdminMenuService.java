@@ -2,6 +2,8 @@ package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.AdminMenuGroup;
 import com.petgrooming.pet_system.dto.AdminMenuGroup.Page;
+import com.petgrooming.pet_system.dto.StoreInfo;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,14 +36,23 @@ public class AdminMenuService {
                         new Page("契約設定", "/admin/contract"),
                         new Page("乙方簽名檔設定", "/payments/company-signature"),
                         new Page("簽名紀錄", "/admin/signature-records"))),
-                new AdminMenuGroup("報表與紀錄", "chart", List.of(
-                        new Page("財務報表", "/admin/report"),
-                        new Page("預收款餘額報表", "/admin/prepaid-report"),
-                        new Page("操作紀錄", "/admin/operation-logs"),
-                        new Page(storeProfileService.current().getAssistantName() + "對話紀錄", "/admin/assistant-logs"))),
+                new AdminMenuGroup("報表與紀錄", "chart", reportPages()),
                 new AdminMenuGroup("資料匯入匯出", "box", List.of(
                         new Page("既有會員資料匯入", "/admin/member-import"),
                         new Page("全店資料匯出", "/admin/data-export"))));
+    }
+
+    private List<Page> reportPages() {
+        StoreInfo store = storeProfileService.current();
+        List<Page> pages = new ArrayList<>();
+        pages.add(new Page("財務報表", "/admin/report"));
+        if (store.isPointsEnabled()) {
+            pages.add(new Page("零售報表與銷售獎金", "/admin/retail-report"));
+        }
+        pages.add(new Page("預收款餘額報表", "/admin/prepaid-report"));
+        pages.add(new Page("操作紀錄", "/admin/operation-logs"));
+        pages.add(new Page(store.getAssistantName() + "對話紀錄", "/admin/assistant-logs"));
+        return List.copyOf(pages);
     }
 
     /** 這個頁面所在的分類。 */

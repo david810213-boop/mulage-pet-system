@@ -47,4 +47,16 @@ public interface WalkInOrderItemRepository extends JpaRepository<WalkInOrderItem
         order by sum(oi.points) desc
     """)
     List<Object[]> sumPointsByOperator(@Param("since") LocalDateTime since);
+
+    // 零售報表：所有已結帳現場單的零售商品項目（含會員、銷售美容師）
+    @Query("""
+        select oi from WalkInOrderItem oi
+        join fetch oi.order o
+        left join fetch o.member
+        left join fetch oi.soldBy
+        where oi.retailProductId is not null and o.paid = true and o.paymentTime is not null
+    """)
+    List<WalkInOrderItem> findPaidRetailItems();
+
+    List<WalkInOrderItem> findByOrderIdAndRetailProductId(Long orderId, Long retailProductId);
 }

@@ -8,12 +8,15 @@ import com.petgrooming.pet_system.service.InventoryImportService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.RetailProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,8 +37,22 @@ public class RetailProductMvcController {
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @GetMapping
     public String list(Model model, @CurrentUser User loginUser) {
+        LocalDate today = LocalDate.now();
         model.addAttribute("user", loginUser);
         model.addAttribute("products", retailProductService.listActive());
+        List<Map<String, Object>> expiring = retailProductService.listExpiringSoon(today).stream()
+                .<Map<String, Object>>map(p -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("name", p.getName());
+                    m.put("expiryDate", p.getExpiryDate());
+                    m.put("stockQuantity", p.getStockQuantity());
+                    m.put("daysLeft", ChronoUnit.DAYS.between(today, p.getExpiryDate()));
+                    return m;
+                }).toList();
+        model.addAttribute("expiring", expiring);
+        model.addAttribute("today", today);
+        model.addAttribute("warnDays", RetailProductService.EXPIRY_WARN_DAYS);
+        model.addAttribute("warnUntil", today.plusDays(RetailProductService.EXPIRY_WARN_DAYS));
         return "admin/retail-products";
     }
 
@@ -83,11 +100,16 @@ public class RetailProductMvcController {
                          @RequestParam(defaultValue = "0") int unitCost,
                          @RequestParam(required = false) String barcode, // 留空＝系統產生
                          @RequestParam(required = false) Integer memberPrice, // 留空＝沒有會員價
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                         LocalDate expiryDate, // 留空＝不記錄效期
                          RedirectAttributes ra,
                          @CurrentUser User user) {
         try {
             var product = retailProductService.create(name, price, stockQuantity, description, unitCost, barcode,
                     memberPrice);
+            if (expiryDate != null) {
+                retailProductService.setExpiryDate(product.getId(), expiryDate);
+            }
             operationLogService.log(user, "RETAIL", "CREATE_RETAIL_PRODUCT",
                     "新增商品：" + product.getName(), null);
             ra.addFlashAttribute("successMsg", "已新增商品「" + product.getName() + "」");
@@ -106,11 +128,17 @@ public class RetailProductMvcController {
                          @RequestParam(defaultValue = "0") int unitCost,
                          @RequestParam(required = false) String barcode,
                          @RequestParam(required = false) Integer memberPrice, // 留空＝清除會員價
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                         LocalDate expiryDate,
+                         @RequestParam(defaultValue = "false") boolean withExpiry, // 表單有效期欄位才改，留空＝清除
                          RedirectAttributes ra,
                          @CurrentUser User user) {
         try {
             // 表單沒帶條碼欄位＝不改條碼；帶了空白＝改回系統產生的店內條碼
             retailProductService.update(id, name, price, description, unitCost, barcode, memberPrice);
+            if (withExpiry) {
+                retailProductService.setExpiryDate(id, expiryDate);
+            }
             operationLogService.log(user, "RETAIL", "UPDATE_RETAIL_PRODUCT", "更新商品 #" + id, null);
             ra.addFlashAttribute("successMsg", "已更新商品資訊");
         } catch (IllegalArgumentException e) {

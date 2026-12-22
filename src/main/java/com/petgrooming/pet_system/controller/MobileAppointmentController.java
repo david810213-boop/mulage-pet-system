@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.User;
@@ -21,6 +22,7 @@ import com.petgrooming.pet_system.service.BookingPolicyService;
 import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
+import com.petgrooming.pet_system.service.PetHistoryService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.AppointmentService;
@@ -36,6 +38,7 @@ import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PaymentService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalletService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
@@ -75,11 +78,13 @@ public class MobileAppointmentController {
     private final AppointmentItemService appointmentItemService;
     private final UserService userService;
     private final RetailProductService retailProductService;
+    private final RetailSalesService retailSalesService; // 零售商品的銷售美容師
     private final FirstVisitService firstVisitService;
     private final NotificationSettingService notificationSettingService;
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
+    private final PetHistoryService petHistoryService; // 預約詳情的過往紀錄彈窗
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
     private final PaymentService paymentService;
@@ -124,6 +129,8 @@ public class MobileAppointmentController {
         model.addAttribute("a", a);
         model.addAttribute("card", card);
         model.addAttribute("pet", pet);
+        model.addAttribute("history", petHistoryService.forPet(pet != null ? pet.getId() : null,
+                a.getOwnerEmail(), a.getPetName()));
         model.addAttribute("step", cards.stepIndex(card.getStage()));
         // 結帳一定要先開單、服務、核對（PaymentService 也會擋），還沒核對的不顯示結帳
         model.addAttribute("canCheckout", !a.isCancelled() && !a.isPaid() && !a.isPendingWireTransfer()
@@ -318,11 +325,14 @@ public class MobileAppointmentController {
         model.addAttribute("staffOptions", view.staffOptions()); // 核對加項目可選經手人
         model.addAttribute("activeTab", "appointments");
         model.addAttribute("photoEnabled", true); // 核對照片
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
+        model.addAttribute("shampooHistory", shampooFormulaService.recentForAppointment(id, 3));
         model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
-        firstVisitService.questionForAppointment(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
+        var draft = finalCheckDraftService.findForAppointment(id);
+        firstVisitService.questionForAppointment(id)
+                .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
         // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
-        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
-        finalCheckDraftService.findForAppointment(id).ifPresent(d -> {
+        draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
@@ -340,14 +350,15 @@ public class MobileAppointmentController {
             @RequestParam(required = false) String note,
             @RequestParam(required = false) String shampooFormula,
             @RequestParam(required = false) List<String> photoUrls,
-            @RequestParam(required = false) List<String> photoPublicIds, RedirectAttributes redirectAttributes,
+            @RequestParam(required = false) List<String> photoPublicIds,
+            @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
         }
         try {
             finalCheckDraftService.saveForAppointment(id, note, shampooFormula, photoUrls, photoPublicIds,
-                    user.getUsername());
+                    firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
@@ -380,7 +391,7 @@ public class MobileAppointmentController {
             req.setSignatureData(signatureData);
             req.setPhotoUrls(photoUrls);
             req.setPhotoPublicIds(photoPublicIds);
-            shampooFormulaService.setForAppointment(id, shampooFormula);
+            shampooFormulaService.keepAtFinalCheckForAppointment(id, shampooFormula);
             appointmentCheckInService.finalCheck(id, req, firstVisitReply, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
@@ -515,6 +526,10 @@ public class MobileAppointmentController {
                 ? wallet.getCardTierLabel() + " " + view.formatDiscount(wallet.getDiscount()) : null);
         model.addAttribute("bank", storeSettingsService.getBankAccountInfo(BankAccountPurpose.CHECKOUT));
         model.addAttribute("retailProducts", retailProductService.listActive());
+        model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, id));
+        model.addAttribute("sellerOptions", view.staffOptions());
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
+        shampooFormulaService.lastForAppointment(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         if (lockable != null) {
             model.addAttribute("lockPetId", pet.getId());
             model.addAttribute("lockItemId", lockable.getGroomingItemId());
@@ -529,7 +544,11 @@ public class MobileAppointmentController {
     @PostMapping("/appointments/{id}/checkout")
     public String checkoutSubmit(@PathVariable Long id,
             @RequestParam(required = false) PaymentMethod paymentMethod,
-            @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes redirectAttributes,
+            @RequestParam(defaultValue = "false") boolean useWalletBalance,
+            @RequestParam(required = false) List<Long> sellerProductIds,
+            @RequestParam(required = false) List<String> sellerStaffIds,
+            @RequestParam(required = false) String shampooFormula,
+            RedirectAttributes redirectAttributes,
             @CurrentUser User user) {
         if (user == null) {
             return "redirect:/auth/login";
@@ -539,6 +558,11 @@ public class MobileAppointmentController {
             return "redirect:/m/appointments/" + id + "/checkout";
         }
         try {
+            retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
+            if (shampooFormulaService.saveAtCheckoutForAppointment(id, shampooFormula)) {
+                operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + id,
+                        shampooFormula.trim() + "（手機版）");
+            }
             CheckoutRequest req = new CheckoutRequest();
             req.setPaymentMethod(paymentMethod);
             req.setUseWalletBalance(useWalletBalance);

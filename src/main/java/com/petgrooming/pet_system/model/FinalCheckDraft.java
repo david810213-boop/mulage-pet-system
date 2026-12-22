@@ -12,6 +12,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -52,6 +53,13 @@ public class FinalCheckDraft {
 
     @Column(name = "photo_public_ids", columnDefinition = "TEXT")
     private String photoPublicIds;
+
+    // 「第一次來店嗎？」先選好的答案（FirstVisitAnswer 的名稱）與貓咪上次洗澡日期，核對送出時才寫進毛孩檔案
+    @Column(name = "first_visit_answer", length = 20)
+    private String firstVisitAnswer;
+
+    @Column(name = "last_bath_date")
+    private LocalDate lastBathDate;
 
     @Column(name = "saved_by", length = 100)
     private String savedBy;

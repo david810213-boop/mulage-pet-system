@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  洗劑配方（只給員工看）：存在預約／現場單上，不進美容紀錄，家長在 LINE 看不到。
+  結帳頁直接顯示輸入框（web、mobile）；核對頁要拿給家長簽名，只在右上角放一個小鎖頭，
+  配方在「員工備忘」抽屜裡填（webMemo*、mobileMemo*），畫面上不出現配方或「洗劑」字樣。
+  formula：這筆目前的配方；last：上一次的配方；history：最近幾次的配方（ShampooFormulaView 清單）。
+-->
+
+<!-- 網頁版結帳頁 -->
+<div th:fragment="web(formula, last)" class="card" style="margin-bottom: 1rem">
+  <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 4px">🔒 洗劑配方（家長看不到，選填）</h3>
+  <div th:if="${last != null}"
+       style="display:flex; align-items:flex-start; gap:8px; font-size:12.5px; color:var(--brown-mid);
+              background:var(--cream-100); border-radius:8px; padding:8px 10px; margin:6px 0 8px">
+    <div style="flex:1">
+      上次<span th:if="${last.serviceDate != null}"
+        th:text="'（' + ${#temporals.format(last.serviceDate, 'yyyy/MM/dd')} + '）'"></span>：
+      <span th:text="${last.formula}" style="white-space:pre-wrap"></span>
+    </div>
+    <button type="button" class="btn btn-outline" data-use-last-shampoo th:attr="data-formula=${last.formula}"
+            style="padding:2px 10px; font-size:12px; flex:none">沿用上次</button>
+  </div>
+  <textarea name="shampooFormula" id="shampooFormula" rows="2" maxlength="500"
+            placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
+  <p style="font-size: 12px; color: var(--brown-light); margin-top: 4px">按結帳時一起存進這筆消費紀錄。</p>
+  <script>
+    document.querySelectorAll("[data-use-last-shampoo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var box = document.getElementById("shampooFormula");
+        box.value = b.dataset.formula || "";
+        box.focus();
+      });
+    });
+  </script>
+</div>
+
+<!-- 手機版結帳頁 -->
+<th:block th:fragment="mobile(formula, last)">
+  <div class="section-h"><h2>🔒 洗劑配方</h2><small>家長看不到・選填・結帳時一起存</small></div>
+  <div class="field">
+    <div th:if="${last != null}"
+         style="display:flex;align-items:flex-start;gap:8px;font-size:13px;background:#f6f3ec;border-radius:10px;padding:8px 10px;margin-bottom:8px">
+      <div style="flex:1;min-width:0">
+        <span style="color:#8a7f70">上次<span th:if="${last.serviceDate != null}"
+          th:text="'（' + ${#temporals.format(last.serviceDate, 'M/d')} + '）'"></span>：</span>
+        <span th:text="${last.formula}" style="white-space:pre-wrap"></span>
+      </div>
+      <button type="button" class="btn sec" data-use-last-shampoo th:attr="data-formula=${last.formula}"
+              style="flex:none;padding:6px 10px;font-size:12.5px;min-height:0">沿用上次</button>
+    </div>
+    <textarea name="shampooFormula" id="shampooFormula" maxlength="500" rows="2"
+              placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
+  </div>
+  <script>
+    document.querySelectorAll("[data-use-last-shampoo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var box = document.getElementById("shampooFormula");
+        box.value = b.dataset.formula || "";
+        box.focus();
+      });
+    });
+  </script>
+</th:block>
+<!--
+  核對頁的員工備忘。抽屜按「儲存」才把配方寫進隱藏欄位（用 form 屬性掛在核對表單上）並啟用；
+  沒按過就不送這個欄位，後端照舊把「先保存」核對單裡的配方帶到這筆單上。
+-->
+
+<!-- 網頁版：放在標題列右邊的鎖頭按鈕 -->
+<button th:fragment="webMemoButton(formula)" type="button" id="shampooMemoOpen" class="memo-lock"
+        aria-label="員工備忘" title="員工備忘"
+        th:classappend="${formula != null and !formula.isBlank()} ? 'filled' : ''">🔒<i class="memo-dot"></i></button>
+
+<!-- 網頁版：右側抽屜，放在頁面最後 -->
+<th:block th:fragment="webMemoDrawer(formula, history, formId)">
+  <style>
+    .memo-lock { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--line); background: var(--paper); font-size: 17px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+    .memo-lock .memo-dot { display: none; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+      border-radius: 50%; background: #3e8e5a; }
+    .memo-lock.filled .memo-dot { display: block; }
+    .memo-backdrop { position: fixed; inset: 0; background: rgba(38, 51, 43, 0.35); z-index: 100; }
+    .memo-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 92vw;
+      background: var(--paper); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15); padding: 22px 20px;
+      overflow-y: auto; z-index: 101; }
+    .memo-drawer h4 { font-size: 14px; margin: 14px 0 6px; }
+    .memo-hist { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px;
+      font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
+    .memo-hist .when { display: block; font-size: 12px; color: var(--brown-light); }
+  </style>
+  <input type="hidden" name="shampooFormula" data-memo-value disabled th:attr="form=${formId}" />
+  <div class="memo-backdrop" data-memo-close style="display: none"></div>
+  <aside class="memo-drawer" id="shampooMemo" style="display: none" role="dialog" aria-modal="true"
+         aria-labelledby="shampooMemoTitle">
+    <div style="display: flex; align-items: center">
+      <h3 id="shampooMemoTitle" class="dialog-title" style="flex: 1; margin: 0">🔒 員工備忘</h3>
+      <button type="button" data-memo-close aria-label="關閉"
+              style="border: 0; background: none; font-size: 20px; color: var(--brown-light); cursor: pointer">✕</button>
+    </div>
+    <h4>這次的洗劑配方</h4>
+    <textarea data-memo-input rows="3" maxlength="500"
+              placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
+    <th:block th:if="${history != null and !history.isEmpty()}">
+      <h4>歷次配方 <small style="font-weight: 400; color: var(--brown-light)">點「沿用」帶入</small></h4>
+      <div class="memo-hist" th:each="h : ${history}">
+        <div style="flex: 1; min-width: 0">
+          <span class="when" th:text="${(h.serviceDate != null ? #temporals.format(h.serviceDate, 'yyyy/MM/dd') + '・' : '') + h.code}">2026/11/20・AP120</span>
+          <span style="white-space: pre-wrap" th:text="${h.formula}">燕麥洗劑 1:5</span>
+        </div>
+        <button type="button" class="btn btn-outline" data-memo-use th:attr="data-formula=${h.formula}"
+                style="padding: 2px 10px; font-size: 12px; min-height: 0; flex: none">沿用</button>
+      </div>
+    </th:block>
+    <div style="display: flex; gap: 8px; margin-top: 16px">
+      <button type="button" class="btn" data-memo-save>儲存</button>
+      <button type="button" class="btn btn-outline" data-memo-close>關閉</button>
+    </div>
+    <p style="font-size: 12px; color: var(--brown-light); margin-top: 8px">
+      家長看不到。按「儲存」後，送出核對或「先保存」時一起存；結帳頁也可以再改。
+    </p>
+  </aside>
+  <script th:replace="~{fragments/shampoo-formula :: memoScript}"></script>
+</th:block>
+
+<!-- 手機版：放在頂端列的鎖頭按鈕 -->
+<button th:fragment="mobileMemoButton(formula)" type="button" id="shampooMemoOpen" class="icon-btn memo-lock"
+        aria-label="員工備忘" th:classappend="${formula != null and !formula.isBlank()} ? 'filled' : ''">🔒<i
+        class="memo-dot"></i></button>
+
+<!-- 手機版：底部抽屜，放在 main 後面 -->
+<th:block th:fragment="mobileMemoSheet(formula, history, formId)">
+  <input type="hidden" name="shampooFormula" data-memo-value disabled th:attr="form=${formId}" />
+  <section class="sheet memo-sheet" id="shampooMemo" role="dialog" aria-modal="true" aria-labelledby="shampooMemoTitle">
+    <div class="grab"></div>
+    <h3 id="shampooMemoTitle">🔒 員工備忘</h3>
+    <div class="memo-h">這次的洗劑配方</div>
+    <div class="field">
+      <textarea data-memo-input maxlength="500" rows="3"
+                placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
+    </div>
+    <th:block th:if="${history != null and !history.isEmpty()}">
+      <div class="memo-h">歷次配方 <small>點「沿用」帶入</small></div>
+      <div class="memo-hist" th:each="h : ${history}">
+        <div style="flex:1;min-width:0">
+          <span class="when" th:text="${(h.serviceDate != null ? #temporals.format(h.serviceDate, 'M/d') + '・' : '') + h.code}">11/20・AP120</span>
+          <span style="white-space:pre-wrap" th:text="${h.formula}">燕麥洗劑 1:5</span>
+        </div>
+        <button type="button" class="btn sec" data-memo-use th:attr="data-formula=${h.formula}">沿用</button>
+      </div>
+    </th:block>
+    <small class="memo-note">家長看不到。按「儲存」後，送出核對或「先保存」時一起存</small>
+    <div class="btn-row">
+      <button type="button" class="btn sec" data-memo-close>關閉</button>
+      <button type="button" class="btn pri" data-memo-save>儲存</button>
+    </div>
+  </section>
+  <script th:replace="~{fragments/shampoo-formula :: memoScript}"></script>
+</th:block>
+
+<script th:fragment="memoScript">
+  (function () {
+    var openBtn = document.getElementById("shampooMemoOpen");
+    var panel = document.getElementById("shampooMemo");
+    if (!openBtn || !panel) return;
+    var input = panel.querySelector("[data-memo-input]");
+    var value = document.querySelector("[data-memo-value]");
+    var backdrop = document.querySelector(".memo-backdrop");
+    var isSheet = panel.classList.contains("sheet");
+    var saved = input.value;
+    function open() {
+      input.value = saved;
+      if (isSheet && window.mSheet) {
+        window.mSheet.open(panel.id);
+        return;
+      }
+      panel.style.display = "block";
+      if (backdrop) backdrop.style.display = "block";
+      setTimeout(function () { input.focus(); }, 0);
+    }
+    function close() {
+      if (isSheet && window.mSheet) {
+        window.mSheet.close();
+        return;
+      }
+      panel.style.display = "none";
+      if (backdrop) backdrop.style.display = "none";
+    }
+    openBtn.addEventListener("click", open);
+    document.querySelectorAll("[data-memo-close]").forEach(function (b) { b.addEventListener("click", close); });
+    panel.querySelector("[data-memo-save]").addEventListener("click", function () {
+      saved = input.value;
+      value.value = saved;
+      value.disabled = false;
+      openBtn.classList.toggle("filled", saved.trim() !== "");
+      close();
+    });
+    panel.querySelectorAll("[data-memo-use]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        input.value = b.dataset.formula || "";
+        input.focus();
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !isSheet && panel.style.display === "block") close();
+    });
+  })();
+</script>
+</body>
+</html>

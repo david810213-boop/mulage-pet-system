@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AppointmentException;
 import com.petgrooming.pet_system.support.Concurrently;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
@@ -23,6 +24,15 @@ class SlotCapacityServiceTest extends IntegrationTestBase {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private DefaultSlotCapacityTemplateService defaultSlotCapacityTemplateService;
+
+    @Autowired
+    private AppointmentQueryService appointmentQueryService;
+
+    @Autowired
+    private TestData testData;
 
     @Test
     void reserveCountsUpToCapacityThenRejects() {
@@ -104,5 +114,31 @@ class SlotCapacityServiceTest extends IntegrationTestBase {
         assertThat(slotCapacityService.bookedCount(date, TEN_AM)).isEqualTo(2);
         assertThatThrownBy(() -> slotCapacityService.reserve(date, TEN_AM))
                 .isInstanceOf(AppointmentException.class);
+    }
+
+    /** 範本限定貓的時段，店家把某一天改成「不限制」後要以那一天的設定為準，不能又變回範本的限定貓。 */
+    @Test
+    void dayOverrideToNoLimitIsNotReplacedByTemplate() {
+        LocalTime time = LocalTime.of(16, 30);
+        int templateCapacity = defaultSlotCapacityTemplateService.getCapacity(time);
+        PetType templatePet = defaultSlotCapacityTemplateService.getAllowedPetType(time);
+        defaultSlotCapacityTemplateService.setCapacity(time, 2, PetType.CAT);
+        try {
+            LocalDate date = testData.openFutureDate();
+            assertThat(slotCapacityService.getAllowedPetType(date, time)).isEqualTo(PetType.CAT);
+
+            slotCapacityService.setCapacity(date, time, 2, null);
+
+            assertThat(slotCapacityService.getAllowedPetType(date, time)).isNull();
+            assertThat(appointmentQueryService.getAvailableSlots(date, PetType.DOG))
+                    .filteredOn(s -> s.getStartTime().equals(time))
+                    .singleElement()
+                    .satisfies(s -> {
+                        assertThat(s.getAllowedPetType()).isNull();
+                        assertThat(s.isAvailable()).isTrue();
+                    });
+        } finally {
+            defaultSlotCapacityTemplateService.setCapacity(time, templateCapacity, templatePet);
+        }
     }
 }

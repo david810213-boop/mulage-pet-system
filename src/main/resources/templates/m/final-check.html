@@ -11,6 +11,8 @@
     <div style="font-size:18px">核對</div>
     <div class="sub" th:text="${subtitle}">豆豆，陳小姐</div>
   </div>
+  <!-- 員工備忘（洗劑配方）：核對頁要給家長簽名，只放小鎖頭，內容在抽屜裡 -->
+  <button th:replace="~{fragments/shampoo-formula :: mobileMemoButton(${draftShampoo != null ? draftShampoo : shampooFormula})}"></button>
   <span class="av" th:classappend="${avSpecies}" th:text="${avInitial}">豆</span>
 </header>
 
@@ -83,24 +85,6 @@
       <small>會存進毛孩的美容紀錄，下次服務可以參考</small>
     </div>
 
-    <!-- 洗劑配方只存在預約／現場單，不進美容紀錄，家長在 LINE 看不到 -->
-    <div class="section-h"><h2>🔒 洗劑配方</h2><small>家長看不到・選填</small></div>
-    <div class="field">
-      <div th:if="${lastShampoo != null}"
-           style="display:flex;align-items:flex-start;gap:8px;font-size:13px;background:#f6f3ec;border-radius:10px;padding:8px 10px;margin-bottom:8px">
-        <div style="flex:1;min-width:0">
-          <span style="color:#8a7f70">上次<span th:if="${lastShampoo.serviceDate != null}"
-            th:text="'（' + ${#temporals.format(lastShampoo.serviceDate, 'M/d')} + '）'"></span>：</span>
-          <span th:text="${lastShampoo.formula}" style="white-space:pre-wrap"></span>
-        </div>
-        <button type="button" class="btn sec" data-use-last-shampoo th:attr="data-formula=${lastShampoo.formula}"
-                style="flex:none;padding:6px 10px;font-size:12.5px;min-height:0">沿用上次</button>
-      </div>
-      <textarea name="shampooFormula" id="shampooFormula" maxlength="500" rows="2"
-                placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕"
-                th:text="${draftShampoo}"></textarea>
-    </div>
-
     <!-- 核對時拍照／上傳美容狀況照片（選填，最多 5 張） -->
     <th:block th:if="${photoEnabled}">
       <div class="section-h"><h2>美容狀況照片</h2><small>選填</small></div>
@@ -131,6 +115,8 @@
     <input type="hidden" name="signatureData" id="signatureData" />
   </form>
 </main>
+
+<th:block th:replace="~{fragments/shampoo-formula :: mobileMemoSheet(${draftShampoo != null ? draftShampoo : shampooFormula}, ${shampooHistory}, 'checkForm')}"></th:block>
 
 <div class="actionbar">
   <div class="hint" id="checkHint">填寫備注並請家長簽名後即可送出；家長還沒到可以先保存</div>
@@ -230,8 +216,8 @@
     <input type="hidden" name="from" value="check" />
     <div class="field">
       <label for="rItem">商品</label>
-      <select name="retailProductId" id="rItem" required>
-        <option th:each="p : ${retailProducts}" th:value="${p.id}"
+      <select name="retailProductId" id="rItem" required data-search="輸入商品名稱或條碼搜尋">
+        <option th:each="p : ${retailProducts}" th:value="${p.id}" th:attr="data-keywords=${p.barcode}"
                 th:text="${p.name} + '（' + ${p.price} + '，庫存 ' + ${p.stockQuantity} + '）'">洗毛精（450，庫存 8）</option>
       </select>
     </div>
@@ -339,14 +325,6 @@
     window.addEventListener("resize", setup);
     setup();
 
-    document.querySelectorAll("[data-use-last-shampoo]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var box = document.getElementById("shampooFormula");
-        box.value = b.dataset.formula || "";
-        box.focus();
-      });
-    });
-
     document.getElementById("checkForm").addEventListener("submit", function (e) {
       // 「先保存」不需要簽名，送出後兩顆按鈕都停用避免重複送出
       if (e.submitter && e.submitter.dataset.draft) {
@@ -363,6 +341,7 @@
 </script>
 <script src="/js/grooming-photos.js?v=1"></script>
 <script src="/js/barcode-scan.js?v=2"></script>
+<script src="/js/select-search.js?v=1"></script>
 <script>
   if (document.getElementById("groomingPhotos")) {
     GroomingPhotos.init(document.getElementById("groomingPhotos"));

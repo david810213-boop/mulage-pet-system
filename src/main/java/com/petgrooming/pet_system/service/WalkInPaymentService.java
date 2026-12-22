@@ -45,6 +45,7 @@ public class WalkInPaymentService {
     private final WalletService walletService;
     private final PerformanceRecordRepository performanceRecordRepository;
     private final RetailProductService retailProductService; // 結帳時扣零售商品庫存
+    private final RetailSalesService retailSalesService; // 結帳時記下零售成本與團體提撥比例
     private final DiscountCalculator discountCalculator; // 首次體驗／回洗優惠與會員折扣擇優
     private final GroomingItemRepository groomingItemRepository;
 
@@ -92,6 +93,7 @@ public class WalkInPaymentService {
                 retailProductService.deductStock(item.getRetailProductId(), 1);
             }
         }
+        retailSalesService.stampWalkInItems(order.getItems());
 
         CheckoutAmount charge;
         if (paymentMethod == PaymentMethod.WALLET) {
@@ -207,9 +209,13 @@ public class WalkInPaymentService {
 
         // 1. 若原本用儲值金付款，退回會員儲值餘額（退實際扣款金額，不是帳面未打折總額）；
         //    儲值金＋其他付款只退扣掉的儲值金，其餘由店家退現金
-        int refundAmount = order.getPaymentMethod() == PaymentMethod.WALLET
+        // 單件退貨時已經退回儲值金的部分要扣掉，不重複退
+        int refundAmount = Math.max(0, (order.getPaymentMethod() == PaymentMethod.WALLET
                 ? (order.getChargedAmount() != null ? order.getChargedAmount() : order.getTotalAmount())
-                : order.getWalletPortion();
+                : order.getWalletPortion())
+                - order.getItems().stream()
+                        .filter(i -> i.isReturned() && i.getReturnRefundMethod() == PaymentMethod.WALLET)
+                        .mapToInt(WalkInOrderItem::getPrice).sum());
         if (refundAmount > 0 && order.getMember() != null) {
             walletService.refund(
                     order.getMember().getUsername(),
@@ -248,7 +254,8 @@ public class WalkInPaymentService {
 
     private void restoreRetailStock(WalkInOrder order) {
         for (WalkInOrderItem item : order.getItems()) {
-            if (item.getRetailProductId() != null) {
+            // 單件退貨的已經補回過庫存
+            if (item.getRetailProductId() != null && !item.isReturned()) {
                 retailProductService.adjustStock(item.getRetailProductId(), 1);
             }
         }

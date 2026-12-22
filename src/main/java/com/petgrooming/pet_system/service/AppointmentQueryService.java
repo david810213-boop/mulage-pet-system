@@ -147,6 +147,16 @@ public class AppointmentQueryService {
         return toAdminResponses(appointmentRepository.findWithUserAndItemsByDateBetween(from, to));
     }
 
+    /** 指定 id 的預約（後台格式），順序跟 ids 相同；找不到的 id 略過。 */
+    public List<AppointmentAdminResponse> getForAdminByIds(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, AppointmentAdminResponse> byId = toAdminResponses(appointmentRepository.findWithUserAndItemsByIdIn(ids))
+                .stream().collect(Collectors.toMap(AppointmentAdminResponse::getId, a -> a));
+        return ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+    }
+
     /** 日期不早於 from 的待確認預約，新的在前。 */
     public List<AppointmentAdminResponse> getPendingConfirmForAdminFrom(LocalDate from) {
         return toAdminResponses(appointmentRepository.findWithUserAndItemsByStatusFrom(AppointmentStatus.PENDING_CONFIRM, from));

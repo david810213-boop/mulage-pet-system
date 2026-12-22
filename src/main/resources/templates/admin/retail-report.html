@@ -1,0 +1,207 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('零售報表與銷售獎金')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+
+      <div class="content" th:with="t=${report.totals}">
+        <div th:replace="~{fragments/admin-tabs :: tabs('/admin/retail-report')}"></div>
+        <h2 style="margin: 0 0 4px">零售報表與銷售獎金</h2>
+        <p style="font-size: 13px; color: var(--brown-light); margin: 0 0 1rem"
+           th:text="${#temporals.format(report.from, 'yyyy/MM/dd')} + ' ～ ' + ${#temporals.format(report.to, 'yyyy/MM/dd')} + ' 結帳的零售商品（已扣除退貨）'"></p>
+
+        <div th:if="${successMsg}" class="alert alert-success" th:text="${successMsg}"></div>
+        <div th:if="${errorMsg}" class="alert alert-error" th:text="${errorMsg}"></div>
+
+        <!-- 篩選 -->
+        <div class="card" style="margin-bottom: 1rem">
+          <form method="get" action="/admin/retail-report" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end">
+            <div class="field" style="margin: 0">
+              <label>開始日期</label>
+              <input type="date" name="from" th:value="${report.from}" required />
+            </div>
+            <div class="field" style="margin: 0">
+              <label>結束日期</label>
+              <input type="date" name="to" th:value="${report.to}" required />
+            </div>
+            <div class="field" style="margin: 0; min-width: 160px">
+              <label>商品</label>
+              <select name="productId">
+                <option value="">全部商品</option>
+                <option th:each="p : ${productOptions}" th:value="${p.id}" th:text="${p.name}"
+                        th:selected="${report.productId != null and report.productId == p.id}">商品</option>
+              </select>
+            </div>
+            <div class="field" style="margin: 0; min-width: 140px">
+              <label>銷售美容師</label>
+              <select name="sellerId">
+                <option value="">全部</option>
+                <option th:each="s : ${sellerFilterOptions}" th:value="${s.id}" th:text="${s.name}"
+                        th:selected="${report.sellerId != null and report.sellerId == s.id}">員工</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">查詢</button>
+            <a class="btn btn-outline" style="text-decoration: none"
+               th:href="@{/admin/retail-report(from=${today.withDayOfMonth(1)},to=${today})}">本月</a>
+            <a class="btn btn-outline" style="text-decoration: none"
+               th:href="@{/admin/retail-report(from=${today.minusMonths(1).withDayOfMonth(1)},to=${today.withDayOfMonth(1).minusDays(1)})}">上月</a>
+          </form>
+        </div>
+
+        <!-- 合計 -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 1rem">
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">銷售數量</div>
+            <div style="font-size: 22px; font-weight: 700" th:text="${t.quantity} + ' 件'">0 件</div>
+            <div th:if="${t.returnedQuantity > 0}" style="font-size: 12px; color: #c62828" th:text="'另退貨 ' + ${t.returnedQuantity} + ' 件'"></div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">營業額</div>
+            <div style="font-size: 22px; font-weight: 700" th:text="'$' + ${#numbers.formatInteger(t.revenue, 1, 'COMMA')}">$0</div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">進貨成本</div>
+            <div style="font-size: 22px; font-weight: 700" th:text="'$' + ${#numbers.formatInteger(t.cost, 1, 'COMMA')}">$0</div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">毛利金額</div>
+            <div style="font-size: 22px; font-weight: 700" th:text="'$' + ${#numbers.formatInteger(t.profit, 1, 'COMMA')}">$0</div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">毛利率</div>
+            <div style="font-size: 22px; font-weight: 700" th:text="${t.marginPercent != null} ? ${t.marginPercent} + '%' : '—'">—</div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">個人銷售獎金</div>
+            <div style="font-size: 22px; font-weight: 700; color: #2e7d32" th:text="'$' + ${#numbers.formatInteger(t.personalBonus, 1, 'COMMA')}">$0</div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">團體獎金池</div>
+            <div style="font-size: 22px; font-weight: 700; color: #1565c0" th:text="'$' + ${#numbers.formatInteger(t.poolBonus, 1, 'COMMA')}">$0</div></div>
+          <div class="card" style="padding: 1rem"><div style="font-size: 12px; color: var(--brown-light)">扣除獎金後剩餘毛利</div>
+            <div style="font-size: 22px; font-weight: 700" th:text="'$' + ${#numbers.formatInteger(t.remainingProfit, 1, 'COMMA')}">$0</div></div>
+        </div>
+
+        <!-- 獎金規則與團體提撥比例 -->
+        <div class="card" style="margin-bottom: 1rem">
+          <form method="post" action="/admin/retail-report/pool-rate" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+            <input type="hidden" name="fFrom" th:value="${report.from}" /><input type="hidden" name="fTo" th:value="${report.to}" /><input type="hidden" name="fProduct" th:value="${report.productId}" /><input type="hidden" name="fSeller" th:value="${report.sellerId}" />
+            <strong style="font-size: 14px">團體獎金提撥比例</strong>
+            <input type="number" name="poolRatePercent" min="0" max="100" required style="width: 80px"
+                   th:value="${report.poolRatePercent}" /> %
+            <button type="submit" class="btn btn-outline" style="padding: 4px 12px">儲存</button>
+          </form>
+          <p style="font-size: 12.5px; color: var(--brown-light); margin: 8px 0 0; line-height: 1.7">
+            會員第一次買某個商品（以會員＋商品判定），銷售美容師拿這筆毛利的 20%；再次購買與散客購買，依上面的比例提撥到團體獎金池。
+            比例在結帳時記下，修改後只影響之後結帳的單。系統上線前結帳的單不計獎金，但仍算「買過」。毛利是負數時不計獎金；退貨的件數自動扣除。
+          </p>
+        </div>
+
+        <!-- 依商品 -->
+        <div class="card" style="margin-bottom: 1rem">
+          <h3 style="font-size: 15px; margin-bottom: 8px">依商品</h3>
+          <table data-tt>
+            <thead><tr>
+              <th>商品</th><th>數量</th><th>營業額</th><th>進貨成本</th><th>毛利</th><th>毛利率</th>
+              <th>個人獎金</th><th>團體獎金池</th><th>剩餘毛利</th><th>退貨</th>
+            </tr></thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(report.products)}"><td colspan="10" class="empty">這段期間沒有零售銷售</td></tr>
+              <tr th:each="r : ${report.products}">
+                <td><a th:href="@{/admin/retail-report(from=${report.from},to=${report.to},productId=${r.productId})}" th:text="${r.productName}">商品</a></td>
+                <td th:text="${r.totals.quantity}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.revenue, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.cost, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.profit, 1, 'COMMA')}"></td>
+                <td th:text="${r.totals.marginPercent != null} ? ${r.totals.marginPercent} + '%' : '—'"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.personalBonus, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.poolBonus, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.remainingProfit, 1, 'COMMA')}"></td>
+                <td th:text="${r.totals.returnedQuantity > 0} ? ${r.totals.returnedQuantity} : '—'"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 依美容師 -->
+        <div class="card" style="margin-bottom: 1rem">
+          <h3 style="font-size: 15px; margin-bottom: 8px">依銷售美容師</h3>
+          <table>
+            <thead><tr>
+              <th>美容師</th><th>數量</th><th>營業額</th><th>毛利</th><th>個人銷售獎金</th><th>回購提撥團體獎金池</th>
+            </tr></thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(report.sellers)}"><td colspan="6" class="empty">—</td></tr>
+              <tr th:each="r : ${report.sellers}">
+                <td><a th:href="@{/admin/retail-report(from=${report.from},to=${report.to},sellerId=${r.sellerId != null ? r.sellerId : 0})}"
+                       th:text="${r.sellerName}" th:style="${r.sellerId == null} ? 'color:#c62828' : ''">員工</a></td>
+                <td th:text="${r.totals.quantity}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.revenue, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.profit, 1, 'COMMA')}"></td>
+                <td style="font-weight: 700; color: #2e7d32" th:text="'$' + ${#numbers.formatInteger(r.totals.personalBonus, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(r.totals.poolBonus, 1, 'COMMA')}"></td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="font-size: 12px; color: var(--brown-light); margin: 6px 0 0">「未指定」是結帳時還沒選銷售美容師的商品，在下方明細補填後獎金就會算給那位美容師。</p>
+        </div>
+
+        <!-- 明細 -->
+        <div class="card">
+          <h3 style="font-size: 15px; margin-bottom: 8px">明細</h3>
+          <table data-tt id="retailLines">
+            <thead><tr>
+              <th>結帳時間</th><th>單號</th><th>會員</th><th>商品</th><th>數量</th><th>營業額</th><th>成本</th><th>毛利</th>
+              <th>首次／回購</th><th style="min-width: 170px">銷售美容師</th><th>個人獎金</th><th>團體獎金池</th><th style="min-width: 220px">退貨</th>
+            </tr></thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(report.lines)}"><td colspan="13" class="empty">—</td></tr>
+              <tr th:each="l : ${report.lines}">
+                <td th:text="${#temporals.format(l.paidAt, 'yyyy/MM/dd HH:mm')}"></td>
+                <td th:text="${l.orderCode}"></td>
+                <td th:text="${l.memberName}"></td>
+                <td th:text="${l.productName}"></td>
+                <td>
+                  <span th:text="${l.quantity}"></span>
+                  <small th:if="${l.returnedQuantity > 0}" style="color: #c62828" th:text="'（退 ' + ${l.returnedQuantity} + '）'"></small>
+                </td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.revenue, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.cost, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.profit, 1, 'COMMA')}"></td>
+                <td>
+                  <span th:if="${l.quantity == 0}" style="color: #c62828">全部退貨</span>
+                  <span th:if="${l.quantity > 0}" th:text="${l.purchaseLabel()}"
+                        th:style="${l.firstPurchase} ? 'color:#2e7d32; font-weight:700' : ''">首次</span>
+                  <small th:if="${!l.bonusTracked}" style="display: block; color: var(--brown-light)">上線前（不計獎金）</small>
+                </td>
+                <td>
+                  <form method="post" action="/admin/retail-report/seller" style="display: flex; gap: 4px; align-items: center">
+                    <input type="hidden" name="source" th:value="${l.source}" />
+                    <input type="hidden" name="orderId" th:value="${l.orderId}" />
+                    <input type="hidden" name="productId" th:value="${l.productId}" />
+                    <input type="hidden" name="fFrom" th:value="${report.from}" /><input type="hidden" name="fTo" th:value="${report.to}" /><input type="hidden" name="fProduct" th:value="${report.productId}" /><input type="hidden" name="fSeller" th:value="${report.sellerId}" />
+                    <select name="staffId" style="font-size: 12px; max-width: 110px" aria-label="銷售美容師">
+                      <option value="" th:selected="${l.sellerId == null}">未指定</option>
+                      <option th:if="${l.sellerId != null and !activeSellerIds.contains(l.sellerId)}"
+                              th:value="${l.sellerId}" th:text="${l.sellerName}" selected>已停用員工</option>
+                      <option th:each="s : ${sellerOptions}" th:value="${s.id}" th:text="${s.name}"
+                              th:selected="${l.sellerId != null and l.sellerId == s.id}">員工</option>
+                    </select>
+                    <button type="submit" class="btn btn-outline" style="padding: 2px 8px; font-size: 12px">存</button>
+                  </form>
+                </td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.personalBonus, 1, 'COMMA')}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(l.poolBonus, 1, 'COMMA')}"></td>
+                <td>
+                  <form th:if="${l.quantity > 0}" method="post" action="/admin/retail-report/return"
+                        style="display: flex; gap: 4px; align-items: center"
+                        th:attr="data-confirm=${l.orderCode} + ' ' + ${l.productName} + '，每件 $' + ${l.unitPrice}"
+                        onsubmit="return confirm('確定退貨嗎？\n' + this.dataset.confirm + ' × ' + this.quantity.value + ' 件\n庫存會補回，獎金會同步扣回。');">
+                    <input type="hidden" name="source" th:value="${l.source}" />
+                    <input type="hidden" name="orderId" th:value="${l.orderId}" />
+                    <input type="hidden" name="productId" th:value="${l.productId}" />
+                    <input type="hidden" name="fFrom" th:value="${report.from}" /><input type="hidden" name="fTo" th:value="${report.to}" /><input type="hidden" name="fProduct" th:value="${report.productId}" /><input type="hidden" name="fSeller" th:value="${report.sellerId}" />
+                    <input type="number" name="quantity" value="1" min="1" th:max="${l.quantity}" style="width: 50px; font-size: 12px" aria-label="退貨件數" />
+                    <select name="refundMethod" required style="font-size: 12px" aria-label="退款方式">
+                      <option value="" selected disabled>退款方式</option>
+                      <option th:each="m : ${refundMethods}" th:value="${m}" th:text="${m.displayName}">現金</option>
+                    </select>
+                    <button type="submit" class="btn btn-outline" style="padding: 2px 8px; font-size: 12px; color: #c62828">退貨</button>
+                  </form>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

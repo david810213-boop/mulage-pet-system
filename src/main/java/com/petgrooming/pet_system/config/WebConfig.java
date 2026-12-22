@@ -181,7 +181,7 @@ public class WebConfig implements WebMvcConfigurer {
 
                 // 5. 店家沒有使用員工積分時，績效與待補經手人的頁面不開放
                 registry.addInterceptor(pointsFeatureInterceptor)
-                                .addPathPatterns("/admin/performance/**", "/m/perf/**", "/m/operators/**")
+                                .addPathPatterns("/admin/performance/**", "/admin/retail-report/**", "/m/perf/**", "/m/operators/**")
                                 .order(5);
 
                 // 6. 員工手機版自動導向（在登入檢查之後，才讀得到角色）

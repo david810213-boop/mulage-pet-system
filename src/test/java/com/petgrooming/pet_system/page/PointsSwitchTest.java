@@ -136,7 +136,8 @@ class PointsSwitchTest extends IntegrationTestBase {
         User admin = testData.admin();
         saveSetting(admin, false);
 
-        for (String url : List.of("/admin/performance", "/admin/performance/my", "/admin/performance/bonus-tiers")) {
+        for (String url : List.of("/admin/performance", "/admin/performance/my", "/admin/performance/bonus-tiers",
+                "/admin/performance/my-retail", "/admin/retail-report")) {
             mvc.perform(WebLogin.as(jwtUtils, admin, get(url))).andExpect(redirectedUrl("/dashboard"));
         }
         for (String url : List.of("/m/perf", "/m/operators")) {
