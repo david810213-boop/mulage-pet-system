@@ -1,6 +1,8 @@
 package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.dto.FinalCheckDraftView;
+import com.petgrooming.pet_system.dto.FirstVisitReply;
+import com.petgrooming.pet_system.enums.FirstVisitAnswer;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.exception.BusinessException;
 import com.petgrooming.pet_system.exception.ErrorCode;
@@ -16,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -42,6 +45,13 @@ public class FinalCheckDraftService {
     @Transactional
     public void saveForAppointment(Long appointmentId, String note, String shampooFormula, List<String> photoUrls,
                                    List<String> photoPublicIds, String username) {
+        saveForAppointment(appointmentId, note, shampooFormula, photoUrls, photoPublicIds, FirstVisitReply.NONE,
+                username);
+    }
+
+    @Transactional
+    public void saveForAppointment(Long appointmentId, String note, String shampooFormula, List<String> photoUrls,
+                                   List<String> photoPublicIds, FirstVisitReply firstVisit, String username) {
         Appointment a = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到該預約"));
         if (a.getStatus() != AppointmentStatus.IN_PROGRESS || !a.isServiceEndedDone()) {
@@ -50,12 +60,19 @@ public class FinalCheckDraftService {
         if (a.isFinalCheckDone()) {
             throw new BusinessException("此預約已完成核對");
         }
-        save(FinalCheckDraft.APPOINTMENT, appointmentId, note, shampooFormula, photoUrls, photoPublicIds, username);
+        save(FinalCheckDraft.APPOINTMENT, appointmentId, note, shampooFormula, photoUrls, photoPublicIds, firstVisit,
+                username);
     }
 
     @Transactional
     public void saveForWalkIn(Long orderId, String note, String shampooFormula, List<String> photoUrls,
                               List<String> photoPublicIds, String username) {
+        saveForWalkIn(orderId, note, shampooFormula, photoUrls, photoPublicIds, FirstVisitReply.NONE, username);
+    }
+
+    @Transactional
+    public void saveForWalkIn(Long orderId, String note, String shampooFormula, List<String> photoUrls,
+                              List<String> photoPublicIds, FirstVisitReply firstVisit, String username) {
         WalkInOrder o = walkInOrderRepository.findById(orderId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
         if (o.isPaid() || !o.isServiceEndedDone()) {
@@ -67,26 +84,36 @@ public class FinalCheckDraftService {
         if (o.getMember() == null && photoUrls != null && !photoUrls.isEmpty()) {
             throw new BusinessException("非會員單沒有毛孩檔案，無法附上照片，請先移除照片再保存");
         }
-        save(FinalCheckDraft.WALK_IN, orderId, note, shampooFormula, photoUrls, photoPublicIds, username);
+        save(FinalCheckDraft.WALK_IN, orderId, note, shampooFormula, photoUrls, photoPublicIds, firstVisit, username);
     }
 
     private void save(String type, Long orderId, String note, String shampooFormula, List<String> photoUrls,
-                      List<String> photoPublicIds, String username) {
+                      List<String> photoPublicIds, FirstVisitReply firstVisit, String username) {
         String noteTrim = note == null ? "" : note.trim();
         if (noteTrim.length() > MAX_NOTE_LENGTH) {
             throw new BusinessException("美容狀況備註最多 " + MAX_NOTE_LENGTH + " 字");
         }
         String formula = ShampooFormulaService.normalize(shampooFormula);
         List<String[]> photos = groomingNotePhotoService.normalize(photoUrls, photoPublicIds);
-        if (noteTrim.isEmpty() && photos.isEmpty() && formula == null) {
-            throw new BusinessException("請先填寫美容狀況備註、洗劑配方或加上照片再保存");
+        FirstVisitReply reply = firstVisit == null ? FirstVisitReply.NONE : firstVisit;
+        if (reply.lastBathDate() != null && reply.lastBathDate().isAfter(LocalDate.now())) {
+            throw new BusinessException("上次洗澡日期不能是未來的日期");
+        }
+        if (noteTrim.isEmpty() && photos.isEmpty() && formula == null && reply.firstVisitAnswer() == null) {
+            throw new BusinessException("請先填寫美容狀況備註或加上照片再保存");
         }
         FinalCheckDraft draft = draftRepository.findByOrderTypeAndOrderId(type, orderId)
                 .orElseGet(() -> FinalCheckDraft.builder().orderType(type).orderId(orderId).build());
         draft.setNote(noteTrim);
-        draft.setShampooFormula(formula);
+        // 核對頁已經不填洗劑配方（改在結帳頁填），沒帶這個欄位時保留之前存的
+        if (shampooFormula != null) {
+            draft.setShampooFormula(formula);
+        }
         draft.setPhotoUrls(photos.stream().map(p -> p[0]).collect(Collectors.joining("|")));
         draft.setPhotoPublicIds(photos.stream().map(p -> p[1]).collect(Collectors.joining("|")));
+        draft.setFirstVisitAnswer(reply.firstVisitAnswer() == null ? null : reply.firstVisitAnswer().name());
+        // 日期只對「以前來過」有意義，跟送出核對時的處理一致
+        draft.setLastBathDate(reply.firstVisitAnswer() == FirstVisitAnswer.VISITED_BEFORE ? reply.lastBathDate() : null);
         draft.setSavedBy(username);
         draft.setSavedAt(LocalDateTime.now());
         draftRepository.save(draft);
@@ -139,6 +166,6 @@ public class FinalCheckDraftService {
                 d.getPhotoUrls() == null ? "" : d.getPhotoUrls(),
                 d.getPhotoPublicIds() == null ? "" : d.getPhotoPublicIds(),
                 userRepository.findByUsername(d.getSavedBy()).map(User::getName).orElse(d.getSavedBy()),
-                d.getSavedAt()));
+                d.getSavedAt(), d.getFirstVisitAnswer(), d.getLastBathDate()));
     }
 }

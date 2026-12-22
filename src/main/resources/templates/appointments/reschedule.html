@@ -1,0 +1,115 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('預約改期')}"></head>
+  <body>
+    <style>
+      .slot-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 8px;
+        margin: 10px 0 14px;
+      }
+      .slot-grid label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        border: 1px solid var(--cream-300);
+        border-radius: 10px;
+        padding: 8px 10px;
+        cursor: pointer;
+        font-size: 13px;
+        background: var(--white-warm);
+      }
+      .slot-grid label.off {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .slot-grid label:has(input:checked) {
+        border-color: var(--brown-dark);
+        box-shadow: 0 0 0 1px var(--brown-dark);
+      }
+      .slot-grid input {
+        width: auto;
+        min-height: 0;
+        margin: 0 6px 0 0;
+      }
+      .slot-grid .t {
+        font-weight: 700;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+      }
+      .slot-grid .m {
+        color: var(--brown-light);
+        font-size: 12px;
+      }
+    </style>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem">
+          <h2>📅 預約改期</h2>
+          <a href="/appointments" class="btn btn-outline">← 回預約管理</a>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMsg}" th:text="${successMsg}"></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
+
+        <div class="card" style="margin-bottom: 1.25rem">
+          <h3 style="font-size: 15px; margin-bottom: 8px"
+              th:text="${appointment.appointmentCode} + '　' + ${appointment.petName} + '（' + ${appointment.ownerName} + '）'">
+            AP012　毛孩（飼主）
+          </h3>
+          <p style="font-size: 13px; margin: 2px 0">
+            目前時段：<b th:text="${appointment.date} + ' ' + ${#temporals.format(appointment.startTime, 'HH:mm')}
+                     + '～' + ${#temporals.format(appointment.endTime, 'HH:mm')}">2026-12-27 11:00～11:30</b>
+          </p>
+          <p style="font-size: 13px; margin: 2px 0" th:if="${appointment.rescheduledFrom != null}"
+             th:text="'已改期過，原時段 ' + ${appointment.rescheduledFrom}">已改期過</p>
+          <p style="font-size: 12px; color: var(--brown-light); margin-top: 8px"
+             th:text="${appointment.depositCredit > 0}
+                 ? ${rescheduleHint}
+                 : '服務時長維持不變（' + ${durationMinutes} + ' 分鐘），會檢查新時段的名額。'">
+            服務時長維持不變，會檢查新時段的名額。
+          </p>
+        </div>
+
+        <div class="card" style="margin-bottom: 1.25rem">
+          <form method="get" th:action="@{/appointments/{id}/reschedule(id=${appointment.id})}"
+                style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap">
+            <div class="field" style="margin: 0; max-width: 220px">
+              <label for="rDate">新日期</label>
+              <input type="date" id="rDate" name="date" th:value="${date}" th:min="${minDate}" required />
+            </div>
+            <button type="submit" class="btn btn-primary">查看這天的時段</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size: 15px; margin-bottom: 4px" th:text="${date} + ' 可選時段'">可選時段</h3>
+          <p th:if="${#lists.isEmpty(slots)}" style="font-size: 13px; color: var(--brown-light)">
+            這天公休或沒有可預約的時段，請換一天。
+          </p>
+          <form th:unless="${#lists.isEmpty(slots)}" method="post"
+                th:action="@{/appointments/{id}/reschedule(id=${appointment.id})}"
+                onsubmit="return confirm('確定改到 ' + this.date.value + ' ' + (this.querySelector('input[name=startTime]:checked') || {}).value + ' 嗎？');">
+            <input type="hidden" name="date" th:value="${date}" />
+            <div class="slot-grid">
+              <label th:each="s : ${slots}" th:classappend="${s.available} ? '' : 'off'">
+                <span class="t">
+                  <input type="radio" name="startTime" required
+                         th:value="${#temporals.format(s.startTime, 'HH:mm')}" th:disabled="${!s.available}" />
+                  <span th:text="${#temporals.format(s.startTime, 'HH:mm')}">11:00</span>
+                </span>
+                <span class="m" th:text="${s.available} ? '剩 ' + ${s.remaining} + ' 位' : (${s.capacity == 0} ? '已關閉' : (${s.remaining > 0} ? '限定物種不符' : '已額滿'))">剩 2 位</span>
+                <span class="m" th:if="${s.allowedPetType != null}"
+                      th:text="${s.allowedPetType == 'CAT'} ? '僅限貓' : '僅限狗'">僅限貓</span>
+              </label>
+            </div>
+            <button type="submit" class="btn">確定改期</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -56,4 +56,16 @@ public interface AppointmentItemRepository extends JpaRepository<AppointmentItem
         order by sum(ai.points) desc
     """)
     List<Object[]> sumPointsByOperator();
+
+    // 零售報表：所有已結帳預約的零售商品項目（含顧客、銷售美容師），付款時間另外從交易紀錄取
+    @Query("""
+        select ai from AppointmentItem ai
+        join fetch ai.appointment a
+        join fetch a.user
+        left join fetch ai.soldBy
+        where ai.retailProductId is not null and a.paid = true
+    """)
+    List<AppointmentItem> findPaidRetailItems();
+
+    List<AppointmentItem> findByAppointmentIdAndRetailProductId(Long appointmentId, Long retailProductId);
 }

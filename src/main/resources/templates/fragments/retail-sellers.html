@@ -1,0 +1,23 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <body>
+    <!--
+      結帳頁「銷售美容師」：每個零售商品選一位，放在結帳表單裡一起送出（sellerProductIds／sellerStaffIds 一一對應）。
+      rows：RetailSalesService.sellerChoices()；staff：經手人選單（id、name）。沒選可以先結帳，之後在零售報表補填。
+    -->
+    <div th:fragment="sellers(rows, staff)" th:if="${rows != null and !rows.isEmpty() and @storeProfileService.current().pointsEnabled}" class="retail-sellers"
+         style="margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--cream-300, #e8dcc8); border-radius: 10px">
+      <div style="font-weight: 700; font-size: 14px; margin-bottom: 6px">零售商品的銷售美容師</div>
+      <div th:each="r : ${rows}" style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap">
+        <input type="hidden" name="sellerProductIds" th:value="${r.productId}" />
+        <span style="flex: 1; min-width: 120px; font-size: 14px" th:text="${r.name} + ' × ' + ${r.quantity}">魚油 × 1</span>
+        <select name="sellerStaffIds" style="flex: 1; min-width: 120px" th:attr="aria-label=${r.name} + ' 的銷售美容師'">
+          <option value="">稍後補填</option>
+          <option th:each="s : ${staff}" th:value="${s.id}" th:text="${s.name}"
+                  th:selected="${r.sellerId != null and r.sellerId == s.id}">小芸</option>
+        </select>
+      </div>
+      <div style="font-size: 12px; color: var(--brown-light, #8a7a6a)">會員第一次買這個商品，銷售美容師可以拿毛利的 20% 獎金；沒選可以先結帳，之後由管理員在零售報表補填。</div>
+    </div>
+  </body>
+</html>

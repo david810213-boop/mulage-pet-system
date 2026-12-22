@@ -21,7 +21,7 @@ public class AppointmentItemResponse {
         res.setAppointmentId(item.getAppointment().getId());
         res.setAppointmentCode(String.format("AP%03d", item.getAppointment().getId()));
         res.setPetName(item.getAppointment().getPetName());
-        res.setItemName(item.getItemName());
+        res.setItemName(item.isReturned() ? item.getItemName() + "（已退貨）" : item.getItemName());
         res.setPrice(item.getPrice());
         res.setPoints(item.getPoints());
         res.setOperatorFilled(item.isOperatorFilled());

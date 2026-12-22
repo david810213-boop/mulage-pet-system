@@ -16,6 +16,45 @@
       .table-scroll table td {
         white-space: nowrap;
       }
+      /* 時段一天有十幾格：縮小格距，名額、物種、按鈕排在同一行，一屏看得到更多時段
+         （全站輸入框預設寬 100%、高 44px，放在表格裡會一個控制項佔一行） */
+      .table-scroll table th {
+        padding: 8px 10px;
+      }
+      .table-scroll table td {
+        padding: 6px 10px;
+      }
+      .table-scroll td form {
+        flex-wrap: nowrap !important;
+      }
+      .table-scroll td input[type="number"],
+      .table-scroll td select {
+        width: auto;
+        min-height: 34px;
+        padding: 4px 8px !important;
+        font-size: 13.5px;
+      }
+      .table-scroll td input[type="number"] {
+        width: 64px !important;
+      }
+      .table-scroll td .btn {
+        padding: 4px 10px !important;
+        min-height: 32px;
+      }
+      .template-dirty td {
+        background: #fdf3dc;
+      }
+      /* 時段多時不用捲到最下面才按得到儲存 */
+      .template-save {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+        background: var(--paper);
+        font-size: 13px;
+      }
     </style>
     <div class="page-wrapper">
       <div th:replace="~{fragments/nav :: nav}"></div>
@@ -342,7 +381,7 @@
             這裡的調整只針對這一天這個時段，不會套用到其他日期。
           </p>
           <div class="table-scroll">
-          <table data-tt>
+          <table data-tt data-tt-limit="0">
             <thead>
               <tr>
                 <th>時段</th>
@@ -457,80 +496,91 @@
             調整只會影響「以後新建立的日期」第一次載入時的初始上限；已經存在的日期
             （已經有人查詢過或預約過的日期）要調整的話，請往上用「這一天各時段名額」
             那張表個別覆寫，不會被這裡的範本回溯改動。
+            可以一次改好多個時段，最後按「儲存全部範本」。
           </p>
-          <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>時段</th>
-                <th>限定物種</th>
-                <th>預設名額上限</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr th:each="t : ${templateSlots}">
-                <td th:text="${#temporals.format(t.slotTime, 'HH:mm')}"></td>
-                <td>
-                  <span th:if="${t.allowedPetType == null}" style="color: var(--brown-light)">不限制</span>
-                  <span th:if="${t.allowedPetType != null and t.allowedPetType.name() == 'DOG'}">🐕 僅限狗</span>
-                  <span th:if="${t.allowedPetType != null and t.allowedPetType.name() == 'CAT'}">🐱 僅限貓</span>
-                </td>
-                <td>
-                  <form
-                    method="post"
-                    action="/appointments/slots-manage/template/update"
-                    style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap"
-                  >
-                    <input type="hidden" name="date" th:value="${date}" />
-                    <input
-                      type="hidden"
-                      name="time"
-                      th:value="${#temporals.format(t.slotTime, 'HH:mm')}"
-                    />
-                    <input
-                      type="number"
-                      name="capacity"
-                      th:value="${t.capacity}"
-                      min="0"
-                      style="width: 70px; padding: 5px 6px"
-                    />
-                    <select name="allowedPetType" style="padding: 5px 6px">
-                      <option value="" th:selected="${t.allowedPetType == null}">不限制</option>
-                      <option value="DOG" th:selected="${t.allowedPetType != null and t.allowedPetType.name() == 'DOG'}">僅限狗</option>
-                      <option value="CAT" th:selected="${t.allowedPetType != null and t.allowedPetType.name() == 'CAT'}">僅限貓</option>
-                    </select>
-                    <button
-                      type="submit"
-                      class="btn btn-outline"
-                      style="padding: 5px 12px; font-size: 12px"
-                    >
-                      儲存
-                    </button>
-                    <button
-                      type="submit"
-                      onclick="
-                        this.closest('form').querySelector(
-                          'input[name=capacity]',
-                        ).value = 0
-                      "
-                      class="btn btn-outline"
-                      style="
-                        padding: 5px 12px;
-                        font-size: 12px;
-                        color: #c62828;
-                        border-color: #c67a5c;
-                      "
-                    >
-                      預設關閉此時段
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          </div>
+          <form method="post" action="/appointments/slots-manage/template" id="templateForm">
+            <input type="hidden" name="date" th:value="${date}" />
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>時段</th>
+                    <th>預設名額上限</th>
+                    <th>限定物種</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="t, st : ${templateSlots}" data-template-row
+                      th:with="time=${#temporals.format(t.slotTime, 'HH:mm')}, pet=${t.allowedPetType != null ? t.allowedPetType.name() : ''}">
+                    <td>
+                      <span th:text="${time}">11:00</span>
+                      <input type="hidden" th:name="|rows[${st.index}].time|" th:value="${time}" />
+                    </td>
+                    <td>
+                      <input type="number" th:name="|rows[${st.index}].capacity|" th:value="${t.capacity}"
+                             th:attr="data-saved=${t.capacity},aria-label=${time} + ' 預設名額上限'"
+                             data-capacity min="0" step="1" required inputmode="numeric" />
+                    </td>
+                    <td>
+                      <select th:name="|rows[${st.index}].allowedPetType|"
+                              th:attr="data-saved=${pet},aria-label=${time} + ' 限定物種'">
+                        <option value="" th:selected="${pet == ''}">不限制</option>
+                        <option value="DOG" th:selected="${pet == 'DOG'}">僅限狗</option>
+                        <option value="CAT" th:selected="${pet == 'CAT'}">僅限貓</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button type="button" data-close-slot class="btn btn-outline"
+                              style="font-size: 12px; color: #c62828; border-color: #c67a5c">
+                        預設關閉
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="template-save">
+              <button type="submit" class="btn btn-primary">儲存全部範本</button>
+              <span id="templateDirty" role="status"></span>
+            </div>
+          </form>
         </div>
       </div>
     </div>
+    <script>
+      (function () {
+        var form = document.getElementById("templateForm");
+        var status = document.getElementById("templateDirty");
+        var rows = Array.prototype.slice.call(form.querySelectorAll("[data-template-row]"));
+        var dirty = 0;
+        function refresh() {
+          dirty = 0;
+          rows.forEach(function (row) {
+            var changed = Array.prototype.some.call(row.querySelectorAll("[data-saved]"), function (field) {
+              return field.value !== field.dataset.saved;
+            });
+            row.classList.toggle("template-dirty", changed);
+            if (changed) dirty++;
+          });
+          status.textContent = dirty ? "有 " + dirty + " 個時段修改還沒儲存" : "";
+        }
+        form.addEventListener("input", refresh);
+        form.addEventListener("change", refresh);
+        form.addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-close-slot]");
+          if (!btn) return;
+          btn.closest("[data-template-row]").querySelector("[data-capacity]").value = 0;
+          refresh();
+        });
+        var submitting = false;
+        form.addEventListener("submit", function () { submitting = true; });
+        window.addEventListener("beforeunload", function (e) {
+          if (dirty && !submitting) e.preventDefault();
+        });
+        // 按上一頁回來時瀏覽器會還原輸入的內容，要重新比對
+        window.addEventListener("pageshow", function () { submitting = false; refresh(); });
+      })();
+    </script>
   </body>
 </html>

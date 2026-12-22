@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +31,39 @@ public class RetailProductService {
     private final MemberTierService memberTierService;
     private final EntityManager entityManager;
 
+    /** 效期在這幾天內（含已過期）就提醒，店家決定的天數。 */
+    public static final int EXPIRY_WARN_DAYS = 90;
+
     public List<RetailProduct> listActive() {
         return retailProductRepository.findByIsDeletedFalseOrderByNameAsc();
+    }
+
+    /** 上架商品中，效期已過或在提醒天數內的，最早到期的排前面。 */
+    public List<RetailProduct> listExpiringSoon(LocalDate today) {
+        LocalDate warnUntil = today.plusDays(EXPIRY_WARN_DAYS);
+        return listActive().stream()
+                .filter(p -> p.getExpiryDate() != null && !p.getExpiryDate().isAfter(warnUntil))
+                .sorted(Comparator.comparing(RetailProduct::getExpiryDate))
+                .toList();
+    }
+
+    /** 效期狀態文字：已過期、快到期，沒有記錄或還很久時回傳 null。 */
+    public static String expiryStatus(LocalDate expiryDate, LocalDate today) {
+        if (expiryDate == null) {
+            return null;
+        }
+        if (expiryDate.isBefore(today)) {
+            return "已過期";
+        }
+        return expiryDate.isAfter(today.plusDays(EXPIRY_WARN_DAYS)) ? null : "快到期";
+    }
+
+    /** 設定或清除效期（null＝清除）。 */
+    @Transactional
+    public void setExpiryDate(Long id, LocalDate expiryDate) {
+        RetailProduct product = getById(id);
+        product.setExpiryDate(expiryDate);
+        retailProductRepository.save(product);
     }
 
     // 成本回填清單，只列出 unitCost 還是 0 的上架商品

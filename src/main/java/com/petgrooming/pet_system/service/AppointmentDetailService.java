@@ -143,7 +143,7 @@ public class AppointmentDetailService {
                                     .itemId(ci.getId())
                                     .groomingItemId(ci.getGroomingItemId())
                                     .dogWeightTier(source != null ? lockableTier(source) : null)
-                                    .name(ci.getItemName())
+                                    .name(ci.isReturned() ? ci.getItemName() + "（已退貨）" : ci.getItemName())
                                     .price(ci.getPrice())
                                     .priceMin(ci.getPriceMin())
                                     .priceMax(ci.getPriceMax())

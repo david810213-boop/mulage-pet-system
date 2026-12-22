@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
+import com.petgrooming.pet_system.dto.SlotTemplateRequest;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
@@ -10,14 +11,17 @@ import com.petgrooming.pet_system.service.ClosedDateService;
 import com.petgrooming.pet_system.service.DefaultSlotCapacityTemplateService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.SlotCapacityService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 /**
  * 時段管理：某一天各時段的名額上限、預設時段容量範本、每週固定公休與指定公休日。
@@ -56,39 +60,37 @@ public class SlotManageMvcController {
         return "appointments/slots-manage";
     }
 
-    // ── POST /appointments/slots-manage/template/update ───────────────────
-    // 店家調整「預設時段容量範本」某個時段的預設名額上限。
-    // 只影響以後新建立的日期的初始值，不會回溯影響已經存在的日期
-    // （已存在的日期要調整的話，用下面既有的「這一天各時段名額」表格覆寫）。
-    // 一併調整這個時段預設限定的物種（空字串＝不限制）。
+    // ── POST /appointments/slots-manage/template ──────────────────────────
+    // 整份「預設時段容量範本」一次儲存。只影響以後新建立的日期的初始值，不會回溯影響已經存在的日期
+    // （已存在的日期要調整的話，用「這一天各時段名額」表格覆寫）。
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
-    @PostMapping("/slots-manage/template/update")
-    public String updateDefaultSlotCapacityTemplate(@RequestParam
-                                     @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
-                                     @RequestParam int capacity,
-                                     @RequestParam(required = false) String allowedPetType,
+    @PostMapping("/slots-manage/template")
+    public String updateSlotTemplate(@Valid @ModelAttribute SlotTemplateRequest form, BindingResult bindingResult,
                                      @RequestParam(required = false)
                                      @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                      RedirectAttributes ra,
                                      @CurrentUser User user) {
-        try {
-            PetType parsedPetType = parsePetTypeOrNull(allowedPetType);
-            defaultSlotCapacityTemplateService.setCapacity(time, capacity, parsedPetType);
-            operationLogService.log(user, "APPOINTMENT", "SET_DEFAULT_SLOT_CAPACITY",
-                    time.toString(), "預設範本調整為 " + capacity + " 位"
-                            + (parsedPetType != null ? "，僅限" + parsedPetType.getDescription() : ""));
-            ra.addFlashAttribute("successMsg",
-                    time + " 的預設時段容量已調整為 " + capacity + " 位"
-                            + (parsedPetType != null ? "，僅限" + parsedPetType.getDescription() + "預約" : "")
-                            + "（往後新的日期會套用這個預設值）");
-        } catch (IllegalArgumentException e) {
-            ra.addFlashAttribute("errorMsg", "調整失敗：" + e.getMessage());
+        String page = "redirect:/appointments/slots-manage" + (date != null ? "?date=" + date : "");
+        if (bindingResult.hasErrors()) {
+            ra.addFlashAttribute("errorMsg", "範本沒有儲存：每個時段的名額都要填 0 以上的整數");
+            return page;
         }
-        return "redirect:/appointments/slots-manage" + (date != null ? "?date=" + date : "");
+        try {
+            List<String> changes = defaultSlotCapacityTemplateService.updateAll(form.getRows());
+            for (String change : changes) {
+                operationLogService.log(user, "APPOINTMENT", "SET_DEFAULT_SLOT_CAPACITY", "預設時段容量範本", change);
+            }
+            ra.addFlashAttribute("successMsg", changes.isEmpty()
+                    ? "預設時段容量範本沒有變動"
+                    : "已儲存預設時段容量範本，共調整 " + changes.size() + " 個時段（往後新的日期會套用）");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("errorMsg", "範本沒有儲存：" + e.getMessage());
+        }
+        return page;
     }
 
     // 時段管理表單裡的物種下拉選單值轉成 PetType，
-    // 空字串／null／不合法值一律當「不限制」，兩個時段管理 POST endpoint 共用。
+    // 空字串／null／不合法值一律當「不限制」。
     private PetType parsePetTypeOrNull(String raw) {
         if (raw == null || raw.isBlank()) return null;
         try {

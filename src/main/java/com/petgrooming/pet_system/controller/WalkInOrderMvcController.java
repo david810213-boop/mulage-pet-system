@@ -9,6 +9,7 @@ import com.petgrooming.pet_system.dto.WalkInOrderResponse;
 import com.petgrooming.pet_system.enums.BankAccountPurpose;
 import com.petgrooming.pet_system.enums.PaymentMethod;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CheckSummaryService;
@@ -22,6 +23,7 @@ import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.PendingOperatorMatrixService;
 import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.WalkInOrderCheckService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
@@ -65,6 +67,7 @@ public class WalkInOrderMvcController {
     private final CheckoutPreviewService checkoutPreviewService; // 儲值金折扣預覽
     private final StoreSettingsService storeSettingsService;
     private final RetailProductService retailProductService;
+    private final RetailSalesService retailSalesService; // 零售商品的銷售美容師
     private final PendingOperatorMatrixService pendingOperatorMatrixService; // 矩陣式待補經手人
     private final GroomingMenuFilter groomingMenuFilter;
 
@@ -90,7 +93,8 @@ public class WalkInOrderMvcController {
                         "id", p.getId(),
                         "name", p.getName(),
                         "price", p.getPrice(),
-                        "stockQuantity", p.getStockQuantity()))
+                        "stockQuantity", p.getStockQuantity(),
+                        "barcode", p.getBarcode() == null ? "" : p.getBarcode()))
                 .toList());
         // 經手人改綁員工帳號，前端下拉選單資料來源（STAFF + ADMIN，店主可能也會親自美容）
         // ⚠️ 絕不能把 User entity 整包丟進頁面（含密碼雜湊），只給 id + 姓名
@@ -233,6 +237,10 @@ public class WalkInOrderMvcController {
             var order = walkInOrderService.getById(id);
             model.addAttribute("order", order);
             model.addAttribute("retailProducts", retailProductService.listActive()); // 加購商品清單
+            model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.WALK_IN, id));
+            model.addAttribute("sellerOptions", userService.operatorOptions());
+            model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
+            shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
             // 僅限既有客戶／適用物種，這隻寵物不符合資格的項目直接從選單濾掉
             boolean isExisting = walkInOrderService.isExistingCustomerPet(id);
             String petType = walkInOrderService.getPetTypeForOrder(id);
@@ -386,9 +394,17 @@ public class WalkInOrderMvcController {
     @PostMapping("/{id}/checkout")
     public String checkout(@PathVariable Long id,
                            @RequestParam PaymentMethod paymentMethod,
-                           @RequestParam(defaultValue = "false") boolean useWalletBalance, RedirectAttributes ra,
+                           @RequestParam(defaultValue = "false") boolean useWalletBalance,
+                           @RequestParam(required = false) List<Long> sellerProductIds,
+                           @RequestParam(required = false) List<String> sellerStaffIds,
+                           @RequestParam(required = false) String shampooFormula,
+                           RedirectAttributes ra,
                            @CurrentUser User user) {
         try {
+            retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
+                operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id, shampooFormula.trim());
+            }
             var result = walkInPaymentService.checkout(id, paymentMethod, useWalletBalance, user.getUsername());
             operationLogService.log(user, "WALKIN", "CHECKOUT", "現場單 #" + result.getId(),
                     result.getPaymentMethodLabel());
@@ -438,6 +454,8 @@ public class WalkInOrderMvcController {
             var orderForCheck = walkInOrderService.getById(id);
             model.addAttribute("order", orderForCheck);
             checkSummaryService.forWalkIn(id).ifPresent(v -> model.addAttribute("checkSummary", v));
+            model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
+            model.addAttribute("shampooHistory", shampooFormulaService.recentForWalkIn(id, 3));
             // 非會員單沒有毛孩檔案，不開放核對照片
             model.addAttribute("photoEnabled", orderForCheck.getMemberUsername() != null
                     && !orderForCheck.getMemberUsername().isBlank());
@@ -445,15 +463,16 @@ public class WalkInOrderMvcController {
             model.addAttribute("errorMsg", e.getMessage());
         }
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
-        firstVisitService.questionForWalkIn(id).ifPresent(q -> model.addAttribute("firstVisitQuestion", q));
-        finalCheckDraftService.findForWalkIn(id).ifPresent(d -> {
+        var draft = finalCheckDraftService.findForWalkIn(id);
+        firstVisitService.questionForWalkIn(id)
+                .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
+        draft.ifPresent(d -> {
             model.addAttribute("draftNote", d.note());
             model.addAttribute("draftShampoo", d.shampooFormula());
             model.addAttribute("draftPhotoUrls", d.photoUrls());
             model.addAttribute("draftPhotoIds", d.photoPublicIds());
             model.addAttribute("draftSavedLabel", d.savedLabel());
         });
-        shampooFormulaService.lastForWalkIn(id).ifPresent(v -> model.addAttribute("lastShampoo", v));
         return "admin/walk-in-order-final-check";
     }
 
@@ -465,10 +484,11 @@ public class WalkInOrderMvcController {
                                   @RequestParam(required = false) String shampooFormula,
                                   @RequestParam(required = false) List<String> photoUrls,
                                   @RequestParam(required = false) List<String> photoPublicIds,
+                                  @ModelAttribute FirstVisitReply firstVisitReply,
                                   RedirectAttributes ra, @CurrentUser User user) {
         try {
             finalCheckDraftService.saveForWalkIn(id, note, shampooFormula, photoUrls, photoPublicIds,
-                    user.getUsername());
+                    firstVisitReply, user.getUsername());
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id, note);
             ra.addFlashAttribute("successMsg", "核對單已保存，家長來接時打開核對頁簽名即可結帳");
             return "redirect:/admin/walk-in-orders";
@@ -504,7 +524,7 @@ public class WalkInOrderMvcController {
                              @ModelAttribute FirstVisitReply firstVisitReply, RedirectAttributes ra,
                              @CurrentUser User user) {
         try {
-            shampooFormulaService.setForWalkIn(id, shampooFormula);
+            shampooFormulaService.keepAtFinalCheckForWalkIn(id, shampooFormula);
             walkInOrderCheckService.finalCheck(id, note, signatureData, user.getUsername(), photoUrls, photoPublicIds,
                     firstVisitReply);
             operationLogService.log(user, "WALKIN", "FINAL_CHECK", "現場單 #" + id, note);

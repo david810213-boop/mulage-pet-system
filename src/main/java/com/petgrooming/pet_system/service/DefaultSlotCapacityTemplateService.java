@@ -1,6 +1,7 @@
 package com.petgrooming.pet_system.service;
 
 import com.petgrooming.pet_system.config.BusinessHours;
+import com.petgrooming.pet_system.dto.SlotTemplateRequest;
 import com.petgrooming.pet_system.dto.StoreInfo;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AppointmentException;
@@ -12,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 預設時段容量範本管理。
@@ -85,6 +88,33 @@ public class DefaultSlotCapacityTemplateService {
             result.add(row);
         }
         return result;
+    }
+
+    /**
+     * 整份範本一次儲存：有任何一個時段不合法就整份不存，避免只改到一半。
+     *
+     * @return 有變動的時段說明（改前與改後），寫操作紀錄用
+     */
+    @Transactional
+    public List<String> updateAll(List<SlotTemplateRequest.Row> rows) {
+        Set<LocalTime> openTimes = new HashSet<>(generateStandardSlotTimes());
+        List<String> changes = new ArrayList<>();
+        for (SlotTemplateRequest.Row row : rows) {
+            if (!openTimes.contains(row.getTime())) {
+                throw new AppointmentException(row.getTime() + " 不在營業時間內，請重新整理頁面後再試");
+            }
+            String before = describe(getCapacity(row.getTime()), getAllowedPetType(row.getTime()));
+            String after = describe(row.getCapacity(), row.getAllowedPetType());
+            if (!before.equals(after)) {
+                setCapacity(row.getTime(), row.getCapacity(), row.getAllowedPetType());
+                changes.add(row.getTime() + "：" + before + " → " + after);
+            }
+        }
+        return changes;
+    }
+
+    private static String describe(int capacity, PetType allowedPetType) {
+        return capacity + " 位" + (allowedPetType != null ? "，僅限" + allowedPetType.getDescription() : "");
     }
 
     /**
