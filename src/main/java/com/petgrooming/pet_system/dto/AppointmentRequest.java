@@ -1,7 +1,6 @@
 package com.petgrooming.pet_system.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -26,8 +25,7 @@ public class AppointmentRequest {
     @Schema(description = "負責美容的員工 id（選填，由店家後台指派；結帳後自動計算績效用）")
     private Long staffId;
 
-    @Schema(description = "定型化契約簽名：簽名板產生的手寫簽名圖片（base64 PNG data URL）")
-    @NotBlank(message = "請詳閱定型化契約，並在簽名板上親筆簽名後再送出預約")
+    @Schema(description = "定型化契約簽名：簽名板產生的手寫簽名圖片（base64 PNG data URL）；顧客自己預約必填，員工代客預約不用")
     private String contractSignatureData;
 
     @Schema(description = "畫面上給顧客閱讀的契約版本；店家剛更新契約時會擋下來，請顧客重新閱讀")
