@@ -90,10 +90,14 @@
               <input
                 type="text"
                 name="breed"
+                id="breedInput"
+                list="breedList"
+                autocomplete="off"
                 th:value="${petRequest?.breed}"
                 placeholder="例如：柴犬、貴賓、英短"
                 required
               />
+              <datalist id="breedList"></datalist>
             </div>
 
             <!-- 體重 + 年齡 -->
@@ -153,7 +157,7 @@
             <!-- 毛長 -->
             <div class="field">
               <label>毛髮長度 <span style="color: #e53935">*</span></label>
-              <select name="coatType" required>
+              <select name="coatType" id="coatSelect" required>
                 <option value="" disabled selected>請選擇毛長</option>
                 <option
                   th:each="c : ${coatTypes}"
@@ -357,6 +361,48 @@
         text.textContent = `體型：${sizeLabel}　→　預約時自動帶入：洗澡（${bathCode}）＋ 吹毛（${blowCode}）`;
         hint.style.display = "block";
       }
+    </script>
+    <script>
+      // 店家使用品種價目表時：品種列出表上的名稱當建議，毛長選項依品種更換（例如短捲毛、長捲毛）
+      (function () {
+        var breed = document.getElementById("breedInput");
+        var coat = document.getElementById("coatSelect");
+        function petType() {
+          var field = document.querySelector('input[name="petType"]:checked, select[name="petType"]');
+          return field ? field.value : "";
+        }
+        function getJson(url) {
+          return fetch(url).then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          });
+        }
+        function loadBreeds() {
+          var type = petType();
+          if (type !== "DOG" && type !== "CAT") return;
+          getJson("/api/pets/breeds?petType=" + type).then(function (names) {
+            document.getElementById("breedList").replaceChildren.apply(document.getElementById("breedList"),
+              names.map(function (name) { return new Option("", name); }));
+          }).catch(function () { /* 沒有建議清單仍可自己輸入 */ });
+        }
+        function loadCoats() {
+          if (petType() === "CAT") return;
+          var asked = breed.value;
+          getJson("/api/pets/coat-options?breed=" + encodeURIComponent(asked)).then(function (options) {
+            if (breed.value !== asked) return;
+            var chosen = coat.value;
+            coat.length = 1;
+            options.forEach(function (o) { coat.add(new Option(o.label, o.value)); });
+            coat.value = options.some(function (o) { return o.value === chosen; }) ? chosen : "";
+          }).catch(function () { /* 保留原本的選項 */ });
+        }
+        breed.addEventListener("change", loadCoats);
+        document.querySelectorAll('[name="petType"]').forEach(function (field) {
+          field.addEventListener("change", function () { loadBreeds(); loadCoats(); });
+        });
+        loadBreeds();
+        loadCoats();
+      })();
     </script>
   </body>
 </html>

@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.controller;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.dto.BreedGroupView;
+import com.petgrooming.pet_system.dto.CoatOption;
 import com.petgrooming.pet_system.dto.PetRequest;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.PetType;
@@ -11,6 +12,7 @@ import com.petgrooming.pet_system.exception.PetException;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PetDiscountStatusService;
 import com.petgrooming.pet_system.service.PetService;
+import com.petgrooming.pet_system.service.CoatOptionService;
 import com.petgrooming.pet_system.service.PriceSheetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ public class PetController {
 
     private final PetService petService;
     private final PriceSheetService priceSheetService; // 品種建議清單
+    private final CoatOptionService coatOptionService; // 毛長選單
     private final OperationLogService operationLogService;
     private final PetDiscountStatusService petDiscountStatusService; // 寵物折扣狀態查詢
 
@@ -81,6 +84,12 @@ public class PetController {
     @GetMapping("/api/pets/breeds")
     public List<String> listBreeds(@RequestParam PetType petType) {
         return priceSheetService.breedNames(petType);
+    }
+
+    /** 新增狗狗時的毛長選項，捲毛犬種是短捲毛、長捲毛。 */
+    @GetMapping("/api/pets/coat-options")
+    public List<CoatOption> listCoatOptions(@RequestParam(defaultValue = "") String breed) {
+        return coatOptionService.optionsFor(breed);
     }
 
     /** 品種選單分組：一張價目表一組（例如「短毛貓」底下列暹羅、孟加拉…）；沒有使用價目表時是空的。 */

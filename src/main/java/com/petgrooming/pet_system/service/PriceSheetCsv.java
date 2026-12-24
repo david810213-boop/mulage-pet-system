@@ -21,7 +21,7 @@ import java.util.TreeSet;
 public final class PriceSheetCsv {
 
     public static final List<String> HEADER = List.of("物種", "價目表", "適用品種", "服務", "種類", "毛長",
-            "體重上限", "價格", "最高價", "線上預約", "會員折扣", "服務說明");
+            "體重上限", "價格", "最高價", "線上預約", "會員折扣", "服務說明", "捲毛分界公分", "選單分類");
 
     private static final String ALL_BREEDS = "全部";
     private static final String BREED_SEPARATOR = "、";
@@ -53,7 +53,7 @@ public final class PriceSheetCsv {
                 sheet.allBreeds() ? ALL_BREEDS : String.join(BREED_SEPARATOR, sheet.breeds()),
                 service.name(), service.kind().getLabel(), service.coat() == null ? "" : service.coat().getLabel(),
                 row.maxKg(), cell.price(), cell.priceMax(),
-                service.bookable() ? YES : NO, service.memberDiscount() ? YES : NO, service.description());
+                service.bookable() ? YES : NO, service.memberDiscount() ? YES : NO, service.description(), sheet.curlySplitCm(), sheet.category());
     }
 
     // ── 匯入 ─────────────────────────────────────────────────────────────
@@ -72,7 +72,9 @@ public final class PriceSheetCsv {
             try {
                 PetType petType = petType(col(cols, 0));
                 String name = required(cols, 1);
-                drafts.computeIfAbsent(petType + "|" + name, key -> new Draft(petType, name, col(cols, 2))).add(cols);
+                drafts.computeIfAbsent(petType + "|" + name, key -> new Draft(petType, name, col(cols, 2),
+                        col(cols, 12).isEmpty() ? null : price(col(cols, 12), HEADER.get(12)),
+                        col(cols, 13).isEmpty() ? null : col(cols, 13))).add(cols);
             } catch (GroomingItemException e) {
                 throw new GroomingItemException("第 " + (i + 1) + " 列：" + e.getMessage());
             }
@@ -89,14 +91,18 @@ public final class PriceSheetCsv {
         private final PetType petType;
         private final String name;
         private final String breeds;
+        private final Integer curlySplitCm;
+        private final String category;
         private final Map<String, Service> services = new LinkedHashMap<>();
         private final TreeSet<Double> limits = new TreeSet<>(Comparator.nullsLast(Comparator.naturalOrder()));
         private final Map<String, Cell> cells = new HashMap<>();
 
-        private Draft(PetType petType, String name, String breeds) {
+        private Draft(PetType petType, String name, String breeds, Integer curlySplitCm, String category) {
             this.petType = petType;
             this.name = name;
             this.breeds = breeds;
+            this.curlySplitCm = curlySplitCm;
+            this.category = category;
         }
 
         private void add(List<String> cols) {
@@ -118,7 +124,7 @@ public final class PriceSheetCsv {
             boolean all = ALL_BREEDS.equals(breeds);
             return new PriceSheetForm(petType, name, all, all ? List.of()
                     : Arrays.stream(breeds.split("[、;；]")).map(String::trim).filter(breed -> !breed.isEmpty()).toList(),
-                    List.copyOf(services.values()), rows);
+                    List.copyOf(services.values()), rows, curlySplitCm, category);
         }
     }
 

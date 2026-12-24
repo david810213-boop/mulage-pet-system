@@ -925,10 +925,10 @@
                         "
                       >
                         <option
-                          th:each="c : ${coatTypes}"
-                          th:value="${c}"
+                          th:each="c : ${p.coatOptions}"
+                          th:value="${c.value}"
                           th:text="${c.label}"
-                          th:selected="${c == p.coatType}"
+                          th:selected="${c.value == p.coatType}"
                         ></option>
                       </select>
                       <button

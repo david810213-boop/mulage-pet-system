@@ -66,6 +66,8 @@
             </button>
           </div>
 
+          <th:block th:replace="~{fragments/coat-switch :: switcher(${pet})}"></th:block>
+
           <form method="post" th:action="@{/appointments/{id}/checkin-order(id=${appointment.id})}">
             <div class="card" style="margin-bottom: 1rem">
               <h3 style="font-size: 15px; color: var(--brown-dark); margin-bottom: 12px">

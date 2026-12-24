@@ -39,6 +39,8 @@
     <button type="button" id="unlockBtn">解鎖重新報價</button>
   </div>
 
+  <th:block th:replace="~{fragments/coat-switch :: switcher(${pet})}"></th:block>
+
   <form method="post" id="checkinForm" th:action="@{/m/appointments/{id}/checkin(id=${a.id})}">
     <div class="section-h">
       <h2>本次服務項目</h2>

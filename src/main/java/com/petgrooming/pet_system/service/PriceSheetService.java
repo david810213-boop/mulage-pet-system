@@ -71,20 +71,22 @@ public class PriceSheetService {
     }
 
     /**
-     * 價目表的品種依表分組，給貓咪的品種選單用（例如「短毛貓：暹羅、孟加拉…」）；
+     * 價目表的品種依選單分類分組，沒填分類的一張表一組，給新增毛孩的品種選單用（例如「短毛貓：暹羅、孟加拉…」）；
      * 不分品種的表不列，同一個品種出現在多張表時只放在第一張。
      */
     @Transactional(readOnly = true)
     public List<BreedGroupView> breedGroups(PetType petType) {
         Set<String> seen = new HashSet<>();
-        List<BreedGroupView> groups = new ArrayList<>();
+        Map<String, List<String>> groups = new LinkedHashMap<>();
         for (PriceSheet sheet : priceSheetRepository.findByPetTypeOrderBySortOrderAscIdAsc(petType)) {
             List<String> breeds = sheet.getBreeds().stream().filter(seen::add).toList();
             if (!sheet.isAllBreeds() && !breeds.isEmpty()) {
-                groups.add(new BreedGroupView(sheet.getName(), breeds));
+                groups.computeIfAbsent(sheet.getCategory() == null ? sheet.getName() : sheet.getCategory(),
+                        key -> new ArrayList<>()).addAll(breeds);
             }
         }
-        return groups;
+        return groups.entrySet().stream()
+                .map(group -> new BreedGroupView(group.getKey(), List.copyOf(group.getValue()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -119,14 +121,49 @@ public class PriceSheetService {
         return describeChanges(prices(before), prices(form));
     }
 
-    /** 匯入：同物種、同名稱的價目表整張換成新的內容，其他價目表不動；有任何錯誤就全部不存。 */
+    /** 匯入了幾張，以及因為檔案裡沒有而移除的價目表名稱。 */
+    public record ImportResult(int count, List<String> removed) {
+    }
+
+    /**
+     * 匯入：同物種、同名稱的價目表整張換成新的內容；有任何錯誤就全部不存。
+     *
+     * @param replaceAll 換成整份新的價目表：檔案裡出現的物種，原有但檔案沒有的表一起移除。
+     *                   不分品種的表（依體重的加購）不會移除，品種價目表的檔案通常不含這些
+     */
     @Transactional
-    public int importCsv(MultipartFile file, String username) throws IOException {
+    public ImportResult importCsv(MultipartFile file, boolean replaceAll, String username) throws IOException {
         CsvImportFileReader.Parsed parsed = CsvImportFileReader.read(file);
         if (parsed.isLenientFallback()) {
             throw new GroomingItemException("看不懂這個檔案的文字編碼，請用 Excel 另存成「CSV UTF-8」再匯入");
         }
-        return importAll(PriceSheetCsv.parse(parsed.lines()), username);
+        List<PriceSheetForm> forms = PriceSheetCsv.parse(parsed.lines());
+        List<String> removed = replaceAll ? removeMissing(forms) : List.of();
+        int count = importAll(forms, username);
+        if (replaceAll) {
+            sortLikeFile(forms);
+        }
+        return new ImportResult(count, removed);
+    }
+
+    private List<String> removeMissing(List<PriceSheetForm> forms) {
+        Set<PetType> types = forms.stream().map(PriceSheetForm::petType).collect(Collectors.toSet());
+        Set<String> kept = forms.stream().map(form -> form.petType() + "|" + form.name().trim())
+                .collect(Collectors.toSet());
+        List<PriceSheet> missing = priceSheetRepository.findAllByOrderByPetTypeDescSortOrderAscIdAsc().stream()
+                .filter(sheet -> types.contains(sheet.getPetType()) && !sheet.isAllBreeds()
+                        && !kept.contains(sheet.getPetType() + "|" + sheet.getName())).toList();
+        missing.forEach(sheet -> delete(sheet.getId()));
+        return missing.stream().map(PriceSheet::getName).toList();
+    }
+
+    /** 品種選單照檔案的順序排。 */
+    private void sortLikeFile(List<PriceSheetForm> forms) {
+        for (int i = 0; i < forms.size(); i++) {
+            int order = i + 1;
+            priceSheetRepository.findByPetTypeAndName(forms.get(i).petType(), forms.get(i).name().trim())
+                    .ifPresent(sheet -> sheet.setSortOrder(order));
+        }
     }
 
     private int importAll(List<PriceSheetForm> forms, String username) {
@@ -173,6 +210,8 @@ public class PriceSheetService {
         if (!form.allBreeds()) {
             sheet.getBreeds().addAll(form.breeds().stream().map(String::trim).distinct().toList());
         }
+        sheet.setCurlySplitCm(form.petType() == PetType.DOG ? form.curlySplitCm() : null);
+        sheet.setCategory(form.category() == null || form.category().isBlank() ? null : form.category().trim());
         sheet.setUpdatedAt(LocalDateTime.now());
         sheet.setUpdatedBy(username);
         PriceSheet saved = priceSheetRepository.save(sheet);
@@ -370,7 +409,7 @@ public class PriceSheetService {
             details.add(scope);
         }
         if (key.coat() != null) {
-            details.add(key.coat().getLabel());
+            details.add(key.coat().labelFor(sheet.getCurlySplitCm() != null));
         }
         return details.isEmpty() ? key.serviceName() : key.serviceName() + "（" + String.join("・", details) + "）";
     }
@@ -459,7 +498,8 @@ public class PriceSheetService {
                 .map(column -> Objects.requireNonNullElse(cells.get(column + '|' + limit), new Cell(null, null)))
                 .toList())).toList();
         return new PriceSheetForm(sheet.getPetType(), sheet.getName(), sheet.isAllBreeds(),
-                List.copyOf(sheet.getBreeds()), List.copyOf(services.values()), rows);
+                List.copyOf(sheet.getBreeds()), List.copyOf(services.values()), rows,
+                sheet.getCurlySplitCm(), sheet.getCategory());
     }
 
     private static String columnKey(String serviceName, CoatType coat) {

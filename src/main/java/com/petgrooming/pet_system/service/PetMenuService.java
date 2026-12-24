@@ -78,7 +78,7 @@ public class PetMenuService {
         Set<String> priced = new HashSet<>();
         Set<Long> matched = new HashSet<>();
         for (GroomingItem item : sameSpecies) {
-            if (sheetIds.contains(item.getPriceSheetId()) && matches(pet, item)) {
+            if (sheetIds.contains(item.getPriceSheetId()) && matches(pet, item, sheets.get(item.getPriceSheetId()))) {
                 matched.add(item.getId());
                 priced.add(item.getServiceName());
             }
@@ -90,20 +90,21 @@ public class PetMenuService {
                 .map(GroomingItem::getId).toList(), false);
     }
 
-    private static boolean matches(Pet pet, GroomingItem item) {
+    private static boolean matches(Pet pet, GroomingItem item, PriceSheet sheet) {
         return (item.getMinWeightKg() == null || pet.getWeight() > item.getMinWeightKg())
                 && (item.getMaxWeightKg() == null || pet.getWeight() <= item.getMaxWeightKg())
-                && coatMatches(pet, item);
+                && coatMatches(pet, item, sheet);
     }
 
-    /** 毛長還沒定義時兩種都列出來，讓店員自己判斷，不誤擋。 */
-    private static boolean coatMatches(Pet pet, GroomingItem item) {
+    /** 毛長還沒定義時兩種都列出來，讓店員自己判斷，不誤擋；捲毛犬種沒有中長毛，選了也當作還沒定義。 */
+    private static boolean coatMatches(Pet pet, GroomingItem item, PriceSheet sheet) {
         return item.getDogCoatLength() == null || pet.getPetType() != PetType.DOG
                 || pet.getCoatType() == null || pet.getCoatType() == CoatType.UNDEFINED
+                || pet.getCoatType() == CoatType.MEDIUM && sheet.getCurlySplitCm() != null
                 || pet.getCoatType() == item.getDogCoatLength();
     }
 
-    private static boolean hasBreed(PriceSheet sheet, String breed) {
+    static boolean hasBreed(PriceSheet sheet, String breed) {
         String wanted = normalize(breed);
         return !wanted.isEmpty() && sheet.getBreeds().stream().map(PetMenuService::normalize).anyMatch(wanted::equals);
     }

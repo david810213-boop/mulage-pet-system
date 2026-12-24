@@ -28,6 +28,9 @@ public class PetResponse {
     private String sizeCategoryLabel;           // 體型中文顯示
     private CoatType coatType;                  // 毛長
     private String coatTypeLabel;                // 毛長中文
+    // 員工頁面的毛長選單（CoatOptionService 依品種決定）；不是狗時是空的
+    @JsonIgnore
+    private List<CoatOption> coatOptions = List.of();
     // 菜單簡化——貓咪毛髮分類（單層毛/雙層毛/長毛），依品種自動判斷，
     // LIFF 預約頁靠這個欄位篩選對應的套餐選單。狗/特殊貓種是 null。
     private CatCoatCategory catCoatCategory;

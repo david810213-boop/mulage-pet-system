@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.GroomingItem;
 
@@ -29,6 +30,9 @@ public interface GroomingItemRepository extends JpaRepository<GroomingItem, Long
 
     // 品種價目表的格子與現場評估項目
     List<GroomingItem> findByIsDeletedFalseAndServiceNameIsNotNull();
+
+    /** 價目表有沒有用到這種毛長。 */
+    boolean existsByIsDeletedFalseAndPriceSheetIdIsNotNullAndDogCoatLength(CoatType dogCoatLength);
 
     List<GroomingItem> findByPriceSheetId(Long priceSheetId);
 

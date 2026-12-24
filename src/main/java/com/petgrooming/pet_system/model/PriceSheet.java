@@ -20,6 +20,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * 品種價目表：適用哪些品種。表裡每一格（服務 × 體重級距）是一筆 GroomingItem，
@@ -51,8 +52,17 @@ public class PriceSheet {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "price_sheet_breeds", joinColumns = @JoinColumn(name = "price_sheet_id"))
     @OrderColumn(name = "position")
+    @BatchSize(size = 100)
     @Column(name = "breed", nullable = false, length = 40)
     private List<String> breeds = new ArrayList<>();
+
+    /** 捲毛犬種：毛長幾公分以下算短捲毛，超過算長捲毛；不是捲毛犬種時是 null。 */
+    @Column(name = "curly_split_cm")
+    private Integer curlySplitCm;
+
+    /** 新增毛孩的品種選單把同一個分類的價目表放在一起，例如「長毛犬種」；沒填就用價目表名稱當分類。 */
+    @Column(length = 20)
+    private String category;
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;

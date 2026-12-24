@@ -320,11 +320,13 @@
 
       <div class="field">
         <label>毛孩品種 <span class="req">*</span></label>
-        <input type="text" id="breed" list="dogBreeds" placeholder="例如：柴犬、貴賓" autocomplete="off" />
-        <datalist id="dogBreeds"></datalist>
-        <div class="hint" id="breedDogHint" style="display: none; margin-top: 4px">
-          請盡量從建議清單選擇品種，預約時才會顯示對應的價格
-        </div>
+        <!-- 店家有品種價目表時用選單，選「其他」才自己輸入；沒有價目表時只有文字欄位 -->
+        <select id="breedDogSelect" aria-label="狗狗品種" style="display: none; width: 100%">
+          <option value="">請選擇狗狗品種</option>
+          <option value="__OTHER__">找不到我的狗狗品種（其他）</option>
+        </select>
+        <input type="text" id="breed" aria-label="品種名稱" placeholder="例如：柴犬、貴賓" autocomplete="off" />
+        <div class="hint" id="breedDogHint" style="display: none; margin-top: 4px"></div>
         <select id="breedCatSelect" style="display: none; width: 100%">
           <option value="">請選擇貓咪品種</option>
           <option value="__OTHER__">找不到我的貓咪品種（其他特殊貓種）</option>
@@ -590,7 +592,13 @@
             }
             if (matched) select.classList.add("prefilled");
           } else {
-            markFilled("breed", pet.breed);
+            await loadDogBreedOptions();
+            const select = document.getElementById("breedDogSelect");
+            const matched = Array.from(select.options).some((o) => o.value === pet.breed);
+            select.value = matched ? pet.breed : "__OTHER__";
+            if (matched) select.classList.add("prefilled");
+            else markFilled("breed", pet.breed);
+            showDogBreedFields();
           }
 
           // 原本這裡只有分離焦慮這一個欄位有預先帶入，
@@ -703,22 +711,28 @@
         // 店家依品種定價時，品種照價目表分組（例如「短毛貓」底下列暹羅、孟加拉），選表上的品種才找得到價格
         const groups = await fetchJson("/api/pets/breed-groups?petType=CAT");
         if (groups.length) {
-          groups.forEach((g) => {
-            const group = document.createElement("optgroup");
-            group.label = g.name;
-            g.breeds.forEach((name) => {
-              const opt = document.createElement("option");
-              opt.value = name;
-              opt.textContent = name;
-              group.appendChild(opt);
-            });
-            select.insertBefore(group, otherOption);
-          });
+          addBreedGroups(select, groups);
           document.getElementById("breedCatHint").textContent = "選好品種與體重後，預約時只會顯示這隻貓咪的價格";
           return;
         }
         const breeds = await fetchJson("/api/pets/cat-breeds");
         breeds.forEach((b) => addOption(b.breedName, `${b.breedName}（${b.coatCategoryLabel}）`));
+      }
+
+      // 把分好組的品種插在「其他」前面
+      function addBreedGroups(select, groups) {
+        const otherOption = select.querySelector('option[value="__OTHER__"]');
+        groups.forEach((g) => {
+          const group = document.createElement("optgroup");
+          group.label = g.name;
+          g.breeds.forEach((name) => {
+            const opt = document.createElement("option");
+            opt.value = name;
+            opt.textContent = name;
+            group.appendChild(opt);
+          });
+          select.insertBefore(group, otherOption);
+        });
       }
 
       // 查詢失敗時丟出錯誤，讓呼叫的地方可以下次再試
@@ -728,19 +742,6 @@
         const data = await res.json();
         if (!Array.isArray(data)) throw new Error(url + " 回傳的不是清單");
         return data;
-      }
-
-      // 店家品種價目表上的品種；沒有使用價目表，或查詢失敗時是空的
-      async function fetchPricedBreeds(petType) {
-        await tokenReady;
-        try {
-          const res = await fetch("/api/pets/breeds?petType=" + petType, {
-            headers: { Authorization: "Bearer " + jwtToken },
-          });
-          return res.ok ? await res.json() : [];
-        } catch (e) {
-          return [];
-        }
       }
 
       // 幾公斤算大型由店家設定；查不到時不顯示說明，不影響新增毛孩
@@ -757,35 +758,56 @@
         }
       }
 
-      let dogBreedsLoaded = false;
+      let dogBreedLoading = null;
+      let dogHasGroups = false; // 店家有沒有狗的品種價目表
 
-      async function loadDogBreedSuggestions() {
-        if (dogBreedsLoaded) return;
-        dogBreedsLoaded = true;
-        const breeds = await fetchPricedBreeds("DOG");
-        const list = document.getElementById("dogBreeds");
-        breeds.forEach((name) => {
-          const opt = document.createElement("option");
-          opt.value = name;
-          list.appendChild(opt);
-        });
-        document.getElementById("breedDogHint").style.display =
-          breeds.length && formData.petType !== "CAT" ? "block" : "none";
+      // 跟貓咪一樣只載入一次；載入失敗時維持文字欄位，下次選「狗」再試
+      function loadDogBreedOptions() {
+        if (!dogBreedLoading) {
+          dogBreedLoading = (async () => {
+            await tokenReady;
+            const groups = await fetchJson("/api/pets/breed-groups?petType=DOG");
+            addBreedGroups(document.getElementById("breedDogSelect"), groups);
+            dogHasGroups = groups.length > 0;
+            showDogBreedFields();
+          })().catch((e) => {
+            console.error("載入狗狗品種清單失敗", e);
+            dogBreedLoading = null;
+          });
+        }
+        return dogBreedLoading;
+      }
+
+      function showDogBreedFields() {
+        const useSelect = dogHasGroups && formData.petType !== "CAT" && formData.petType !== "OTHER";
+        const select = document.getElementById("breedDogSelect");
+        const typing = formData.petType !== "CAT" && (!useSelect || select.value === "__OTHER__");
+        select.style.display = useSelect ? "block" : "none";
+        const input = document.getElementById("breed");
+        input.style.display = typing ? "block" : "none";
+        input.style.marginTop = useSelect ? "8px" : "";
+        input.placeholder = useSelect ? "請輸入實際品種名稱" : "例如：柴犬、貴賓";
+        const hint = document.getElementById("breedDogHint");
+        hint.style.display = useSelect ? "block" : "none";
+        hint.textContent = select.value === "__OTHER__"
+          ? "不在選單上的品種，價格由店員到店後評估"
+          : "選好品種與體重後，預約時只會顯示這隻狗狗的價格";
       }
 
       function onPetTypeChanged() {
         const isCat = formData.petType === "CAT";
-        document.getElementById("breed").style.display = isCat ? "none" : "block";
         document.getElementById("breedCatSelect").style.display = isCat ? "block" : "none";
         document.getElementById("breedCatHint").style.display = isCat ? "block" : "none";
         document.getElementById("breedCatOther").style.display = "none";
+        showDogBreedFields();
         if (isCat) {
-          document.getElementById("breedDogHint").style.display = "none";
           loadCatBreedOptions();
         } else {
-          loadDogBreedSuggestions();
+          loadDogBreedOptions();
         }
       }
+
+      document.getElementById("breedDogSelect").addEventListener("change", showDogBreedFields);
 
       document
         .getElementById("breedCatSelect")
@@ -828,7 +850,11 @@
               ? document.getElementById("breedCatOther").value.trim()
               : catSelectVal;
         } else {
-          breed = document.getElementById("breed").value.trim();
+          const dogSelect = document.getElementById("breedDogSelect");
+          breed =
+            dogSelect.style.display === "none" || dogSelect.value === "__OTHER__"
+              ? document.getElementById("breed").value.trim()
+              : dogSelect.value;
         }
         const weight = parseFloat(document.getElementById("weight").value);
         const age = parseFloat(document.getElementById("age").value); // 允許小數年齡
@@ -843,7 +869,7 @@
           return;
         }
         if (!breed) {
-          showToast("請填寫品種", "error");
+          showToast("請選擇或填寫品種", "error");
           return;
         }
         if (!weight || weight <= 0) {

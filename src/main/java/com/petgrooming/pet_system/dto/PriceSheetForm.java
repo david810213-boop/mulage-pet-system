@@ -28,9 +28,21 @@ public record PriceSheetForm(
         @NotEmpty(message = "請至少設定一項服務") @Size(max = 12, message = "一張價目表最多 12 項服務")
         List<@Valid @NotNull Service> services,
         @NotEmpty(message = "請至少設定一個體重級距") @Size(max = 15, message = "一張價目表最多 15 個體重級距")
-        List<@Valid @NotNull Row> rows) {
+        List<@Valid @NotNull Row> rows,
+        @Schema(description = "捲毛犬種：毛長幾公分以下算短捲毛；不是捲毛犬種時是 null")
+        @Min(value = 1, message = "捲毛分界要填 1 到 30 公分") @Max(value = 30, message = "捲毛分界要填 1 到 30 公分")
+        Integer curlySplitCm,
+        @Schema(description = "品種選單的分類，例如「長毛犬種」；沒填就用價目表名稱")
+        @Size(max = 20, message = "選單分類最多 20 個字")
+        @Pattern(regexp = PriceSheetForm.NO_CONTROL, message = "選單分類不能換行") String category) {
 
     static final String NO_CONTROL = "\\P{Cntrl}*";
+
+    /** 不是捲毛犬種、沒有選單分類的價目表。 */
+    public PriceSheetForm(PetType petType, String name, boolean allBreeds, List<String> breeds,
+                          List<Service> services, List<Row> rows) {
+        this(petType, name, allBreeds, breeds, services, rows, null, null);
+    }
 
     /** 一欄：一項服務，可以再限定毛長（例如短毛、長毛價格不同）。 */
     public record Service(

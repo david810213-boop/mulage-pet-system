@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.petgrooming.pet_system.dto.BreedGroupView;
 import com.petgrooming.pet_system.dto.PetRequest;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.dto.PriceSheetSummary;
@@ -35,6 +36,7 @@ import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.support.WebLogin;
 import com.petgrooming.pet_system.utils.JwtUtils;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,6 +134,32 @@ class PriceSheetPageTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
                         "狗,匯入測試,頁面測試犬、頁面測試犬二,頁面測試洗澡,洗澡,,5.0,500,600,是,否,含剪指甲")));
+    }
+
+    /** 整份換新：檔案沒有的同物種價目表移除，不分品種的加購表保留；品種選單依分類分組、照檔案順序。 */
+    @Test
+    void replaceAllRemovesSheetsMissingFromTheFile() throws Exception {
+        send(post(API), SHEET.formatted("舊價目表", 500)).andExpect(status().isCreated());
+        send(post(API), SHEET.formatted("加購", 300).replace("\"allBreeds\":false,\"breeds\":[\"頁面測試犬\"]",
+                "\"allBreeds\":true,\"breeds\":[]").replace("頁面測試洗澡", "頁面測試加購")).andExpect(status().isCreated());
+        String csv = String.join(",", PriceSheetCsv.HEADER) + "\r\n"
+                + "狗,乙犬,乙犬,頁面測試洗澡,洗澡,,5,700,,是,是,,,長毛犬種\r\n"
+                + "狗,甲犬,頁面測試犬,頁面測試洗澡,洗澡,,5,600,,是,是,,,長毛犬種\r\n";
+        MockMultipartFile file = new MockMultipartFile("file", "a.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        mvc.perform(multipart(API + "/import").file(file)
+                        .cookie(WebLogin.cookie(jwtUtils, admin)).header("X-CSRF-Token", WebLogin.CSRF))
+                .andExpect(status().isConflict());
+        mvc.perform(multipart(API + "/import").file(file).param("replaceAll", "true")
+                        .cookie(WebLogin.cookie(jwtUtils, admin)).header("X-CSRF-Token", WebLogin.CSRF))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(2))
+                .andExpect(jsonPath("$.removed[0]").value("舊價目表"));
+
+        assertThat(priceSheetService.list()).extracting(PriceSheetSummary::name)
+                .containsExactlyInAnyOrder("乙犬", "甲犬", "加購");
+        assertThat(priceSheetService.breedGroups(PetType.DOG))
+                .containsExactly(new BreedGroupView("長毛犬種", List.of("乙犬", "頁面測試犬")));
     }
 
     @Test
