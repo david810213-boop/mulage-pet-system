@@ -115,7 +115,7 @@ class CoatOptionPageTest extends IntegrationTestBase {
         sheetId = priceSheetService.create(new PriceSheetForm(PetType.DOG, "捲毛分界", false, List.of(CURLY),
                 List.of(new Service("測試捲毛洗", ServiceKind.BATH, CoatType.SHORT, true, true, null),
                         new Service("測試捲毛洗", ServiceKind.BATH, CoatType.LONG, true, true, null)),
-                List.of(new Row(5.0, List.of(new Cell(500, null), new Cell(600, null)))), 3), "tester").getId();
+                List.of(new Row(5.0, List.of(new Cell(500, null), new Cell(600, null)))), 3, null), "tester").getId();
     }
 
     private PetResponse curlyDog(User owner) {

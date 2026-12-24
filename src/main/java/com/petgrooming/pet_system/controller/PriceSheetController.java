@@ -7,9 +7,12 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PriceSheetService;
+import com.petgrooming.pet_system.service.PriceSheetService.ImportResult;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.List;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -38,7 +41,7 @@ public class PriceSheetController {
     public record SavedResponse(Long id) {
     }
 
-    public record ImportResponse(int count) {
+    public record ImportResponse(int count, List<String> removed) {
     }
 
     @RequireRole(UserRole.ADMIN)
@@ -73,12 +76,17 @@ public class PriceSheetController {
         operationLogService.log(user, LOG_CATEGORY, "DELETE_PRICE_SHEET", name, null);
     }
 
-    /** 匯入 CSV：檔案裡有的價目表整張換成新的內容，其他不動；任何一列有問題就全部不匯入。 */
+    /** 匯入 CSV：檔案裡有的價目表整張換成新的內容，其他不動，replaceAll 時移除檔案裡沒有的；任何一列有問題就全部不匯入。 */
     @RequireRole(UserRole.ADMIN)
     @PostMapping("/import")
-    public ImportResponse importCsv(@RequestParam MultipartFile file, @CurrentUser User user) throws IOException {
-        int count = priceSheetService.importCsv(file, user.getUsername());
-        operationLogService.log(user, LOG_CATEGORY, "IMPORT_PRICE_SHEET", "匯入價目表", "共 " + count + " 張");
-        return new ImportResponse(count);
+    public ImportResponse importCsv(@RequestParam MultipartFile file,
+                                    @RequestParam(defaultValue = "false") boolean replaceAll,
+                                    @CurrentUser User user) throws IOException {
+        ImportResult result = priceSheetService.importCsv(file, replaceAll, user.getUsername());
+        // 操作紀錄內容最多 500 字，只列前 10 張的名稱
+        String removed = result.removed().isEmpty() ? "" : "，移除 " + result.removed().size() + " 張："
+                + result.removed().stream().limit(10).collect(Collectors.joining("、"));
+        operationLogService.log(user, LOG_CATEGORY, "IMPORT_PRICE_SHEET", "匯入價目表", "共 " + result.count() + " 張" + removed);
+        return new ImportResponse(result.count(), result.removed());
     }
 }

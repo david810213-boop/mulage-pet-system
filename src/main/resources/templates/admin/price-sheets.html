@@ -35,6 +35,9 @@
           <a class="btn btn-primary" th:href="@{/admin/price-sheets/edit}">＋ 新增價目表</a>
           <label class="btn" tabindex="0" id="importLabel">匯入 CSV<input type="file" id="importFile" accept=".csv,text/csv" /></label>
           <a class="btn" th:href="@{/admin/price-sheets/export}">匯出 CSV</a>
+          <label style="display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 400">
+            <input type="checkbox" id="replaceAll" style="width: 16px; height: 16px; margin: 0" />匯入時移除檔案裡沒有的價目表（整份換新時勾選）
+          </label>
         </div>
         <p class="ps-status" id="status" role="status" aria-live="polite"></p>
 
@@ -101,13 +104,17 @@
         });
         file.addEventListener("change", function () {
           if (!file.files.length) return;
-          var ok = confirm("匯入「" + file.files[0].name + "」？\n\n檔案裡有的價目表會整張換成檔案的內容，其他價目表不變。");
+          var replaceAll = document.getElementById("replaceAll").checked;
+          var ok = confirm("匯入「" + file.files[0].name + "」？\n\n檔案裡有的價目表會整張換成檔案的內容，"
+            + (replaceAll ? "同物種、檔案裡沒有的品種價目表會移除（不分品種的加購表保留）。請先匯出一份備份。" : "其他價目表不變。"));
           if (ok) {
             var body = new FormData();
             body.append("file", file.files[0]);
+            body.append("replaceAll", replaceAll);
             show("匯入中…", false);
             call("/api/admin/price-sheets/import", { method: "POST", body: body },
-              function (data) { return "已匯入 " + data.count + " 張價目表"; });
+              function (data) { return "已匯入 " + data.count + " 張價目表"
+                + (data.removed.length ? "，移除 " + data.removed.length + " 張：" + data.removed.join("、") : ""); });
           }
           file.value = "";
         });
