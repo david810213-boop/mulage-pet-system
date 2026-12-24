@@ -115,10 +115,8 @@
   <div class="field" th:if="${species == 'dog'}">
     <label for="eCoat">毛長</label>
     <select id="eCoat">
-      <option value="UNDEFINED" th:selected="${pet.coatType == null or pet.coatType.name() == 'UNDEFINED'}">未定義（顯示全部毛長）</option>
-      <option value="SHORT" th:selected="${pet.coatType != null and pet.coatType.name() == 'SHORT'}">短毛</option>
-      <option value="MEDIUM" th:selected="${pet.coatType != null and pet.coatType.name() == 'MEDIUM'}">中長毛</option>
-      <option value="LONG" th:selected="${pet.coatType != null and pet.coatType.name() == 'LONG'}">長毛</option>
+      <option th:each="c : ${pet.coatOptions}" th:value="${c.value.name()}" th:selected="${c.value == pet.coatType}"
+              th:text="${c.value.name() == 'UNDEFINED'} ? '未定義（顯示全部毛長）' : ${c.label}">短毛</option>
     </select>
   </div>
   <div class="form-err" id="eErr" hidden></div>

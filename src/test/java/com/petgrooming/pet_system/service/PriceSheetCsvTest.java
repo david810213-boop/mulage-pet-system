@@ -46,6 +46,15 @@ class PriceSheetCsvTest {
     }
 
     @Test
+    void curlySplitIsOptionalAndSurvivesExport() {
+        PriceSheetForm curly = PriceSheetCsv.parse(lines("狗,貴賓,貴賓,洗澡,洗澡,短毛,3,900,,是,是,,3")).get(0);
+        assertThat(curly.curlySplitCm()).isEqualTo(3);
+        assertThat(PriceSheetCsv.rows(List.of(curly)).get(0)).last().isEqualTo(3);
+
+        assertThat(PriceSheetCsv.parse(lines("狗,貴賓,貴賓,洗澡,洗澡,短毛,3,900,,是,是,")).get(0).curlySplitCm()).isNull();
+    }
+
+    @Test
     void rowsMayBeInAnyOrder() {
         PriceSheetForm sheet = PriceSheetCsv.parse(lines(
                 "狗,短毛,米格魯,洗澡,洗澡,,20,900,,是,是,",

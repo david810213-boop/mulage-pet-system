@@ -173,6 +173,7 @@ public class PriceSheetService {
         if (!form.allBreeds()) {
             sheet.getBreeds().addAll(form.breeds().stream().map(String::trim).distinct().toList());
         }
+        sheet.setCurlySplitCm(form.petType() == PetType.DOG ? form.curlySplitCm() : null);
         sheet.setUpdatedAt(LocalDateTime.now());
         sheet.setUpdatedBy(username);
         PriceSheet saved = priceSheetRepository.save(sheet);
@@ -370,7 +371,7 @@ public class PriceSheetService {
             details.add(scope);
         }
         if (key.coat() != null) {
-            details.add(key.coat().getLabel());
+            details.add(key.coat().labelFor(sheet.getCurlySplitCm() != null));
         }
         return details.isEmpty() ? key.serviceName() : key.serviceName() + "（" + String.join("・", details) + "）";
     }
@@ -459,7 +460,8 @@ public class PriceSheetService {
                 .map(column -> Objects.requireNonNullElse(cells.get(column + '|' + limit), new Cell(null, null)))
                 .toList())).toList();
         return new PriceSheetForm(sheet.getPetType(), sheet.getName(), sheet.isAllBreeds(),
-                List.copyOf(sheet.getBreeds()), List.copyOf(services.values()), rows);
+                List.copyOf(sheet.getBreeds()), List.copyOf(services.values()), rows,
+                sheet.getCurlySplitCm());
     }
 
     private static String columnKey(String serviceName, CoatType coat) {

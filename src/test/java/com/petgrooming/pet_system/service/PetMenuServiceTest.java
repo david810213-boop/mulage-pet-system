@@ -78,6 +78,19 @@ class PetMenuServiceTest {
         assertThat(menu(pet).itemIds()).contains(TRIM_LONG).doesNotContain(TRIM_SHORT, TRIM_QUOTE);
     }
 
+    /** 捲毛犬種沒有中長毛的價格，誤設時兩種都列出來，不要變成現場評估。 */
+    @Test
+    void mediumCoatOnCurlyBreedShowsBothPrices() {
+        Pet pet = dog("貴賓", 4.0);
+        pet.setCoatType(CoatType.MEDIUM);
+        assertThat(menu(pet).itemIds()).contains(TRIM_QUOTE).doesNotContain(TRIM_SHORT, TRIM_LONG);
+
+        PriceSheet curly = sheet(100, PetType.DOG, "貴賓", "比熊");
+        curly.setCurlySplitCm(3);
+        assertThat(PetMenuService.menuFor(pet, ITEMS, Map.of(100L, curly)).itemIds())
+                .contains(TRIM_SHORT, TRIM_LONG).doesNotContain(TRIM_QUOTE);
+    }
+
     @Test
     void missingWeightShowsNothingAndAsksForWeight() {
         PetMenu menu = menu(dog("貴賓", 0.0));

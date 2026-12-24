@@ -54,6 +54,10 @@ public class PriceSheet {
     @Column(name = "breed", nullable = false, length = 40)
     private List<String> breeds = new ArrayList<>();
 
+    /** 捲毛犬種：毛長幾公分以下算短捲毛，超過算長捲毛；不是捲毛犬種時是 null。 */
+    @Column(name = "curly_split_cm")
+    private Integer curlySplitCm;
+
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 

@@ -1,0 +1,16 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <body>
+    <!-- 到店開單、現場開單：現場量好毛長直接改，改完重新整理，項目與價格跟著換（捲毛每次來長度都可能不同） -->
+    <div th:fragment="switcher(pet)" class="field"
+         th:if="${pet != null and pet.petType.name() == 'DOG'}" style="margin: 12px 0">
+      <label for="coatSwitch">毛長</label>
+      <select id="coatSwitch" th:attr="data-coat-pet=${pet.id},data-saved=${pet.coatType.name()}">
+        <option th:each="c : ${pet.coatOptions}" th:value="${c.value.name()}" th:text="${c.label}"
+                th:selected="${c.value == pet.coatType}">短毛</option>
+      </select>
+      <small style="display: block; margin-top: 4px">先確認毛長再勾項目，修改後會重新整理項目與價格</small>
+      <script src="/js/coat-switch.js?v=1"></script>
+    </div>
+  </body>
+</html>

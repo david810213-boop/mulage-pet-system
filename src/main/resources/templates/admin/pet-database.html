@@ -342,14 +342,13 @@
       document.getElementById("comboSaveBtn").addEventListener("click", saveCombo);
 
       function petRowHtml(pet) {
-        const coatLabelMap = { SHORT: "短毛", LONG: "長毛", MEDIUM: "中長毛", UNDEFINED: "未定義" };
         return `
         <tr data-pet-id="${pet.id}" data-search="${escapeHtml((pet.name + " " + pet.ownerName).toLowerCase())}">
           <td>${escapeHtml(pet.name)}</td>
           <td>${escapeHtml(pet.ownerName)}</td>
           <td data-tt-value="${escapeHtml(pet.petTypeLabel || "")}">${pet.petTypeLabel} / ${escapeHtml(pet.breed)}</td>
           <td>${pet.weight} kg</td>
-          <td>${coatLabelMap[pet.coatType] || "未定義"}</td>
+          <td>${escapeHtml(pet.coatTypeLabel || "未定義")}</td>
           <td>${pet.isNeutered ? "已絕育" : "未絕育"}</td>
           <td id="statusCell-${pet.id}">${statusDisplayHtml(pet)}</td>
           <td id="actionCell-${pet.id}">${lockActionButtonHtml(pet)}</td>

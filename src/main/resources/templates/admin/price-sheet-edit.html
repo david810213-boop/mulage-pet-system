@@ -61,6 +61,12 @@
             <p class="pe-hint">要跟毛孩檔案上的品種文字相同才找得到價格，常見的別名也請一起填（「貴賓犬」的「犬」可以省略）。</p>
           </div>
 
+          <div class="pe-field" id="curlyField">
+            <label for="curlySplit">捲毛犬種的毛長分界（公分，不是捲毛犬種請留空）</label>
+            <input type="text" id="curlySplit" inputmode="numeric" maxlength="2" style="width: 110px" placeholder="例如：3" />
+            <p class="pe-hint">填 3 代表 3 公分以下是短捲毛、超過 3 公分是長捲毛；這張表的品種選毛長時只會看到這兩種，下面的「只限短毛」「只限長毛」就是它們的價格。</p>
+          </div>
+
           <span class="pe-legend">價格</span>
           <p class="pe-hint" style="margin: 0 0 8px">
             每格填一個金額；區間價填「最低-最高」，例如 800-900；沒有提供就留空，遇到時會變成「現場評估」。可以直接從 Excel 複製一整塊價格貼上。
@@ -96,7 +102,7 @@
         }
         function blank(petType, services, limits) {
           return {
-            petType: petType, name: "", allBreeds: false, breeds: "", services: services,
+            petType: petType, name: "", allBreeds: false, breeds: "", curly: "", services: services,
             rows: limits.map(function (limit) { return { max: limit, cells: services.map(function () { return ""; }) }; })
           };
         }
@@ -146,6 +152,8 @@
           byId("allBreeds").checked = sheet.allBreeds;
           byId("breeds").value = sheet.breeds;
           byId("breeds").hidden = sheet.allBreeds;
+          byId("curlySplit").value = sheet.curly;
+          byId("curlyField").hidden = sheet.petType !== "DOG";
         }
         function headerCell(s, c) {
           return el("th", { class: "pe-service" }, [
@@ -222,6 +230,7 @@
         function fromApi(data) {
           return {
             petType: data.petType, name: data.name, allBreeds: data.allBreeds, breeds: data.breeds.join("、"),
+            curly: data.curlySplitCm == null ? "" : String(data.curlySplitCm),
             services: data.services.map(function (s) {
               return Object.assign({}, s, { coat: s.coat || "", description: s.description || "" });
             }),
@@ -259,6 +268,9 @@
               })
             };
           });
+          var curly = sheet.petType === "DOG" ? sheet.curly.trim() : "";
+          byId("curlySplit").classList.remove("pe-bad");
+          if (curly && !/^\d+$/.test(curly)) fail(byId("curlySplit"), "捲毛分界要填整數公分");
           if (bad) {
             bad.node.focus();
             throw new Error(bad.message);
@@ -269,7 +281,8 @@
             services: sheet.services.map(function (s) {
               return Object.assign({}, s, { coat: sheet.petType === "DOG" && s.coat ? s.coat : null });
             }),
-            rows: rows
+            rows: rows,
+            curlySplitCm: curly ? Number(curly) : null
           };
         }
         function request(url, options) {
@@ -286,6 +299,7 @@
         byId("petType").addEventListener("change", function () { dirty = true; sheet.petType = this.value; render(); });
         bind(byId("name"), "input", function (n) { sheet.name = n.value; });
         bind(byId("breeds"), "input", function (n) { sheet.breeds = n.value; });
+        bind(byId("curlySplit"), "input", function (n) { sheet.curly = n.value; });
         bind(byId("allBreeds"), "change", function (n) { sheet.allBreeds = n.checked; byId("breeds").hidden = n.checked; });
         byId("addRow").addEventListener("click", function () {
           dirty = true;

@@ -17,4 +17,16 @@ public enum CoatType {
     CoatType(String label) {
         this.label = label;
     }
+
+    /** 捲毛犬種的短毛、長毛叫短捲毛、長捲毛；其他情況就是一般的名稱。 */
+    public String labelFor(boolean curly) {
+        if (!curly) {
+            return label;
+        }
+        return switch (this) {
+            case SHORT -> "短捲毛";
+            case LONG -> "長捲毛";
+            default -> label;
+        };
+    }
 }

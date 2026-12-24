@@ -20,6 +20,7 @@ import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import com.petgrooming.pet_system.repository.PetLockedItemRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
+import com.petgrooming.pet_system.service.CoatOptionService.CoatView;
 import com.petgrooming.pet_system.service.PetMenuService.PetMenu;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,7 @@ public class PetComboLockService {
     private final AppointmentRepository appointmentRepository;
     private final AppointmentItemRepository appointmentItemRepository;
     private final PetMenuService petMenuService; // 品種價目表裡每隻毛孩可以選的項目
+    private final CoatOptionService coatOptionService;
 
     /** 組合裡的一項：服務項目與固定價。 */
     public record ComboLine(Long groomingItemId, int price) {
@@ -172,6 +174,7 @@ public class PetComboLockService {
     public List<PetResponse> toResponses(List<Pet> pets) {
         Map<Long, List<LockedItemView>> combos = combosFor(pets);
         Map<Long, PetMenu> menus = petMenuService.menusFor(pets);
+        Map<Long, CoatView> coats = coatOptionService.viewsFor(pets);
         return pets.stream().map(pet -> {
             List<LockedItemView> combo = combos.getOrDefault(pet.getId(), List.of());
             PetResponse res = PetResponse.from(pet, null);
@@ -179,6 +182,11 @@ public class PetComboLockService {
             PetMenu menu = menus.getOrDefault(pet.getId(), PetMenu.NONE);
             res.setMenuItemIds(menu.itemIds());
             res.setMenuNeedsWeight(menu.needsWeight());
+            CoatView coat = coats.get(pet.getId());
+            if (coat != null) {
+                res.setCoatTypeLabel(coat.label());
+                res.setCoatOptions(coat.options());
+            }
             return res;
         }).toList();
     }

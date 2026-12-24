@@ -4,7 +4,6 @@ import com.petgrooming.pet_system.annotation.CurrentUser;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.ConsumptionRecordResponse;
 import com.petgrooming.pet_system.enums.CatCoatCategory;
-import com.petgrooming.pet_system.enums.CoatType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.PetGroomingNote;
 import com.petgrooming.pet_system.model.User;
@@ -103,7 +102,6 @@ public class CustomerAnalysisMvcController {
 
         var pets = petService.getMyPets(username);
         model.addAttribute("pets", pets);
-        model.addAttribute("coatTypes", CoatType.values());
         // 貓咪品種下拉選單資料來源 + 毛髮分類選項，供編輯基本資料表單使用
         model.addAttribute("catBreeds", petService.listCatBreedOptions());
         model.addAttribute("catCoatCategories", CatCoatCategory.values());
