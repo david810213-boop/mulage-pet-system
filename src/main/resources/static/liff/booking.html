@@ -941,17 +941,24 @@
         }
       }
 
+      /** 帶入毛孩資料上的回答，簽名前仍可修改；正式同意以契約區的勾選為準。 */
+      function prefillPhotoShareConsent() {
+        const box = document.getElementById("photoShareConsent");
+        const pet = myPets.find((p) => String(p.id) === String(selectedPetId));
+        if (box) box.checked = !!pet && pet.photoShareConsent === true;
+      }
+
       async function onPetChange() {
         const sel = document.getElementById("petSelect");
+        const petChanged = (sel.value || null) !== selectedPetId;
         selectedPetId = sel.value || null;
+        // 改日期也會呼叫這裡，只有換毛孩才帶入回答，不能蓋掉顧客自己改過的勾選
+        if (petChanged) prefillPhotoShareConsent();
         refreshDepositPreview();
         await loadFirstVisitStatus(selectedPetId);
 
         // 依所選毛孩自動勾選建議服務項目
         const pet = myPets.find((p) => String(p.id) === String(selectedPetId));
-        // 帶入毛孩資料上的回答，簽名前仍可修改；正式同意以這裡的勾選為準
-        const photoShareBox = document.getElementById("photoShareConsent");
-        if (photoShareBox) photoShareBox.checked = !!pet && pet.photoShareConsent === true;
         selectedItemCodes.clear();
         // 修正（2026-09-29）：後端的 recommendedItemCodes 是舊版「洗澡＋吹毛」
         // 單項代碼（例如 BATH_CL），那些項目早就下架、不在目前的菜單裡，
