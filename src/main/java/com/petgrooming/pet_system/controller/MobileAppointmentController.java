@@ -548,7 +548,7 @@ public class MobileAppointmentController {
             return "redirect:/m/appointments/" + id + "/checkout";
         }
         try {
-            retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
             if (shampooFormulaService.saveAtCheckoutForAppointment(id, shampooFormula)) {
                 operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + id,
                         shampooFormula.trim() + "（手機版）");

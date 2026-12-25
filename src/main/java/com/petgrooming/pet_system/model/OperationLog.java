@@ -83,6 +83,8 @@ public class OperationLog {
             Map.entry("TAIL_ROUNDING_ON", "開啟折扣去尾數"),
             Map.entry("TAIL_ROUNDING_OFF", "關閉折扣去尾數"),
             Map.entry("FIRST_VISIT_CONFIRM_OFF", "關閉首次體驗確認"),
+            Map.entry("DOG_FIRST_VISIT_DISCOUNT_ON", "恢復狗狗首次體驗優惠"),
+            Map.entry("DOG_FIRST_VISIT_DISCOUNT_OFF", "暫停狗狗首次體驗優惠"),
             Map.entry("CANCEL", "取消預約"),
             Map.entry("CANCEL_WALKIN", "取消現場單"),
             Map.entry("CONFIRM", "確認預約"),

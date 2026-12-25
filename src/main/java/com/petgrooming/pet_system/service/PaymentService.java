@@ -52,6 +52,8 @@ public class PaymentService {
     private final RetailSalesService retailSalesService; // 結帳時記下零售成本與團體提撥比例
     private final BookingDepositService bookingDepositService; // 結帳折抵預約訂金
     private final PetComboLockService petComboLockService; // 固定組合：照鎖定時的固定價
+    private final PetConsumptionHistoryService petConsumptionHistoryService; // 結帳時記下是不是初體驗
+    private final DogFirstVisitDiscountSwitch dogFirstVisitDiscountSwitch;
 
     // ── 1. 結帳 ────────────────────────────────────────────────────────────
     /**
@@ -71,6 +73,11 @@ public class PaymentService {
         if (req.isUseWalletBalance()) {
             ensureWalletSplitAllowed(method, user.isStaffOrAdmin());
         }
+
+        // 要在計算金額之前記下，折扣資格與之後的明細標示都以這次結帳為準
+        appointment.setDogFirstVisitDiscount(dogFirstVisitDiscountSwitch.isEnabled());
+        appointment.setFirstVisit(!petConsumptionHistoryService.hasPriorPaidService(
+                appointment.getUser().getId(), appointment.getPetName(), appointmentId));
 
         deductRetailStock(appointmentId);
         int depositBefore = appointment.getDepositApplied();
@@ -338,6 +345,8 @@ public class PaymentService {
 
         // 5. 預約狀態回到「已確認」，清空核對／結束服務／現場開單的進度旗標
         appointment.setPaid(false);
+        appointment.setFirstVisit(null);
+        appointment.setDogFirstVisitDiscount(null);
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         appointment.setCheckinOrderConfirmed(false);
         appointment.setServiceEndedDone(false);

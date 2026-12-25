@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,4 +59,9 @@ public interface WalkInOrderItemRepository extends JpaRepository<WalkInOrderItem
     List<WalkInOrderItem> findPaidRetailItems();
 
     List<WalkInOrderItem> findByOrderIdAndRetailProductId(Long orderId, Long retailProductId);
+
+    /** 各張單的零售商品金額 [單號, 金額]，含之後退貨的（結帳實收裡也含）；沒有零售商品的單不會出現。 */
+    @Query("select i.order.id, sum(i.price) from WalkInOrderItem i where i.order.id in :ids and i.retailProductId is not null "
+            + "group by i.order.id")
+    List<Object[]> sumRetailByOrder(@Param("ids") Collection<Long> ids);
 }

@@ -146,6 +146,14 @@ public class WalkInOrder {
     @ToString.Exclude
     private User createdByStaff;
 
+    // 結帳當下判定是不是初體驗（第一次來店），員工 KPI 用；null＝還沒結帳，或這個欄位上線前結帳、無法判定的舊單
+    @Column(name = "first_visit")
+    private Boolean firstVisit;
+
+    // 結帳當下有沒有提供狗狗首次體驗優惠；null＝還沒結帳或舊單。明細反推折扣種類時靠它判斷，見 DogFirstVisitDiscountSwitch
+    @Column(name = "dog_first_visit_discount")
+    private Boolean dogFirstVisitDiscount;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     private List<WalkInOrderItem> items = new ArrayList<>();

@@ -30,7 +30,7 @@
            th:text="${s.discountedNote}"></div>
       <div th:if="${s.depositCredit > 0}" style="font-size: 12px; color: #2e7d32; margin-top: 4px"
            th:text="'已付訂金 $' + ${#numbers.formatInteger(s.depositCredit, 1, 'COMMA')} + '，結帳時再折抵'"></div>
-      <div th:if="${firstVisitQuestion != null}" style="font-size: 12px; color: var(--brown-light); margin-top: 4px">
+      <div th:if="${firstVisitQuestion != null and firstVisitQuestion.discountOffered}" style="font-size: 12px; color: var(--brown-light); margin-top: 4px">
         首次體驗優惠以下方「第一次來店嗎？」的選擇為準
       </div>
     </td>

@@ -38,6 +38,7 @@ public class FirstVisitService {
     private final WalkInOrderRepository walkInOrderRepository;
     private final BookingDepositService bookingDepositService;
     private final OperationLogService operationLogService;
+    private final DogFirstVisitDiscountSwitch dogFirstVisitDiscountSwitch;
 
     // ── 核對 ────────────────────────────────────────────────────────────
 
@@ -92,7 +93,9 @@ public class FirstVisitService {
     }
 
     private FirstVisitQuestion question(Pet pet) {
-        return new FirstVisitQuestion(pet.getName(), pet.getPetType() == PetType.CAT, LocalDate.now());
+        boolean cat = pet.getPetType() == PetType.CAT;
+        return new FirstVisitQuestion(pet.getName(), cat, LocalDate.now(),
+                cat || dogFirstVisitDiscountSwitch.isEnabled());
     }
 
     // ── 毛孩檔案 ────────────────────────────────────────────────────────

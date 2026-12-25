@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.AssistantMessage;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AssistantMessageRepository;
+import com.petgrooming.pet_system.service.DogFirstVisitDiscountSwitch;
 import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.assistant.LlmClient.LlmResult;
 import com.petgrooming.pet_system.service.assistant.LlmClient.Usage;
@@ -50,6 +51,7 @@ public class AssistantService {
     private final AssistantPrompt prompt;
     private final AssistantMessageRepository repository;
     private final OnlineBookingService onlineBookingService;
+    private final DogFirstVisitDiscountSwitch dogFirstVisitDiscountSwitch;
 
     public AssistantQuotaResponse quota(User user) {
         if (user == null || !settings.availableTo(user.getId())) {
@@ -227,7 +229,8 @@ public class AssistantService {
 
     private LlmResult call(User user, List<Map<String, Object>> messages, String page, boolean allowTools) {
         return llmClient.send(prompt.cachedSystem(),
-                prompt.dynamicSystem(LocalDateTime.now(), user.getName(), page, onlineBookingService.isEnabled()),
+                prompt.dynamicSystem(LocalDateTime.now(), user.getName(), page, onlineBookingService.isEnabled(),
+                        dogFirstVisitDiscountSwitch.isEnabled()),
                 tools.definitions(), messages, allowTools);
     }
 
