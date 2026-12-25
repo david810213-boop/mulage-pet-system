@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 零售報表與銷售獎金計算，規則見 docs/adr/0016-retail-sales-bonus.md：
  * 會員第一次買某商品（以會員＋商品判定，功能上線前的已結帳紀錄也算買過），銷售美容師拿毛利的 20%；
- * 再次購買、散客購買，依結帳當時的比例提撥到團體獎金池；功能上線前結帳的單不計獎金；退貨的件數不算。
+ * 無人推薦時這 20% 改進團體獎金池；再次購買、散客購買，依結帳當時的比例提撥到團體獎金池；功能上線前結帳的單不計獎金；退貨的件數不算。
  */
 @Service
 @RequiredArgsConstructor
@@ -184,9 +184,10 @@ public class RetailReportService {
         boolean tracked = poolRate != null;
         int base = Math.max(profit, 0);
         Unit sale = kept.isEmpty() ? head : kept.get(0);
-        // 無人推薦的首次銷售沒有人可以領，不計個人獎金
-        int personal = tracked && first && !sale.noSeller() ? (int) Math.round(base * PERSONAL_RATE_PERCENT / 100.0) : 0;
-        int pool = tracked && !first ? (int) Math.round(base * poolRate / 100.0) : 0;
+        int firstSaleBonus = tracked && first ? (int) Math.round(base * PERSONAL_RATE_PERCENT / 100.0) : 0;
+        // 無人推薦的首次銷售沒有人可以領，原本的個人獎金改進團體獎金池（店家規定）
+        int personal = sale.noSeller() ? 0 : firstSaleBonus;
+        int pool = tracked && !first ? (int) Math.round(base * poolRate / 100.0) : firstSaleBonus - personal;
         User seller = sale.soldBy();
         Long sellerId = sale.noSeller() ? Long.valueOf(RetailSalesService.NO_SELLER) : seller == null ? null : seller.getId();
         String sellerName = sale.noSeller() ? "無人推薦" : seller == null ? null : displayName(seller);

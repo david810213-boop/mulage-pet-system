@@ -184,11 +184,18 @@ class StaffKpiTest extends IntegrationTestBase {
         assertThat(report.sellers()).singleElement().satisfies(s -> {
             assertThat(s.sellerName()).isEqualTo("無人推薦");
             assertThat(s.totals().personalBonus()).isZero();
+            // 毛利 500 的 20% 進團體獎金池，不受提撥比例影響
+            assertThat(s.totals().poolBonus()).isEqualTo(100);
         });
         assertThat(retailReportService.report(today, today, oil.getId(), RetailReportService.UNASSIGNED).lines()).isEmpty();
 
         // 之後補填真正的經手人，就算回那位員工
         retailSalesService.assignSeller(RetailSaleSource.WALK_IN, order, oil.getId(), staff.getId());
+        assertThat(retailReportService.report(today, today, oil.getId(), null).totals())
+                .satisfies(t -> {
+                    assertThat(t.personalBonus()).isEqualTo(100);
+                    assertThat(t.poolBonus()).isZero();
+                });
         assertThat(row(staffKpiService.report(today, today), staff).retailQuantity()).isEqualTo(1);
         assertThat(row(staffKpiService.report(today, today), staff).retailRevenue()).isEqualTo(800);
     }
