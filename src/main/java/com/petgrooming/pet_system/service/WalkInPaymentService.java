@@ -87,7 +87,7 @@ public class WalkInPaymentService {
 
         // 要在計算金額之前記下，折扣資格與之後的明細標示都以這次結帳為準。
         order.setDogFirstVisitDiscount(dogFirstVisitDiscountSwitch.isEnabled());
-        order.setFirstVisit(hasServiceItems ? firstVisitOf(order) : null);
+        recordFirstVisit(order, hasServiceItems);
 
         // 結帳成功才真的扣零售商品庫存（不管付款方式是不是匯款待對帳，
         // 因為顧客結完帳當下商品就會實際帶走，不是等匯款核對完成才拿走）。
@@ -156,13 +156,16 @@ public class WalkInPaymentService {
         return res;
     }
 
-    /** 沒綁會員，或名字對不到會員名下的毛孩時，認不出以前有沒有來過，回傳 null。 */
-    private Boolean firstVisitOf(WalkInOrder order) {
+    /** 記下是不是初體驗；純零售、沒綁會員、名字對不到會員名下的毛孩時判斷不了，留空。 */
+    private void recordFirstVisit(WalkInOrder order, boolean hasServiceItems) {
         User member = order.getMember();
-        if (member == null || petRepository.findByOwnerUsernameAndName(member.getUsername(), order.getPetName()).isEmpty()) {
-            return null;
+        boolean knownPet = hasServiceItems && member != null
+                && petRepository.findByOwnerUsernameAndName(member.getUsername(), order.getPetName()).isPresent();
+        order.setFirstVisit(null);
+        if (knownPet) {
+            order.setFirstVisit(!petConsumptionHistoryService.hasPriorPaidService(
+                    member.getId(), order.getPetName(), order.getId()));
         }
-        return !petConsumptionHistoryService.hasPriorPaidService(member.getId(), order.getPetName(), order.getId());
     }
 
     // ── 確認匯款收款：店員核對銀行入帳後，現場單才正式轉為已完成 ─────────
