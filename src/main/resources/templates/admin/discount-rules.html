@@ -20,6 +20,9 @@
           .dr-grid label.dr-check { display: flex; align-items: center; gap: 6px; }
           .dr-grid label[hidden] { display: none; }
           .dr-check input { width: 16px; height: 16px; margin: 0; flex: none; }
+          .dr-combo { grid-column: 1 / -1; font-size: 13px; color: var(--brown-mid); }
+          .dr-combo summary { cursor: pointer; padding: 4px 0; }
+          .dr-combo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; max-height: 220px; overflow-y: auto; margin-top: 8px; padding: 10px; border: 1px solid var(--cream-300); }
           .dr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
           .dr-message { font-size: 13px; }
         </style>
@@ -122,6 +125,17 @@
             </label>
             <label class="dr-check" data-for="percent"><input type="checkbox" name="roundTail" th:checked="${r != null and r.roundTail}" />去尾數（捨去到 50 元）</label>
             <label class="dr-check" data-for="MULTI_CAT" hidden><input type="checkbox" name="fullGroomOnly" th:checked="${r != null and r.fullGroomOnly}" />只計算有洗澡＋剪毛（大美容）的毛孩</label>
+            <details class="dr-combo" th:open="${r != null and !r.comboServiceNames().isEmpty()}">
+              <summary>要搭配其他服務一起消費才有優惠（選填）<b th:if="${r != null and !r.comboServiceNames().isEmpty()}"
+                       th:text="'：' + ${#strings.listJoin(r.comboServiceNames(), '、')}"></b></summary>
+              <small>勾選後，同一張單要有洗澡，再加上勾選的其中一項，才會打折；只有洗澡時照原價。勾選的服務也一起享有優惠，其他項目看上面的「適用項目」。服務改名後要回來重新勾選。</small>
+              <div class="dr-combo-list">
+                <label class="dr-check" th:each="name : ${comboChoices}">
+                  <input type="checkbox" name="comboServices" th:value="${name}"
+                         th:checked="${r != null and r.comboServiceNames().contains(name)}" /><span th:text="${name}">SPA</span>
+                </label>
+              </div>
+            </details>
           </div>
         </th:block>
 
@@ -192,7 +206,9 @@
               fullGroomOnly: form.elements.fullGroomOnly.checked,
               roundTail: form.elements.roundTail.checked,
               startDate: text(form, "startDate"),
-              endDate: text(form, "endDate")
+              endDate: text(form, "endDate"),
+              comboServices: Array.prototype.map.call(
+                form.querySelectorAll('input[name="comboServices"]:checked'), function (box) { return box.value; })
             };
             send(form, url, id ? "PUT" : "POST", body, "已儲存").then(function (ok) { if (ok) location.reload(); });
           });

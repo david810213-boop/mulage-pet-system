@@ -95,6 +95,57 @@ class DiscountRuleTest extends IntegrationTestBase {
                 .isEqualTo(1000);
     }
 
+    /** 首次洗澡加 SPA 才打 66 折：只有洗澡、只有 SPA 都不算，其他項目照原價。 */
+    @Test
+    void comboOfferNeedsBathAndTheChosenService() {
+        LocalDate day = TestData.uniqueFutureDate();
+        GroomingItem bath = item(1000, PerformanceCategory.BATH_SMALL);
+        GroomingItem spa = item(500, PerformanceCategory.OTHER);
+        GroomingItem brush = item(100, PerformanceCategory.OTHER);
+        comboCampaign(DiscountScope.BATH, day, spa.getName());
+        User owner = testData.customer();
+
+        assertThat(checkout(returningDog(owner, day, bath))).isEqualTo(1000);
+        assertThat(checkout(returningDog(owner, day, spa, brush))).isEqualTo(600);
+        Appointment both = returningDog(owner, day, bath, spa, brush);
+        assertThat(paymentService.previewStandardAmount(both.getId())).isEqualTo(660 + 330 + 100);
+        assertThat(checkout(both)).isEqualTo(660 + 330 + 100);
+    }
+
+    /** 適用「全部服務項目」時，仍然要有洗澡，不能用 SPA 加別的加購湊成一起消費。 */
+    @Test
+    void comboOfferForAllServicesStillNeedsABath() {
+        LocalDate day = TestData.uniqueFutureDate();
+        GroomingItem spa = item(500, PerformanceCategory.OTHER);
+        GroomingItem brush = item(100, PerformanceCategory.OTHER);
+        comboCampaign(DiscountScope.ALL, day, spa.getName());
+        User owner = testData.customer();
+
+        assertThat(checkout(returningDog(owner, day, spa, brush))).isEqualTo(600);
+        assertThat(checkout(returningDog(owner, day, item(1000, PerformanceCategory.BATH_SMALL), brush))).isEqualTo(1100);
+        assertThat(checkout(returningDog(owner, day, item(1000, PerformanceCategory.BATH_SMALL), spa, brush)))
+                .isEqualTo(1056);
+    }
+
+    @Test
+    void comboOfferAlsoChecksWalkInsAndIsOnlyANoticeWhenBooking() {
+        LocalDate today = LocalDate.now();
+        comboCampaign(DiscountScope.BATH, today, item(500, PerformanceCategory.OTHER).getName());
+        assertThat(walkInCheckout(null, "路過的狗", item(1000, PerformanceCategory.BATH_SMALL, PetType.DOG)).getChargedAmount())
+                .isEqualTo(1000);
+
+        User owner = testData.customer();
+        Long petId = testData.dog(owner).getId();
+        assertThat(petDiscountStatusService.statusFor(petId, owner.getUsername(), today).getFixedDiscountNotice())
+                .contains("66 折", "一起消費");
+        assertThat(discountRuleService.comboChoices()).doesNotHaveDuplicates().isNotEmpty();
+    }
+
+    private void comboCampaign(DiscountScope scope, LocalDate day, String service) {
+        discountRuleService.create(new DiscountRuleRequest(DiscountType.CAMPAIGN, PREFIX + "一起消費", null, null, 66, null,
+                scope, null, null, false, false, day, day, List.of(service)));
+    }
+
     @Test
     void fixedAmountForFirstVisitIsTakenOnce() {
         LocalDate day = TestData.uniqueFutureDate();

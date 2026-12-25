@@ -220,6 +220,8 @@ public class MemberPrivacyService {
         pet.setNotes(null);
         pet.setChipNumber(null);
         pet.setHealthHistoryOther(null);
+        pet.setBirthday(null);
+        pet.setFoodAllergyNote(null);
         pet.setDesignatedVetName(null);
         pet.setDesignatedVetAddress(null);
         pet.setDesignatedVetPhone(null);

@@ -1,0 +1,14 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <body>
+    <!-- 食物過敏與能不能餵零食：餵食前一定要看到，還沒回答時不顯示 -->
+    <th:block th:fragment="tags(pet)">
+      <th:block th:if="${pet != null}">
+        <span class="tag warn" th:if="${pet.foodAllergy != null and pet.foodAllergy}"
+              th:text="'食物過敏' + (${#strings.isEmpty(pet.foodAllergyNote)} ? '' : '：' + ${pet.foodAllergyNote})">食物過敏：雞肉</span>
+        <span class="tag warn" th:if="${pet.treatsAllowed != null and !pet.treatsAllowed}">不可餵零食</span>
+        <span class="tag" th:if="${pet.treatsAllowed != null and pet.treatsAllowed}">可餵零食</span>
+      </th:block>
+    </th:block>
+  </body>
+</html>

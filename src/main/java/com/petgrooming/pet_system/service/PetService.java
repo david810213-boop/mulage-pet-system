@@ -80,6 +80,10 @@ public class PetService {
                 .isNeutered(req.getIsNeutered() != null && req.getIsNeutered())
                 .hasChip(req.getHasChip() != null && req.getHasChip())
                 .chipNumber(req.getChipNumber())
+                .birthday(req.getBirthday())
+                .foodAllergy(req.getFoodAllergy())
+                .foodAllergyNote(Boolean.TRUE.equals(req.getFoodAllergy()) ? req.getFoodAllergyNote() : null)
+                .treatsAllowed(req.getTreatsAllowed())
                 .personalityTags(req.getPersonalityTags())
                 .healthHistory(req.getHealthHistory())
                 .healthHistoryOther(req.getHealthHistoryOther())
@@ -140,6 +144,12 @@ public class PetService {
         if (req.getIsNeutered() != null) pet.setIsNeutered(req.getIsNeutered());
         if (req.getHasChip() != null) pet.setHasChip(req.getHasChip());
         if (req.getChipNumber() != null) pet.setChipNumber(req.getChipNumber());
+        if (req.getBirthday() != null) pet.setBirthday(req.getBirthday());
+        if (req.getFoodAllergy() != null) {
+            pet.setFoodAllergy(req.getFoodAllergy());
+            pet.setFoodAllergyNote(req.getFoodAllergy() ? req.getFoodAllergyNote() : null);
+        }
+        if (req.getTreatsAllowed() != null) pet.setTreatsAllowed(req.getTreatsAllowed());
         if (req.getPersonalityTags() != null) pet.setPersonalityTags(req.getPersonalityTags());
         if (req.getHealthHistory() != null) pet.setHealthHistory(req.getHealthHistory());
         if (req.getHealthHistoryOther() != null) pet.setHealthHistoryOther(req.getHealthHistoryOther());

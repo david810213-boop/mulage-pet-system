@@ -4,9 +4,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import com.petgrooming.pet_system.enums.PetType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
 
 @Data
 public class PetRequest {
@@ -48,6 +52,15 @@ public class PetRequest {
     private Boolean isNeutered;
     private Boolean hasChip;
     private String chipNumber;
+    @PastOrPresent(message = "生日不能是未來的日期")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate birthday;
+    @Schema(description = "有沒有食物過敏；null 是沒有回答")
+    private Boolean foodAllergy;
+    @Size(max = 200, message = "食物過敏說明最多 200 個字")
+    private String foodAllergyNote;
+    @Schema(description = "來店時可不可以餵零食；null 是沒有回答")
+    private Boolean treatsAllowed;
     private String personalityTags;
     private String healthHistory;
     private String healthHistoryOther;

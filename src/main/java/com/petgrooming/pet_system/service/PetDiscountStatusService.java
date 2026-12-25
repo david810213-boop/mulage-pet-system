@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,7 +83,7 @@ public class PetDiscountStatusService {
             PetDiscountStatusResponse.PetDiscountStatusResponseBuilder status, Optional<DiscountRule> toConfirm,
             List<DiscountRule> eligible) {
         boolean rounding = tailRoundingService.isEnabled();
-        List<Promotion> promotions = eligible.stream().filter(rule -> !rule.isFixedAmount())
+        List<Promotion> promotions = eligible.stream().filter(rule -> !needsWholeOrder(rule))
                 .map(rule -> promotion(rule, rounding)).toList();
         if (toConfirm.isPresent() || promotions.isEmpty()) {
             return status.specialDiscountLabel(toConfirm.map(PetDiscountStatusService::confirmNotice).orElse(null))
@@ -103,11 +104,23 @@ public class PetDiscountStatusService {
     }
 
     private static String confirmNotice(DiscountRule rule) {
-        return "首次來店" + (rule.isFixedAmount() ? "" : "享 ") + rule.offerText() + "，到店確認資格後套用";
+        return "首次來店" + (rule.isFixedAmount() ? "" : "享 ") + rule.offerText() + comboSuffix(rule) + "，到店確認資格後套用";
     }
 
     private static String fixedNotice(List<DiscountRule> eligible) {
-        return eligible.stream().filter(DiscountRule::isFixedAmount).findFirst()
-                .map(rule -> rule.displayNameForCustomer() + "：結帳時整張單" + rule.offerText()).orElse(null);
+        String notice = eligible.stream().filter(PetDiscountStatusService::needsWholeOrder)
+                .map(rule -> rule.displayNameForCustomer() + "：" + (rule.isFixedAmount() ? "結帳時整張單" : "結帳時")
+                        + rule.offerText() + comboSuffix(rule))
+                .collect(Collectors.joining("；"));
+        return notice.isEmpty() ? null : notice;
+    }
+
+    /** 要看整張單才知道適不適用的優惠，預約頁只顯示說明，不改單項價格。 */
+    private static boolean needsWholeOrder(DiscountRule rule) {
+        return rule.isFixedAmount() || !rule.comboServiceNames().isEmpty();
+    }
+
+    private static String comboSuffix(DiscountRule rule) {
+        return rule.comboServiceNames().isEmpty() ? "" : "（要" + rule.comboText() + "）";
     }
 }

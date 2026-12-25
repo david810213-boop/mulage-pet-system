@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 
 /** 新增或修改一項服務優惠。 */
 public record DiscountRuleRequest(
@@ -35,5 +36,16 @@ public record DiscountRuleRequest(
         @Schema(description = "多寵：只計算有做大美容（洗澡＋剪毛）的毛孩") boolean fullGroomOnly,
         @Schema(description = "打折後每項服務捨去到 50 元的倍數") boolean roundTail,
         @Schema(description = "服務日期從哪一天開始；null 是不限") LocalDate startDate,
-        @Schema(description = "服務日期到哪一天為止（含當天）；null 是不限") LocalDate endDate) {
+        @Schema(description = "服務日期到哪一天為止（含當天）；null 是不限") LocalDate endDate,
+        @Schema(description = "要跟洗澡一起消費才有優惠的服務名稱，做到其中一項就算；空的是沒有這個條件")
+        @Size(max = 20, message = "一起消費的服務最多選 20 項")
+        List<@NotBlank @Size(max = 100) @Pattern(regexp = "\\P{Cntrl}*") String> comboServices) {
+
+    /** 沒有「一起消費」條件。 */
+    public DiscountRuleRequest(DiscountType type, String name, String publicName, PetType petType, Integer percent,
+                               Integer amountOff, DiscountScope scope, Integer windowDays, Integer minPets,
+                               boolean fullGroomOnly, boolean roundTail, LocalDate startDate, LocalDate endDate) {
+        this(type, name, publicName, petType, percent, amountOff, scope, windowDays, minPets, fullGroomOnly, roundTail,
+                startDate, endDate, List.of());
+    }
 }

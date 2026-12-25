@@ -9,6 +9,7 @@ import com.petgrooming.pet_system.model.Pet;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -87,6 +88,10 @@ public class PetResponse {
     private Boolean isNeutered;
     private boolean hasChip;
     private String chipNumber;
+    private LocalDate birthday;
+    private Boolean foodAllergy;         // null 是還沒回答
+    private String foodAllergyNote;
+    private Boolean treatsAllowed;       // null 是還沒回答
     private String personalityTags;      // 逗號分隔字串，例如「親近人,容易緊張」
     private String healthHistory;        // 逗號分隔字串
     private String healthHistoryOther;
@@ -130,6 +135,10 @@ public class PetResponse {
         res.setIsNeutered(pet.getIsNeutered());
         res.setHasChip(pet.isHasChip());
         res.setChipNumber(pet.getChipNumber());
+        res.setBirthday(pet.getBirthday());
+        res.setFoodAllergy(pet.getFoodAllergy());
+        res.setFoodAllergyNote(pet.getFoodAllergyNote());
+        res.setTreatsAllowed(pet.getTreatsAllowed());
         res.setPersonalityTags(pet.getPersonalityTags());
         res.setHealthHistory(pet.getHealthHistory());
         res.setHealthHistoryOther(pet.getHealthHistoryOther());

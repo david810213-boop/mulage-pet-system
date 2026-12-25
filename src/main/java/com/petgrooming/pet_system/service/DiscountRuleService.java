@@ -6,11 +6,15 @@ import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.BusinessException;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.DiscountRule;
+import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.repository.DiscountRuleRepository;
+import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +31,20 @@ public class DiscountRuleService {
             .comparingInt((DiscountRule rule) -> PRIORITY.indexOf(rule.getType())).thenComparing(DiscountRule::getId);
 
     private final DiscountRuleRepository discountRuleRepository;
+    private final GroomingItemRepository groomingItemRepository;
 
     /** 管理頁：全部優惠，含還沒開始與已經結束的。 */
     @Transactional(readOnly = true)
     public List<DiscountRule> listAll() {
         return discountRuleRepository.findAll().stream().sorted(ORDER).toList();
+    }
+
+    /** 「一起消費」可以選的服務名稱：目前的服務項目，加上既有優惠已經選的（服務改名或下架後仍要看得到）。 */
+    @Transactional(readOnly = true)
+    public List<String> comboChoices() {
+        return Stream.concat(groomingItemRepository.findByIsDeletedFalse().stream().map(GroomingItem::offerName),
+                        discountRuleRepository.findAll().stream().flatMap(rule -> rule.comboServiceNames().stream()))
+                .distinct().sorted().toList();
     }
 
     /** 這個服務日期適用的優惠，依優先順序。 */
@@ -96,6 +109,8 @@ public class DiscountRuleService {
         rule.setMinPets(req.type() == DiscountType.MULTI_CAT ? req.minPets() : null);
         rule.setFullGroomOnly(req.type() == DiscountType.MULTI_CAT && req.fullGroomOnly());
         rule.setRoundTail(req.percent() != null && req.roundTail());
+        rule.setComboServices(req.comboServices() == null || req.comboServices().isEmpty() ? null
+                : req.comboServices().stream().distinct().collect(Collectors.joining("\n")));
         rule.setStartDate(req.startDate());
         rule.setEndDate(req.endDate());
         return discountRuleRepository.save(rule);
@@ -120,6 +135,9 @@ public class DiscountRuleService {
         if (req.startDate() != null && req.endDate() != null && req.endDate().isBefore(req.startDate())) {
             throw new BusinessException("結束日期不能早於開始日期");
         }
+        if (req.comboServices() != null && String.join("\n", req.comboServices()).length() > 1000) {
+            throw new BusinessException("一起消費的服務選太多了，請減少幾項");
+        }
         if (req.type() == DiscountType.CAMPAIGN && req.endDate() == null) {
             throw new BusinessException("限期活動請填寫結束日期");
         }
@@ -142,6 +160,14 @@ public class DiscountRuleService {
         }
         if (rule.isFullGroomOnly()) {
             text.append("，只算大美容");
+        }
+        List<String> combo = rule.comboServiceNames();
+        if (!combo.isEmpty()) {
+            // 操作紀錄有長度上限，只列前三項
+            text.append("，洗澡要搭配 ").append(String.join("／", combo.subList(0, Math.min(3, combo.size()))));
+            if (combo.size() > 3) {
+                text.append(" 等 ").append(combo.size()).append(" 項其中一項");
+            }
         }
         if (rule.isRoundTail()) {
             text.append("，去尾數");

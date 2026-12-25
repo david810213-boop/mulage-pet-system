@@ -63,6 +63,12 @@ public record EligibleOffers(List<DiscountRule> rules, boolean tailRounding) {
         return rules.stream().anyMatch(r -> r.getType() == type && r.appliesTo(category, tierAddon));
     }
 
+    /** 這個項目符合某一種優惠，含「一起消費」指定的服務。 */
+    public boolean applies(DiscountType type, PriceLine line) {
+        return rules.stream().anyMatch(r -> r.getType() == type
+                && (r.appliesTo(line.category(), line.tierAddon()) || isComboService(r, line)));
+    }
+
     /** 這個項目在打折優惠與會員折扣之間擇優。 */
     public DiscountResolution resolve(PriceLine line, double memberDiscountRate) {
         DiscountRule cheapest = null;
@@ -100,7 +106,13 @@ public record EligibleOffers(List<DiscountRule> rules, boolean tailRounding) {
 
     /** 自訂金額的項目沿用原本的判斷：分類是洗澡的照樣適用，但「全部服務項目」的優惠不含自訂項目與零售商品。 */
     private static boolean covers(DiscountRule rule, PriceLine line) {
-        return (line.service() || rule.getScope() != DiscountScope.ALL) && rule.appliesTo(line.category(), line.tierAddon());
+        return isComboService(rule, line)
+                || (line.service() || rule.getScope() != DiscountScope.ALL) && rule.appliesTo(line.category(), line.tierAddon());
+    }
+
+    /** 「一起消費」指定的服務也享有優惠，不受適用項目限制。 */
+    private static boolean isComboService(DiscountRule rule, PriceLine line) {
+        return line.service() && line.serviceName() != null && rule.comboServiceNames().contains(line.serviceName());
     }
 
     private static double total(List<DiscountResolution> lines) {
