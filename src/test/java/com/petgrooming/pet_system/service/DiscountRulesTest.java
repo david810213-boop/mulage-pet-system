@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.within;
  */
 class DiscountRulesTest {
 
-    private final DogFirstVisitDiscountService dogFirstVisit = new DogFirstVisitDiscountService(null, null);
+    private final DogFirstVisitDiscountService dogFirstVisit = new DogFirstVisitDiscountService(null, null, null);
     private final CatFirstVisitDiscountService catFirstVisit = new CatFirstVisitDiscountService(null, null);
     private final CatRewashDiscountService catRewash = new CatRewashDiscountService(null, null, null);
 

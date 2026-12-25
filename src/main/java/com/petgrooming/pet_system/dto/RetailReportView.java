@@ -25,7 +25,7 @@ public record RetailReportView(
     public record ProductRow(Long productId, String productName, Totals totals) {
     }
 
-    /** sellerId 為 null＝還沒指定銷售美容師。poolBonus 是這位美容師賣出的回購提撥到團體獎金池的金額。 */
+    /** sellerId 為 null＝還沒指定銷售美容師，-1＝無人推薦。poolBonus 是這位美容師賣出的回購提撥到團體獎金池的金額。 */
     public record SellerRow(Long sellerId, String sellerName, Totals totals) {
     }
 

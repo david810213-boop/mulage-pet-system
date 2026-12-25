@@ -89,7 +89,7 @@ public class AppointmentService {
         return book(req, username, staffAssisted, username);
     }
 
-    /** @param operatorUsername 實際送出的登入帳號；店員代客預約時是店員，記在契約簽名留存 */
+    /** @param operatorUsername 實際送出的登入帳號；店員代客預約時是店員，記在預約與契約簽名留存 */
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username, boolean staffAssisted,
                                     String operatorUsername) {
@@ -116,10 +116,14 @@ public class AppointmentService {
         List<GroomingItem> items = assessment ? new ArrayList<>() : withComboItems(pet,
                 resolveBookableItems(req.getSelectedItems(), returningPet, petComboLockService.activeComboItems(pet)));
 
-        Appointment saved = appointmentRepository.save(
-                newAppointment(req, user, pet, items, signature, assessment, staffAssisted));
-        signatureRecordService.recordContract(saved, operatorUsername.equals(username) ? user
-                : userRepository.findByUsername(operatorUsername).orElse(user));
+        User operator = operatorUsername.equals(username) ? user
+                : userRepository.findByUsername(operatorUsername).orElse(user);
+        Appointment appointment = newAppointment(req, user, pet, items, signature, assessment, staffAssisted);
+        if (staffAssisted && !operator.getId().equals(user.getId())) {
+            appointment.setBookedByStaff(operator);
+        }
+        Appointment saved = appointmentRepository.save(appointment);
+        signatureRecordService.recordContract(saved, operator);
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
         log.info("[預約建立] #{} 寫入完成：金額 {}，項目 {} 項，待付訂金 {}",
                 saved.getId(), saved.getTotalAmount(), items.size(), depositDue);

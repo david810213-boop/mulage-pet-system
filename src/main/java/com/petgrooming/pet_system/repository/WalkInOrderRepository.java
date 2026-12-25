@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.repository;
 
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.repository.query.Param;
@@ -45,4 +46,31 @@ public interface WalkInOrderRepository extends JpaRepository<WalkInOrder, Long> 
     @Query("select o from WalkInOrder o where o.member.username = :username "
             + "and o.shampooFormula is not null and o.shampooFormula <> '' order by o.createdAt desc, o.id desc")
     List<WalkInOrder> findWithShampooFormulaByUsername(@Param("username") String username);
+
+    /** 員工 KPI：一張初體驗的單。 */
+    interface FirstVisitSale {
+        Long getOrderId();
+
+        LocalDateTime getPaidAt();
+
+        String getMemberName();
+
+        String getPetName();
+
+        PetType getPetType();
+
+        Integer getAmount();
+
+        Long getStaffId();
+    }
+
+    /** 毛孩刪除後又用同名重建時，同一張單會出現多列，由呼叫端依單號合併。 */
+    @Query("""
+            select o.id as orderId, o.paymentTime as paidAt, m.name as memberName, o.petName as petName,
+                   p.petType as petType, coalesce(o.chargedAmount, o.totalAmount) as amount,
+                   o.createdByStaff.id as staffId
+            from WalkInOrder o join o.member m left join Pet p on p.owner = m and p.name = o.petName
+            where o.firstVisit = true and o.paid = true and o.paymentTime >= :from and o.paymentTime < :to
+            """)
+    List<FirstVisitSale> findFirstVisitSales(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

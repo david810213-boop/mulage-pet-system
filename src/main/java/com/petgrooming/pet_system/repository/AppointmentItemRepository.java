@@ -68,4 +68,9 @@ public interface AppointmentItemRepository extends JpaRepository<AppointmentItem
     List<AppointmentItem> findPaidRetailItems();
 
     List<AppointmentItem> findByAppointmentIdAndRetailProductId(Long appointmentId, Long retailProductId);
+
+    /** 各張單的零售商品金額 [單號, 金額]，含之後退貨的（結帳實收裡也含）；沒有零售商品的單不會出現。 */
+    @Query("select i.appointment.id, sum(i.price) from AppointmentItem i where i.appointment.id in :ids and i.retailProductId is not null "
+            + "group by i.appointment.id")
+    List<Object[]> sumRetailByOrder(@Param("ids") Collection<Long> ids);
 }

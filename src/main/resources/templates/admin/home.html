@@ -41,6 +41,7 @@
             <a th:href="@{/admin/notification-settings}" class="btn btn-outline nav-report">🔔 LINE 通知設定</a>
             <a href="#online-booking" class="nav-link">🌐 線上預約</a>
             <a href="#first-visit" class="nav-link">🎁 首次體驗確認</a>
+            <a href="#dog-first-visit" class="nav-link">🐶 狗狗首次 9 折</a>
             <a href="#tail-rounding" class="nav-link">💴 折扣去尾數</a>
             <a href="#staff" class="nav-link">👥 員工清單</a>
             <a href="#add-staff" class="nav-link">➕ 新增員工／代班</a>
@@ -98,6 +99,32 @@
             <form th:unless="${firstVisitConfirmRequired}" th:action="@{/admin/first-visit-confirm}" method="post">
               <input type="hidden" name="enabled" value="true" />
               <button type="submit" class="btn btn-primary">開啟店員確認</button>
+            </form>
+          </div>
+        </section>
+
+        <section id="dog-first-visit" class="admin-section">
+          <div class="card" style="margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;">
+            <div style="flex: 1; min-width: 260px;">
+              <h3 style="margin: 0 0 6px; color: var(--brown-dark);">🐶 狗狗首次體驗 9 折</h3>
+              <div style="font-size: 14px;">
+                目前狀態：
+                <strong th:if="${dogFirstVisitDiscountEnabled}" style="color: #2e7d32;">提供中</strong>
+                <strong th:unless="${dogFirstVisitDiscountEnabled}" style="color: #c62828;">暫停中</strong>
+              </div>
+              <p style="margin: 6px 0 0; font-size: 12.5px; color: var(--brown-light);">
+                暫停時，第一次來店的狗狗照原價收，LINE 預約頁也不會顯示這個優惠；貓咪的首次體驗 9 折、會員卡折扣照常。
+                核對時仍會問狗狗是不是第一次來店，初體驗統計與大型犬訂金要用。切換只影響之後的結帳。
+              </p>
+            </div>
+            <form th:if="${dogFirstVisitDiscountEnabled}" th:action="@{/admin/dog-first-visit-discount}" method="post"
+                  onsubmit="return confirm('確定要暫停嗎？之後第一次來店的狗狗結帳不會打 9 折，貓咪照常。');">
+              <input type="hidden" name="enabled" value="false" />
+              <button type="submit" class="btn btn-outline">暫停狗狗 9 折</button>
+            </form>
+            <form th:unless="${dogFirstVisitDiscountEnabled}" th:action="@{/admin/dog-first-visit-discount}" method="post">
+              <input type="hidden" name="enabled" value="true" />
+              <button type="submit" class="btn btn-primary">恢復狗狗 9 折</button>
             </form>
           </div>
         </section>

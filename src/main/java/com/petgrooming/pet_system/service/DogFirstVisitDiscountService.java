@@ -32,6 +32,8 @@ import java.util.Set;
  * 資料來源涵蓋範圍：跟 CatRewashDiscountService 一致——預約（Appointment）
  * 與現場開單（WalkInOrder，須有綁定會員）都納入判斷是否為首次消費。
  *
+ * 管理員可以在後台暫停這個優惠，見 {@link DogFirstVisitDiscountSwitch}。
+ *
  * 「是不是既有客戶」的查詢邏輯共用 {@link PetConsumptionHistoryService}。
  */
 @Service
@@ -45,6 +47,7 @@ public class DogFirstVisitDiscountService implements SpecialDiscountPolicy {
 
     private final PetRepository petRepository;
     private final PetConsumptionHistoryService petConsumptionHistoryService;
+    private final DogFirstVisitDiscountSwitch discountSwitch;
 
     public boolean isDogPackageItem(GroomingItem item) {
         return item != null && DOG_PACKAGE_CATEGORIES.contains(item.getPerformanceCategory());
@@ -57,6 +60,7 @@ public class DogFirstVisitDiscountService implements SpecialDiscountPolicy {
     /** 這筆預約結帳時，這隻狗是否符合「首次消費」資格。只有狗（petType == DOG）才可能符合。 */
     public boolean isFirstVisitEligible(Appointment appointment) {
         if (!"DOG".equalsIgnoreCase(appointment.getPetType())) return false;
+        if (!offered(appointment.getDogFirstVisitDiscount(), appointment.isPaid())) return false;
         return !petConsumptionHistoryService.hasPriorPaidService(
                 appointment.getUser().getId(), appointment.getPetName(), appointment.getId());
     }
@@ -67,9 +71,14 @@ public class DogFirstVisitDiscountService implements SpecialDiscountPolicy {
         boolean isDog = petRepository.findByOwnerUsernameAndName(order.getMember().getUsername(), order.getPetName())
                 .map(pet -> pet.getPetType() == PetType.DOG)
                 .orElse(false);
-        if (!isDog) return false;
+        if (!isDog || !offered(order.getDogFirstVisitDiscount(), order.isPaid())) return false;
         return !petConsumptionHistoryService.hasPriorPaidService(
                 order.getMember().getId(), order.getPetName(), order.getId());
+    }
+
+    /** 結過帳的單以結帳當下有沒有提供為準，之後切換開關不影響明細標示；沒有記錄的舊單結帳時都還有提供。 */
+    private boolean offered(Boolean atCheckout, boolean paid) {
+        return atCheckout != null ? atCheckout : paid || discountSwitch.isEnabled();
     }
 
     // ── SpecialDiscountPolicy：狗狗首次體驗優惠（擇優規則見 DiscountCalculator）──

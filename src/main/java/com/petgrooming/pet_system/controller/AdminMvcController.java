@@ -16,6 +16,7 @@ import com.petgrooming.pet_system.service.FinancialReportService;
 import com.petgrooming.pet_system.service.FirstVisitConfirmService;
 import com.petgrooming.pet_system.service.TailRoundingService;
 import com.petgrooming.pet_system.service.OnlineBookingService;
+import com.petgrooming.pet_system.service.DogFirstVisitDiscountSwitch;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
@@ -52,6 +53,7 @@ public class AdminMvcController {
     private static final String BOOKING_SECTION = "redirect:/admin#online-booking";
     private static final String FIRST_VISIT_SECTION = "redirect:/admin#first-visit";
     private static final String TAIL_ROUNDING_SECTION = "redirect:/admin#tail-rounding";
+    private static final String DOG_FIRST_VISIT_SECTION = "redirect:/admin#dog-first-visit";
     private static final List<Integer> POINT_OPTIONS = List.of(0, 5, 10, 15, 20, 25, 30, 35);
 
 
@@ -61,6 +63,7 @@ public class AdminMvcController {
     private final OnlineBookingService onlineBookingService;
     private final FirstVisitConfirmService firstVisitConfirmService;
     private final TailRoundingService tailRoundingService;
+    private final DogFirstVisitDiscountSwitch dogFirstVisitDiscountSwitch;
     private final OperationLogService operationLogService;
 
     /**
@@ -123,6 +126,22 @@ public class AdminMvcController {
                 ? "已開啟：核對時由店員確認是不是第一次來店"
                 : "已關閉：沒有消費紀錄的毛孩會自動套用首次體驗 9 折");
         return FIRST_VISIT_SECTION;
+    }
+
+    /** 狗狗首次體驗 9 折要不要提供；貓咪不受影響。只影響之後的結帳，已結帳的單不變。 */
+    @PostMapping("/dog-first-visit-discount")
+    public String setDogFirstVisitDiscount(@RequestParam boolean enabled, HttpServletRequest request,
+                                           RedirectAttributes redirectAttributes, @CurrentUser User user) {
+        if (!isAdmin(request)) {
+            return "redirect:/dashboard";
+        }
+        dogFirstVisitDiscountSwitch.setEnabled(enabled, user.getUsername());
+        operationLogService.log(user, "SETTING",
+                enabled ? "DOG_FIRST_VISIT_DISCOUNT_ON" : "DOG_FIRST_VISIT_DISCOUNT_OFF", "狗狗首次體驗 9 折", null);
+        redirectAttributes.addFlashAttribute("successMsg", enabled
+                ? "已恢復：第一次來店的狗狗結帳套用首次體驗 9 折"
+                : "已暫停：第一次來店的狗狗照原價收，貓咪的首次體驗 9 折照常");
+        return DOG_FIRST_VISIT_SECTION;
     }
 
     /** 貓咪服務促銷打折後是否去尾數。只影響之後的結帳，已結帳的單不變。 */
@@ -388,6 +407,7 @@ public class AdminMvcController {
         model.addAttribute("onlineBookingEnabled", onlineBookingService.isEnabled());
         model.addAttribute("firstVisitConfirmRequired", firstVisitConfirmService.isRequired());
         model.addAttribute("tailRoundingEnabled", tailRoundingService.isEnabled());
+        model.addAttribute("dogFirstVisitDiscountEnabled", dogFirstVisitDiscountSwitch.isEnabled());
         model.addAttribute("allUsers", userService.getAllUsers());
         model.addAttribute("allStaff", userService.getStaffAndAdmins());
         if (!model.containsAttribute("createStaffRequest")) {

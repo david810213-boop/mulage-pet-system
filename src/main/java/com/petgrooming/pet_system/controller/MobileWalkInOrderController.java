@@ -413,7 +413,7 @@ public class MobileWalkInOrderController {
             return "redirect:/m/walk-in/" + id + "/checkout";
         }
         try {
-            retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
             if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
                 operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id,
                         shampooFormula.trim() + "（手機版）");

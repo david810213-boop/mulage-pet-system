@@ -91,6 +91,11 @@ public class AppointmentItem {
     @ToString.Exclude
     private User soldBy;
 
+    // 結帳時選了「無人推薦」：跟 soldBy 為 null 的「還沒指定」分開，才看得出是漏填還是真的沒有人推薦
+    @Column(name = "no_seller", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean noSeller = false;
+
     // 結帳當下的進貨成本；null＝功能上線前的舊單，以商品目前成本估算
     @Column(name = "retail_unit_cost")
     private Integer retailUnitCost;
