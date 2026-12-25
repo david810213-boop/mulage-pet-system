@@ -221,6 +221,8 @@ public class MemberPrivacyService {
         pet.setChipNumber(null);
         pet.setHealthHistoryOther(null);
         pet.setBirthday(null);
+        pet.setPhotoShareConsent(false);
+        pet.setPhotoShareSignedAt(null);
         pet.setFoodAllergyNote(null);
         pet.setDesignatedVetName(null);
         pet.setDesignatedVetAddress(null);

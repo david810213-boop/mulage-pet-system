@@ -10,5 +10,14 @@
         <span class="tag" th:if="${pet.treatsAllowed != null and pet.treatsAllowed}">可餵零食</span>
       </th:block>
     </th:block>
+
+    <!-- 發社群前要看：簽過契約同意才能公開，只在毛孩資料回答同意還不算 -->
+    <th:block th:fragment="photo(pet)">
+      <th:block th:if="${pet != null}">
+        <span class="tag" th:if="${pet.photoShareAllowed}">照片可公開</span>
+        <span class="tag warn" th:unless="${pet.photoShareAllowed}"
+              th:text="${pet.photoShareConsent != null and pet.photoShareConsent} ? '照片不可公開（還沒簽契約）' : '照片不可公開'">照片不可公開</span>
+      </th:block>
+    </th:block>
   </body>
 </html>

@@ -42,6 +42,7 @@ public class PetService {
     private final PetGroomingNoteRepository petGroomingNoteRepository;
     private final PetConsumptionHistoryService petConsumptionHistoryService; // 僅限既有客戶項目判斷
     private final CatBreedCoatMappingRepository catBreedCoatMappingRepository; // 菜單簡化
+    private final PhotoShareConsentService photoShareConsentService; // 照片能不能公開
     private final PetComboLockService petComboLockService; // 固定組合（客製化鎖定）
     private final GroomingNotePhotoService groomingNotePhotoService; // 美容紀錄照片
     private final BookingPolicyService bookingPolicyService; // 體型分界
@@ -93,6 +94,7 @@ public class PetService {
                 .designatedVetPhone(req.getDesignatedVetPhone())
                 .build();
 
+        photoShareConsentService.answer(pet, req.getPhotoShareConsent());
         Pet saved = petRepository.save(pet);
         return PetResponse.from(saved);
     }
@@ -150,6 +152,7 @@ public class PetService {
             pet.setFoodAllergyNote(req.getFoodAllergy() ? req.getFoodAllergyNote() : null);
         }
         if (req.getTreatsAllowed() != null) pet.setTreatsAllowed(req.getTreatsAllowed());
+        photoShareConsentService.answer(pet, req.getPhotoShareConsent());
         if (req.getPersonalityTags() != null) pet.setPersonalityTags(req.getPersonalityTags());
         if (req.getHealthHistory() != null) pet.setHealthHistory(req.getHealthHistory());
         if (req.getHealthHistoryOther() != null) pet.setHealthHistoryOther(req.getHealthHistoryOther());

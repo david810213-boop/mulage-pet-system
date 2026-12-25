@@ -61,6 +61,8 @@ public class PetRequest {
     private String foodAllergyNote;
     @Schema(description = "來店時可不可以餵零食；null 是沒有回答")
     private Boolean treatsAllowed;
+    @Schema(description = "同不同意在社群分享美容照片；null 是沒有回答")
+    private Boolean photoShareConsent;
     private String personalityTags;
     private String healthHistory;
     private String healthHistoryOther;

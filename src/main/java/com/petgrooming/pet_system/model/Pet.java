@@ -6,6 +6,7 @@ import com.petgrooming.pet_system.enums.PetSizeCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.*;
 
 @Entity
@@ -127,6 +128,17 @@ public class Pet {
     @Column(name = "treats_allowed")
     private Boolean treatsAllowed;
 
+    /** 飼主同不同意在社群分享美容照片；null 是還沒回答。能不能真的公開看 isPhotoShareAllowed。 */
+    @Column(name = "photo_share_consent")
+    private Boolean photoShareConsent;
+
+    @Column(name = "photo_share_answered_at")
+    private LocalDateTime photoShareAnsweredAt;
+
+    /** 飼主在簽契約時勾選同意（第二十一條）的時間；沒簽過或已經撤回時是 null。 */
+    @Column(name = "photo_share_signed_at")
+    private LocalDateTime photoShareSignedAt;
+
     @Column(name = "personality_tags", length = 200)
     private String personalityTags;     // 個性，逗號分隔（例如「親近人,容易緊張」）
 
@@ -155,6 +167,11 @@ public class Pet {
 
     @Column(name = "photo_public_id", length = 200)
     private String photoPublicId; // Cloudinary 的 public_id，換照片時用來刪除舊圖
+
+    /** 契約第二十一條：簽約時勾選同意、之後沒有撤回，才能在社群分享。 */
+    public boolean isPhotoShareAllowed() {
+        return Boolean.TRUE.equals(photoShareConsent) && photoShareSignedAt != null;
+    }
 
     // ── 關聯 ──────────────────────────────────────────────────────────────
     @ManyToOne(fetch = FetchType.LAZY)

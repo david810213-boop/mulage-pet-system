@@ -709,7 +709,7 @@
         <!-- 契約第二十一條影像使用——另外勾選、預設不同意 -->
         <label style="display:flex; align-items:flex-start; gap:8px; margin-top:10px; font-size:13px; color:#6b645c; cursor:pointer;">
           <input type="checkbox" id="photoShareConsent" style="width:16px; height:16px; margin-top:2px; accent-color:#A67C52;" />
-          <span>（選填）同意乙方依契約第二十一條，在不揭露個人資料的前提下，於社群媒體分享毛孩美容照片。不勾選不影響預約。</span>
+          <span>（選填）同意乙方依契約第二十一條，在不揭露個人資料的前提下，於社群媒體分享毛孩美容照片。已帶入您在毛孩資料的選擇，可以修改；不勾選不影響預約。</span>
         </label>
 
         <div class="field" style="margin-top:12px;">
@@ -941,9 +941,19 @@
         }
       }
 
+      /** 帶入毛孩資料上的回答，簽名前仍可修改；正式同意以契約區的勾選為準。 */
+      function prefillPhotoShareConsent() {
+        const box = document.getElementById("photoShareConsent");
+        const pet = myPets.find((p) => String(p.id) === String(selectedPetId));
+        if (box) box.checked = !!pet && pet.photoShareConsent === true;
+      }
+
       async function onPetChange() {
         const sel = document.getElementById("petSelect");
+        const petChanged = (sel.value || null) !== selectedPetId;
         selectedPetId = sel.value || null;
+        // 改日期也會呼叫這裡，只有換毛孩才帶入回答，不能蓋掉顧客自己改過的勾選
+        if (petChanged) prefillPhotoShareConsent();
         refreshDepositPreview();
         await loadFirstVisitStatus(selectedPetId);
 

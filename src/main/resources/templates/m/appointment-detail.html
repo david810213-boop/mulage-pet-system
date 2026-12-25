@@ -36,6 +36,7 @@
       <span class="tag" th:if="${pet.isNeutered != null and pet.isNeutered}">已絕育</span>
       <span class="tag warn" th:if="${pet.hasSeparationAnxiety != null and pet.hasSeparationAnxiety}">分離焦慮</span>
       <th:block th:replace="~{fragments/pet-care :: tags(${pet})}"></th:block>
+      <th:block th:replace="~{fragments/pet-care :: photo(${pet})}"></th:block>
       <span class="tag" th:if="${pet.personalityTags != null and !pet.personalityTags.isEmpty()}"
             th:each="t : ${#strings.arraySplit(pet.personalityTags, ',')}" th:text="${t}">親人</span>
     </div>

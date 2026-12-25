@@ -92,6 +92,8 @@ public class PetResponse {
     private Boolean foodAllergy;         // null 是還沒回答
     private String foodAllergyNote;
     private Boolean treatsAllowed;       // null 是還沒回答
+    private Boolean photoShareConsent;   // 飼主的回答，null 是還沒回答
+    private boolean photoShareAllowed;   // 簽過契約同意、可以公開
     private String personalityTags;      // 逗號分隔字串，例如「親近人,容易緊張」
     private String healthHistory;        // 逗號分隔字串
     private String healthHistoryOther;
@@ -139,6 +141,8 @@ public class PetResponse {
         res.setFoodAllergy(pet.getFoodAllergy());
         res.setFoodAllergyNote(pet.getFoodAllergyNote());
         res.setTreatsAllowed(pet.getTreatsAllowed());
+        res.setPhotoShareConsent(pet.getPhotoShareConsent());
+        res.setPhotoShareAllowed(pet.isPhotoShareAllowed());
         res.setPersonalityTags(pet.getPersonalityTags());
         res.setHealthHistory(pet.getHealthHistory());
         res.setHealthHistoryOther(pet.getHealthHistoryOther());

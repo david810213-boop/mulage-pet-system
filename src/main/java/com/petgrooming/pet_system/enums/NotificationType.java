@@ -25,6 +25,8 @@ public enum NotificationType {
     STAFF_TOP_UP_SUBMITTED("儲值申請待審核", "顧客在 LINE 送出轉帳儲值申請時", NotificationRecipientMode.ADMINS),
     STAFF_DEPOSIT_SUBMITTED("訂金待核帳", "顧客回報訂金匯款後五碼時", NotificationRecipientMode.ALL_STAFF),
     STAFF_DEPOSIT_EXPIRED("逾期未付訂金，已自動取消", "超過付款期限自動取消時", NotificationRecipientMode.ALL_STAFF),
+    STAFF_PHOTO_WITHDRAWN("撤回照片分享同意", "簽過同意的顧客改成不同意時，提醒刪除已分享的照片",
+            NotificationRecipientMode.ALL_STAFF),
     STAFF_LOW_STOCK("店用洗劑庫存不足", "低於安全庫存時通知一次，補貨到安全庫存以上才會重新計算",
             NotificationRecipientMode.ALL_STAFF);
 

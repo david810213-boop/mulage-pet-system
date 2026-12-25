@@ -804,6 +804,8 @@
                               th:text="${p.foodAllergy != null and p.foodAllergy ? '食物過敏' + (#strings.isEmpty(p.foodAllergyNote) ? '' : '：' + p.foodAllergyNote) : ''}
                                        + ${p.foodAllergy != null and p.foodAllergy and p.treatsAllowed != null and !p.treatsAllowed ? '・' : ''}
                                        + ${p.treatsAllowed != null and !p.treatsAllowed ? '不可餵零食' : ''}"></span>
+                        <span style="font-size: 12px; margin-left: 6px" th:style="${p.photoShareAllowed} ? 'color:#2e7d32' : 'color:#8a6f3f'"
+                              th:text="${p.photoShareAllowed} ? '照片可公開' : (${p.photoShareConsent != null and p.photoShareConsent} ? '照片不可公開（還沒簽契約）' : '照片不可公開')"></span>
                         <a
                           th:href="@{/admin/pets/{id}/edit(id=${p.id})}"
                           style="
