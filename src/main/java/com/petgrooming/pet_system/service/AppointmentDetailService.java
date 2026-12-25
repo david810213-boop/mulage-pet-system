@@ -130,7 +130,7 @@ public class AppointmentDetailService {
                                     .priceMin(locked.containsKey(item.getId()) ? null : PriceBounds.of(item).min())
                                     .priceMax(locked.containsKey(item.getId()) ? null : PriceBounds.of(item).max()),
                             new PriceLine(PetComboLockService.priceFor(locked, item), item.getPerformanceCategory(),
-                                    true, item.isTierAddon(), item.isDiscountEligible())))
+                                    true, item.isTierAddon(), item.isDiscountEligible(), item.offerName())))
                     .toList(), discounts);
         }
         Map<Long, GroomingItem> groomingItems = groomingItemRepository.findAllById(checkinItems.stream()
@@ -151,7 +151,8 @@ public class AppointmentDetailService {
                                             ? ci.getOperatorStaff().getName() : null)
                                     .retailItem(ci.getRetailProductId() != null),
                             new PriceLine(ci.getPrice(), ci.getPerformanceCategory(), ci.getGroomingItemId() != null,
-                                    source != null && source.isTierAddon(), memberDiscountEligible(ci, source)));
+                                    source != null && source.isTierAddon(), memberDiscountEligible(ci, source),
+                                    source != null ? source.offerName() : null));
                 })
                 .toList(), discounts);
     }
@@ -183,8 +184,8 @@ public class AppointmentDetailService {
             PriceLine line = prices.get(i);
             items.add(rows.get(i).item()
                     .discountEligible(line.memberEligible())
-                    .rewashEligible(offers.applies(DiscountType.REWASH, line.category(), line.tierAddon()))
-                    .firstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, line.category(), line.tierAddon()))
+                    .rewashEligible(offers.applies(DiscountType.REWASH, line))
+                    .firstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, line))
                     .promotion(PromotionLabel.of(promotions.get(i).rule()))
                     .appliedDiscountType(discounts.paid() ? applied.get(i).type() : null)
                     .appliedDiscountLabel(discounts.paid() ? applied.get(i).label() : null)

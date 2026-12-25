@@ -799,6 +799,11 @@
                                    + (${p.gender} != null ? '・' + ${p.gender} : '')
                                    + (${p.isNeutered} != null and ${p.isNeutered} ? '・已絕育' : (${p.isNeutered} != null ? '・未絕育' : ''))"
                         ></span>
+                        <span style="font-size: 12px; color: #c62828; margin-left: 6px"
+                              th:if="${(p.foodAllergy != null and p.foodAllergy) or (p.treatsAllowed != null and !p.treatsAllowed)}"
+                              th:text="${p.foodAllergy != null and p.foodAllergy ? '食物過敏' + (#strings.isEmpty(p.foodAllergyNote) ? '' : '：' + p.foodAllergyNote) : ''}
+                                       + ${p.foodAllergy != null and p.foodAllergy and p.treatsAllowed != null and !p.treatsAllowed ? '・' : ''}
+                                       + ${p.treatsAllowed != null and !p.treatsAllowed ? '不可餵零食' : ''}"></span>
                         <a
                           th:href="@{/admin/pets/{id}/edit(id=${p.id})}"
                           style="

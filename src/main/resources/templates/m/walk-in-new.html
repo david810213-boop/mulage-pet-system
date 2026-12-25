@@ -89,8 +89,9 @@
             </th:block>
           </div>
         </div>
-        <div class="tags" th:if="${pet != null and pet.notes != null and !pet.notes.isEmpty()}">
-          <span class="tag warn" th:text="${pet.notes}">怕吹風機</span>
+        <div class="tags" th:if="${pet != null}">
+          <th:block th:replace="~{fragments/pet-care :: tags(${pet})}"></th:block>
+          <span class="tag warn" th:if="${pet.notes != null and !pet.notes.isEmpty()}" th:text="${pet.notes}">怕吹風機</span>
         </div>
       </section>
 

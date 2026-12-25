@@ -171,4 +171,9 @@ public class GroomingItem {
     public boolean isPetSpecific() {
         return serviceName != null;
     }
+
+    /** 優惠用來認服務的名稱：價目表的項目名稱帶品種與體重，所以用服務名稱。 */
+    public String offerName() {
+        return serviceName != null ? serviceName : name;
+    }
 }

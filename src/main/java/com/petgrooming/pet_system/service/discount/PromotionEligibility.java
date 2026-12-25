@@ -64,6 +64,7 @@ public class PromotionEligibility {
         return discountRuleService.activeOn(visit.date()).stream()
                 .filter(rule -> rule.matches(visit.petType()))
                 .filter(rule -> isEligible(rule, visit, services))
+                .filter(rule -> rule.comboServiceNames().isEmpty() || rule.comboMetBy(services.get()))
                 .toList();
     }
 

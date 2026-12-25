@@ -113,6 +113,20 @@ public class Pet {
     @Column(name = "chip_number", length = 50)
     private String chipNumber;          // 晶片號碼（hasChip=true 才有意義；貓咪未辦登記可留空）
 
+    /** 生日；年齡仍是必填欄位，生日不知道時可以留空。 */
+    private LocalDate birthday;
+
+    /** 有沒有食物過敏；null 是還沒回答（這個問題上線前建立的毛孩）。 */
+    @Column(name = "food_allergy")
+    private Boolean foodAllergy;
+
+    @Column(name = "food_allergy_note", length = 200)
+    private String foodAllergyNote;     // 對什麼過敏
+
+    /** 來店時可不可以餵零食；null 是還沒回答。 */
+    @Column(name = "treats_allowed")
+    private Boolean treatsAllowed;
+
     @Column(name = "personality_tags", length = 200)
     private String personalityTags;     // 個性，逗號分隔（例如「親近人,容易緊張」）
 

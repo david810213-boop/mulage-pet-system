@@ -108,7 +108,8 @@ public class FirstVisitService {
     /** 「首次體驗優惠」9 折寫成「首次體驗 9 折」。 */
     private static String shortOffer(DiscountRule rule) {
         String name = rule.getName();
-        return (name.endsWith("優惠") ? name.substring(0, name.length() - 2) : name) + " " + rule.offerText();
+        return (name.endsWith("優惠") ? name.substring(0, name.length() - 2) : name) + " " + rule.offerText()
+                + (rule.comboServiceNames().isEmpty() ? "" : "（要" + rule.comboText() + "）");
     }
 
     private boolean hasRewashOffer(Pet pet) {

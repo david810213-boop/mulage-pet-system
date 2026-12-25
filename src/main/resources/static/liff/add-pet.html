@@ -388,6 +388,28 @@
       </div>
 
       <div class="field">
+        <label for="birthday">毛孩生日 <span class="hint">（不知道可留空，填了會自動算年齡）</span></label>
+        <input type="date" id="birthday" />
+      </div>
+
+      <div class="field">
+        <label>有無食物過敏 <span class="req">*</span></label>
+        <div class="radio-group">
+          <div class="radio-btn" data-value="false" onclick="selectRadio('foodAllergy', 'false', this)">無</div>
+          <div class="radio-btn" data-value="true" onclick="selectRadio('foodAllergy', 'true', this)">有</div>
+        </div>
+        <input type="text" id="foodAllergyNote" maxlength="200" aria-label="對什麼食物過敏" placeholder="對什麼過敏？例如：雞肉、牛奶" style="margin-top:8px; display:none;" />
+      </div>
+
+      <div class="field">
+        <label>來店時可以餵零食嗎 <span class="req">*</span></label>
+        <div class="radio-group">
+          <div class="radio-btn" data-value="true" onclick="selectRadio('treatsAllowed', 'true', this)">可以</div>
+          <div class="radio-btn" data-value="false" onclick="selectRadio('treatsAllowed', 'false', this)">不可以</div>
+        </div>
+      </div>
+
+      <div class="field">
         <label>個性 <span class="hint">（可複選）</span></label>
         <div class="tag-group" id="personalityGroup">
           <div class="tag-btn" data-value="親近人" onclick="toggleTag('personality', '親近人', this)">親近人</div>
@@ -497,6 +519,8 @@
         neutered: null,
         hasChip: null,
         hasVet: null,
+        foodAllergy: null,
+        treatsAllowed: null,
         personality: [],
         health: [],
       };
@@ -612,6 +636,11 @@
           }
           selectRadioProgrammatic("hasChip", pet.hasChip ? "true" : "false");
           if (pet.hasChip) markFilled("chipNumber", pet.chipNumber);
+          markFilled("birthday", pet.birthday);
+          // 這兩題上線前建立的毛孩沒有答案，不預選，請家長補答
+          if (typeof pet.foodAllergy === "boolean") selectRadioProgrammatic("foodAllergy", String(pet.foodAllergy));
+          if (pet.foodAllergy) markFilled("foodAllergyNote", pet.foodAllergyNote);
+          if (typeof pet.treatsAllowed === "boolean") selectRadioProgrammatic("treatsAllowed", String(pet.treatsAllowed));
 
           (pet.personalityTags ? pet.personalityTags.split(",") : []).forEach((tag) => {
             toggleTagProgrammatic("personality", tag.trim());
@@ -672,6 +701,10 @@
         if (field === "petType") onPetTypeChanged();
         if (field === "hasChip") {
           document.getElementById("chipNumber").style.display =
+            value === "true" ? "block" : "none";
+        }
+        if (field === "foodAllergy") {
+          document.getElementById("foodAllergyNote").style.display =
             value === "true" ? "block" : "none";
         }
         if (field === "hasVet") {
@@ -835,6 +868,23 @@
         return;
       }
 
+      function localToday() {
+        const now = new Date();
+        const two = (n) => String(n).padStart(2, "0");
+        return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+      }
+
+      // 填了生日就換算成年齡（取到 0.1 歲），家長仍可自己修改
+      document.getElementById("birthday").max = localToday();
+      document.getElementById("birthday").addEventListener("change", function () {
+        if (!this.value || this.value > localToday()) return;
+        const [y, m, d] = this.value.split("-").map(Number);
+        const now = new Date();
+        let months = (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m);
+        if (now.getDate() < d) months--;
+        document.getElementById("age").value = Math.floor((Math.max(0, months) / 12) * 10) / 10;
+      });
+
       async function submitForm() {
         if (!jwtToken) {
           showToast("請先登入", "error");
@@ -885,6 +935,25 @@
           return;
         }
 
+        const birthday = document.getElementById("birthday").value;
+        if (birthday && birthday > localToday()) {
+          showToast("生日不能是未來的日期", "error");
+          return;
+        }
+        if (formData.foodAllergy === null) {
+          showToast("請選擇有無食物過敏", "error");
+          return;
+        }
+        const foodAllergyNote = document.getElementById("foodAllergyNote").value.trim();
+        if (formData.foodAllergy === "true" && !foodAllergyNote) {
+          showToast("請填寫對什麼食物過敏", "error");
+          return;
+        }
+        if (formData.treatsAllowed === null) {
+          showToast("請選擇來店時可不可以餵零食", "error");
+          return;
+        }
+
         const btn = document.getElementById("submitBtn");
         btn.disabled = true;
         btn.textContent = isEditMode ? "儲存中..." : "新增中...";
@@ -911,6 +980,10 @@
               isNeutered: formData.neutered === "true",
               hasChip: formData.hasChip === "true",
               chipNumber: document.getElementById("chipNumber").value.trim() || null,
+              birthday: birthday || null,
+              foodAllergy: formData.foodAllergy === "true",
+              foodAllergyNote: formData.foodAllergy === "true" ? foodAllergyNote : null,
+              treatsAllowed: formData.treatsAllowed === "true",
               personalityTags: formData.personality.join(",") || null,
               healthHistory: formData.health.join(",") || null,
               healthHistoryOther: document.getElementById("healthOther").value.trim() || null,
@@ -978,6 +1051,7 @@
             // 新增成功後清空表單
             document.getElementById("petName").value = "";
             document.getElementById("breed").value = "";
+            document.getElementById("breedDogSelect").value = "";
             document.getElementById("breedCatSelect").value = "";
             document.getElementById("breedCatOther").value = "";
             document.getElementById("breedCatOther").style.display = "none";
@@ -989,8 +1063,12 @@
             document
               .querySelectorAll(".radio-btn")
               .forEach((b) => b.classList.remove("selected"));
-            Object.keys(formData).forEach((k) => (formData[k] = null));
-            document.getElementById("sizeResult").classList.remove("show");
+            document.querySelectorAll(".tag-btn").forEach((b) => b.classList.remove("selected"));
+            ["birthday", "foodAllergyNote"].forEach((id) => (document.getElementById(id).value = ""));
+            document.getElementById("foodAllergyNote").style.display = "none";
+            // 個性、病史是複選，要清成空清單，否則接著新增第二隻會送不出去
+            Object.keys(formData).forEach((k) => (formData[k] = Array.isArray(formData[k]) ? [] : null));
+            onPetTypeChanged();
           }, 2000);
         } catch (e) {
           showToast("網路錯誤，請重試", "error");

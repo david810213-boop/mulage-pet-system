@@ -13,6 +13,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -77,6 +78,13 @@ public class DiscountRule {
     @Column(name = "full_groom_only", nullable = false)
     private boolean fullGroomOnly;
 
+    /**
+     * 要跟洗澡一起消費才有優惠的服務，換行分隔，做到其中一項就算；null 是沒有這個條件。
+     * 存的是服務名稱（價目表的服務名稱，或服務項目的名稱），所以各體重級距不用分開設定。
+     */
+    @Column(name = "combo_services", length = 1000)
+    private String comboServices;
+
     /** 打折後每項服務捨去到 50 元的倍數，見 docs/adr/0015-tail-rounding.md。 */
     @Column(name = "round_tail", nullable = false)
     private boolean roundTail;
@@ -95,6 +103,29 @@ public class DiscountRule {
 
     public boolean matches(PetType type) {
         return petType == null || petType == type;
+    }
+
+    public List<String> comboServiceNames() {
+        return comboServices == null ? List.of() : comboServices.lines().toList();
+    }
+
+    /** 這張單的服務有沒有達到「一起消費」的條件：要有適用的主要服務（洗澡），再加上指定服務其中一項。 */
+    public boolean comboMetBy(List<GroomingItem> services) {
+        List<String> combo = comboServiceNames();
+        if (combo.isEmpty()) {
+            return true;
+        }
+        DiscountScope main = scope == DiscountScope.ALL ? DiscountScope.MAIN : scope;
+        return services.stream().anyMatch(item -> combo.contains(item.offerName()))
+                && services.stream().anyMatch(item -> !combo.contains(item.offerName()) && !item.isTierAddon()
+                        && main.covers(petType, item.getPerformanceCategory(), false));
+    }
+
+    /** 「洗澡與 SPA 一起消費」；沒有這個條件時是空字串。 */
+    public String comboText() {
+        List<String> combo = comboServiceNames();
+        return combo.isEmpty() ? "" : (scope == DiscountScope.BATH || scope == DiscountScope.BATH_AND_CARE
+                ? "洗澡" : "洗澡（或洗澡＋剪毛）") + "與 " + String.join("／", combo) + " 一起消費";
     }
 
     /** 這個項目適不適用；呼叫端要先排除零售商品與自訂金額的項目。 */

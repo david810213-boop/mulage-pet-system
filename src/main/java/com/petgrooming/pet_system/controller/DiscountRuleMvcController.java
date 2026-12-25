@@ -29,6 +29,7 @@ public class DiscountRuleMvcController {
         model.addAttribute("user", user);
         model.addAttribute("rules", discountRuleService.listAll());
         model.addAttribute("scopes", DiscountScope.values());
+        model.addAttribute("comboChoices", discountRuleService.comboChoices());
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("tailRoundingEnabled", tailRoundingService.isEnabled());
         return "admin/discount-rules";

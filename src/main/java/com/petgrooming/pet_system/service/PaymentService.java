@@ -417,7 +417,8 @@ public class PaymentService {
                     petComboLockService.findPet(appointment.getUser(), appointment.getPetName()).orElse(null));
             return appointment.getSelectedItems().stream()
                     .map(item -> new PriceLine(PetComboLockService.priceFor(locked, item),
-                            item.getPerformanceCategory(), true, item.isTierAddon(), item.isDiscountEligible()))
+                            item.getPerformanceCategory(), true, item.isTierAddon(), item.isDiscountEligible(),
+                            item.offerName()))
                     .toList();
         }
         // 開單項目的會員折扣資格以服務項目目前的設定為準；零售商品、自訂項目（沒有對應服務項目）不打折，
@@ -430,7 +431,8 @@ public class PaymentService {
                     GroomingItem source = item.getGroomingItemId() != null ? sourceById.get(item.getGroomingItemId()) : null;
                     return new PriceLine(item.getPrice(), item.getPerformanceCategory(),
                             item.getGroomingItemId() != null, source != null && source.isTierAddon(),
-                            item.getGroomingItemId() != null && (source == null || source.isDiscountEligible()));
+                            item.getGroomingItemId() != null && (source == null || source.isDiscountEligible()),
+                            source != null ? source.offerName() : null);
                 })
                 .toList();
     }

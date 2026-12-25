@@ -256,6 +256,36 @@
             </div>
 
             <div class="field">
+              <label>毛孩生日 <span style="font-size: 12px; color: #999; font-weight: 400">（不知道可留空）</span></label>
+              <input type="date" name="birthday" th:value="${petRequest?.birthday}" />
+            </div>
+
+            <div class="field">
+              <label>有無食物過敏</label>
+              <div style="display: flex; gap: 12px; margin-top: 4px; margin-bottom: 8px">
+                <label style="display: flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer;">
+                  <input type="radio" name="foodAllergy" value="false" th:checked="${petRequest?.foodAllergy == false}" /> 無
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer;">
+                  <input type="radio" name="foodAllergy" value="true" th:checked="${petRequest?.foodAllergy == true}" /> 有
+                </label>
+              </div>
+              <input type="text" name="foodAllergyNote" maxlength="200" placeholder="對什麼過敏（有過敏時填寫）" th:value="${petRequest?.foodAllergyNote}" />
+            </div>
+
+            <div class="field">
+              <label>來店時可以餵零食嗎</label>
+              <div style="display: flex; gap: 12px; margin-top: 4px">
+                <label style="display: flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer;">
+                  <input type="radio" name="treatsAllowed" value="true" th:checked="${petRequest?.treatsAllowed == true}" /> 可以
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer;">
+                  <input type="radio" name="treatsAllowed" value="false" th:checked="${petRequest?.treatsAllowed == false}" /> 不可以
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
               <label>晶片</label>
               <div style="display: flex; gap: 12px; margin-top: 4px; margin-bottom: 8px">
                 <label style="display: flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer;">

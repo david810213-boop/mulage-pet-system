@@ -302,6 +302,9 @@
           <div class="pet-tags" id="discountTag-${p.id}"></div>
           <div class="pet-info">
             體重：<b>${p.weight} kg</b>　年齡：<b>${p.age} 歲</b>
+            ${p.birthday ? "<br>生日：<b>" + escapeHtml(p.birthday) + "</b>" : ""}
+            ${typeof p.foodAllergy === "boolean" ? "<br>食物過敏：<b>" + (p.foodAllergy ? escapeHtml(p.foodAllergyNote || "有") : "無") + "</b>" : ""}
+            ${typeof p.treatsAllowed === "boolean" ? "<br>來店餵零食：<b>" + (p.treatsAllowed ? "可以" : "不可以") + "</b>" : ""}
             ${p.notes ? "<br>注意事項：<b>" + escapeHtml(p.notes) + "</b>" : ""}
           </div>
           <!-- 每次美容的狀況備註與照片 -->

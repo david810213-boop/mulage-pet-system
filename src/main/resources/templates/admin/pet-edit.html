@@ -72,6 +72,34 @@
             </div>
           </div>
 
+          <h3>生日與飲食</h3>
+          <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; margin-bottom:16px; align-items:end;">
+            <div>
+              <label style="display:block; font-size:12px; color:var(--brown-light); margin-bottom:4px;">生日（不知道可留空）</label>
+              <input type="date" name="birthday" th:value="${pet.birthday}" style="width:100%; padding:8px;" />
+            </div>
+            <div>
+              <label style="display:block; font-size:12px; color:var(--brown-light); margin-bottom:4px;">來店時可以餵零食嗎</label>
+              <select name="treatsAllowed" style="width:100%; padding:8px;">
+                <option value="">未填寫</option>
+                <option value="true" th:selected="${pet.treatsAllowed != null and pet.treatsAllowed}">可以</option>
+                <option value="false" th:selected="${pet.treatsAllowed != null and !pet.treatsAllowed}">不可以</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-size:12px; color:var(--brown-light); margin-bottom:4px;">有無食物過敏</label>
+              <select name="foodAllergy" style="width:100%; padding:8px;">
+                <option value="">未填寫</option>
+                <option value="false" th:selected="${pet.foodAllergy != null and !pet.foodAllergy}">無</option>
+                <option value="true" th:selected="${pet.foodAllergy != null and pet.foodAllergy}">有</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block; font-size:12px; color:var(--brown-light); margin-bottom:4px;">對什麼過敏（有過敏時填寫）</label>
+              <input type="text" name="foodAllergyNote" maxlength="200" th:value="${pet.foodAllergyNote}" style="width:100%; padding:8px;" />
+            </div>
+          </div>
+
           <h3>晶片資訊</h3>
           <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; margin-bottom:16px; align-items:end;">
             <div>

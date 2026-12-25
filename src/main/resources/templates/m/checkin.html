@@ -27,6 +27,9 @@
         </div>
       </div>
     </div>
+    <div class="tags" th:if="${pet != null}">
+      <th:block th:replace="~{fragments/pet-care :: tags(${pet})}"></th:block>
+    </div>
   </section>
 
   <div class="lock-box" th:if="${pet != null and pet.lockedGroomingItemId != null}"

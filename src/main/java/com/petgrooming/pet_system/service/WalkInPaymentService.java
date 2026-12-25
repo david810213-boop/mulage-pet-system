@@ -25,11 +25,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -291,8 +290,8 @@ public class WalkInPaymentService {
         for (int i = 0; i < prices.size() && i < lines.size(); i++) {
             WalkInOrderResponse.ItemLine line = lines.get(i);
             PriceLine price = prices.get(i);
-            line.setRewashEligible(offers.applies(DiscountType.REWASH, price.category(), price.tierAddon()));
-            line.setFirstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, price.category(), price.tierAddon()));
+            line.setRewashEligible(offers.applies(DiscountType.REWASH, price));
+            line.setFirstVisitEligible(offers.applies(DiscountType.FIRST_VISIT, price));
             line.setPromotion(PromotionLabel.of(promotions.get(i).rule()));
             if (order.isPaid()) {
                 line.setAppliedDiscountType(applied.get(i).type());
@@ -356,22 +355,19 @@ public class WalkInPaymentService {
         return offers.total(priceLines(order).stream().map(PriceLine::withoutMemberDiscount).toList(), 1.0);
     }
 
+    /** 開單項目只存分類，分不出加購跟單項加購，也沒有服務名稱，所以要對回服務項目。 */
     private List<PriceLine> priceLines(WalkInOrder order) {
-        Set<Long> tierAddonIds = tierAddonItemIds(order);
-        return order.getItems().stream()
-                .map(item -> new PriceLine(item.getPrice(), item.getPerformanceCategory(), item.getGroomingItemId() != null,
-                        tierAddonIds.contains(item.getGroomingItemId()), item.isDiscountEligible()))
-                .toList();
-    }
-
-    /** 這張單裡屬於「依體型加購」的服務項目 id（開單項目只存分類，分不出加購跟單項加購）。 */
-    private Set<Long> tierAddonItemIds(WalkInOrder order) {
         List<Long> ids = order.getItems().stream()
                 .map(WalkInOrderItem::getGroomingItemId).filter(Objects::nonNull).distinct().toList();
-        if (ids.isEmpty()) {
-            return Collections.emptySet(); // 零售商品的 groomingItemId 是 null，Set.of() 查 null 會丟例外
-        }
-        return groomingItemRepository.findAllById(ids).stream()
-                .filter(GroomingItem::isTierAddon).map(GroomingItem::getId).collect(Collectors.toSet());
+        Map<Long, GroomingItem> sources = groomingItemRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(GroomingItem::getId, source -> source));
+        return order.getItems().stream()
+                .map(item -> {
+                    GroomingItem source = sources.get(item.getGroomingItemId());
+                    return new PriceLine(item.getPrice(), item.getPerformanceCategory(), item.getGroomingItemId() != null,
+                            source != null && source.isTierAddon(), item.isDiscountEligible(),
+                            source != null ? source.offerName() : null);
+                })
+                .toList();
     }
 }
