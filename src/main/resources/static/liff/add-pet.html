@@ -410,6 +410,15 @@
       </div>
 
       <div class="field">
+        <label>可以在社群分享毛孩的美容照片嗎 <span class="req">*</span></label>
+        <div class="radio-group">
+          <div class="radio-btn" data-value="true" onclick="selectRadio('photoShare', 'true', this)">同意</div>
+          <div class="radio-btn" data-value="false" onclick="selectRadio('photoShare', 'false', this)">不同意</div>
+        </div>
+        <div class="hint" style="margin-top:4px">不會公開您的個人資料；不同意不影響服務，之後可以隨時修改。簽契約時會再請您確認一次，簽名後才會分享。</div>
+      </div>
+
+      <div class="field">
         <label>個性 <span class="hint">（可複選）</span></label>
         <div class="tag-group" id="personalityGroup">
           <div class="tag-btn" data-value="親近人" onclick="toggleTag('personality', '親近人', this)">親近人</div>
@@ -521,6 +530,7 @@
         hasVet: null,
         foodAllergy: null,
         treatsAllowed: null,
+        photoShare: null,
         personality: [],
         health: [],
       };
@@ -641,6 +651,7 @@
           if (typeof pet.foodAllergy === "boolean") selectRadioProgrammatic("foodAllergy", String(pet.foodAllergy));
           if (pet.foodAllergy) markFilled("foodAllergyNote", pet.foodAllergyNote);
           if (typeof pet.treatsAllowed === "boolean") selectRadioProgrammatic("treatsAllowed", String(pet.treatsAllowed));
+          if (typeof pet.photoShareConsent === "boolean") selectRadioProgrammatic("photoShare", String(pet.photoShareConsent));
 
           (pet.personalityTags ? pet.personalityTags.split(",") : []).forEach((tag) => {
             toggleTagProgrammatic("personality", tag.trim());
@@ -953,6 +964,10 @@
           showToast("請選擇來店時可不可以餵零食", "error");
           return;
         }
+        if (formData.photoShare === null) {
+          showToast("請選擇同不同意分享美容照片", "error");
+          return;
+        }
 
         const btn = document.getElementById("submitBtn");
         btn.disabled = true;
@@ -984,6 +999,7 @@
               foodAllergy: formData.foodAllergy === "true",
               foodAllergyNote: formData.foodAllergy === "true" ? foodAllergyNote : null,
               treatsAllowed: formData.treatsAllowed === "true",
+              photoShareConsent: formData.photoShare === "true",
               personalityTags: formData.personality.join(",") || null,
               healthHistory: formData.health.join(",") || null,
               healthHistoryOther: document.getElementById("healthOther").value.trim() || null,

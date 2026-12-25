@@ -100,6 +100,16 @@
             </div>
           </div>
 
+          <h3>社群分享照片</h3>
+          <div style="margin-bottom:16px; font-size:13px;">
+            <p style="margin:0 0 8px;">
+              目前：<b th:text="${pet.photoShareAllowed} ? '可以公開' : (${pet.photoShareConsent != null and pet.photoShareConsent} ? '不可公開（顧客同意，但還沒簽契約）' : (${pet.photoShareConsent != null} ? '不可公開（顧客不同意）' : '不可公開（顧客還沒回答）'))">不可公開</b>
+            </p>
+            <label th:if="${pet.photoShareConsent == null or pet.photoShareConsent}" style="display:flex; align-items:center; gap:6px; font-weight:400; margin:0;">
+              <input type="checkbox" name="photoShareConsent" value="false" style="width:16px; height:16px; margin:0;" />顧客告知不同意或要撤回（同意只能由顧客自己勾選）
+            </label>
+          </div>
+
           <h3>晶片資訊</h3>
           <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; margin-bottom:16px; align-items:end;">
             <div>

@@ -32,6 +32,7 @@
     <span class="tag" th:if="${pet.isNeutered != null and pet.isNeutered}">已絕育</span>
     <span class="tag warn" th:if="${pet.hasSeparationAnxiety != null and pet.hasSeparationAnxiety}">分離焦慮</span>
     <th:block th:replace="~{fragments/pet-care :: tags(${pet})}"></th:block>
+    <th:block th:replace="~{fragments/pet-care :: photo(${pet})}"></th:block>
     <span class="tag num" th:if="${pet.birthday != null}" th:text="'生日 ' + ${pet.birthday}">生日 2024-05-01</span>
     <span class="tag" th:each="t : ${personality}" th:text="${t}">親人</span>
     <span class="tag warn" th:each="t : ${health}" th:text="${t}">皮膚敏感</span>

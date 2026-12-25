@@ -70,6 +70,7 @@ public class AppointmentService {
     private final StoreProfileService storeProfileService; // 營業時間與聯絡方式
     private final BookingPolicyService bookingPolicyService; // 預約與訂金規則
     private final AppointmentItemRepository appointmentItemRepository;
+    private final PhotoShareConsentService photoShareConsentService;
     private final PerformanceRecordRepository performanceRecordRepository;
 
     @Transactional
@@ -132,6 +133,7 @@ public class AppointmentService {
         Appointment saved = appointmentRepository.save(appointment);
         if (contractRequired) {
             signatureRecordService.recordContract(saved, operator);
+            photoShareConsentService.sign(pet, saved.isPhotoShareConsent());
         }
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
         log.info("[預約建立] #{} 寫入完成：金額 {}，項目 {} 項，待付訂金 {}",
