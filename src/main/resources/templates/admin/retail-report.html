@@ -131,7 +131,7 @@
               </tr>
             </tbody>
           </table>
-          <p style="font-size: 12px; color: var(--brown-light); margin: 6px 0 0">「未指定」是結帳時還沒選銷售美容師的商品，在下方明細補填後獎金就會算給那位美容師。</p>
+          <p style="font-size: 12px; color: var(--brown-light); margin: 6px 0 0">「未指定」是結帳時還沒選銷售美容師的商品，在下方明細補填後獎金就會算給那位美容師；「無人推薦」是客人自己要買的，不計個人獎金。</p>
         </div>
 
         <!-- 明細 -->
@@ -170,10 +170,11 @@
                     <input type="hidden" name="fFrom" th:value="${report.from}" /><input type="hidden" name="fTo" th:value="${report.to}" /><input type="hidden" name="fProduct" th:value="${report.productId}" /><input type="hidden" name="fSeller" th:value="${report.sellerId}" />
                     <select name="staffId" style="font-size: 12px; max-width: 110px" aria-label="銷售美容師">
                       <option value="" th:selected="${l.sellerId == null}">未指定</option>
-                      <option th:if="${l.sellerId != null and !activeSellerIds.contains(l.sellerId)}"
+                      <option th:if="${l.sellerId != null and l.sellerId != -1 and !activeSellerIds.contains(l.sellerId)}"
                               th:value="${l.sellerId}" th:text="${l.sellerName}" selected>已停用員工</option>
                       <option th:each="s : ${sellerOptions}" th:value="${s.id}" th:text="${s.name}"
                               th:selected="${l.sellerId != null and l.sellerId == s.id}">員工</option>
+                      <option value="-1" th:selected="${l.sellerId != null and l.sellerId == -1}">無人推薦</option>
                     </select>
                     <button type="submit" class="btn btn-outline" style="padding: 2px 8px; font-size: 12px">存</button>
                   </form>

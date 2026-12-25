@@ -1,0 +1,93 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-TW">
+  <head th:replace="~{fragments/header :: common-head('我的 KPI | 慕沐村 Mulage pet')}"></head>
+  <body>
+    <div class="page-wrapper">
+      <div th:replace="~{fragments/nav :: nav}"></div>
+      <div class="content" th:with="r=${report.staff[0]}">
+        <h2 style="margin-bottom: 4px">🎯 我的 KPI</h2>
+        <p style="font-size: 13px; line-height: 1.7; color: var(--brown-light); margin-bottom: 1rem">
+          代客預約依預約日期統計，客人來店並結帳才算；初體驗與零售依結帳日期統計。
+          初體驗接待算接進的人（預約是按「開始服務」的員工，現場單是開單的員工）；客單價是折扣後實收，不含零售商品。
+        </p>
+
+        <form method="get" action="/admin/performance/my-kpi" class="card"
+              style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 1rem">
+          <div class="field" style="margin: 0">
+            <label for="kpiFrom">開始日期</label>
+            <input id="kpiFrom" type="date" name="from" th:value="${report.from}" required />
+          </div>
+          <div class="field" style="margin: 0">
+            <label for="kpiTo">結束日期</label>
+            <input id="kpiTo" type="date" name="to" th:value="${report.to}" required />
+          </div>
+          <button type="submit" class="btn btn-primary">查詢</button>
+          <a class="btn btn-outline" style="text-decoration: none"
+             th:href="@{/admin/performance/my-kpi(from=${today.withDayOfMonth(1)},to=${today})}">本月</a>
+          <a class="btn btn-outline" style="text-decoration: none"
+             th:href="@{/admin/performance/my-kpi(from=${today.minusMonths(1).withDayOfMonth(1)},to=${today.withDayOfMonth(1).minusDays(1)})}">上月</a>
+        </form>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 1rem">
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">代客預約（已結帳）</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="${r.bookings.paid} + ' 筆'">0</div>
+            <div style="font-size: 12px; color: var(--brown-light)" th:text="'未完成 ' + ${r.bookings.open} + '・已取消 ' + ${r.bookings.cancelled}"></div>
+          </div>
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">初體驗接待</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="${r.firstVisit.count} + ' 筆'">0</div>
+            <div style="font-size: 12px; color: var(--brown-light)" th:text="'狗 ' + ${r.firstVisitDog.count} + '・貓 ' + ${r.firstVisitCat.count}"></div>
+          </div>
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">初體驗客單價（純服務）</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="(${r.firstVisit.count == 0} ? '—' : '$' + ${#numbers.formatInteger(r.firstVisit.average(), 1, 'COMMA')})">0</div>
+            <div style="font-size: 12px; color: var(--brown-light)" th:text="'狗 ' + (${r.firstVisitDog.count == 0} ? '—' : '$' + ${#numbers.formatInteger(r.firstVisitDog.average(), 1, 'COMMA')}) + '・貓 ' + (${r.firstVisitCat.count == 0} ? '—' : '$' + ${#numbers.formatInteger(r.firstVisitCat.average(), 1, 'COMMA')})"></div>
+          </div>
+          <div class="card" style="text-align: center; padding: 1rem">
+            <div style="font-size: 12px; color: var(--brown-light)">零售銷售</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="${r.retailQuantity} + ' 件'">0</div>
+            <div style="font-size: 12px; color: var(--brown-light)" th:text="'$' + ${#numbers.formatInteger(r.retailRevenue, 1, 'COMMA')}"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 1rem">
+          <h3 style="font-size: 15px; margin-bottom: 8px">初體驗明細</h3>
+          <table data-tt>
+            <thead><tr><th>結帳時間</th><th>單號</th><th>會員</th><th>毛孩</th><th>種類</th><th>純服務實收</th></tr></thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(report.firstVisits)}"><td colspan="6" class="empty">這段期間沒有初體驗的單</td></tr>
+              <tr th:each="f : ${report.firstVisits}">
+                <td th:text="${#temporals.format(f.paidAt, 'yyyy/MM/dd HH:mm')}"></td>
+                <td th:text="${f.code}"></td>
+                <td th:text="${f.memberName}"></td>
+                <td th:text="${f.petName}"></td>
+                <td th:text="${f.petType}"></td>
+                <td th:text="'$' + ${#numbers.formatInteger(f.serviceAmount, 1, 'COMMA')}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size: 15px; margin-bottom: 8px">代客預約明細</h3>
+          <table data-tt>
+            <thead><tr><th>預約日期</th><th>時間</th><th>預約編號</th><th>會員</th><th>毛孩</th><th>結果</th></tr></thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(report.bookings)}"><td colspan="6" class="empty">這段期間沒有代客預約</td></tr>
+              <tr th:each="b : ${report.bookings}">
+                <td th:text="${#temporals.format(b.date, 'yyyy/MM/dd')}"></td>
+                <td th:text="${b.startTime}"></td>
+                <td th:text="${b.code}"></td>
+                <td th:text="${b.memberName}"></td>
+                <td th:text="${b.petName}"></td>
+                <td th:text="${b.result}"
+                    th:style="${b.result == '已結帳'} ? 'color:#2e7d32; font-weight:700' : (${b.result == '已取消'} ? 'color:#c62828' : '')"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

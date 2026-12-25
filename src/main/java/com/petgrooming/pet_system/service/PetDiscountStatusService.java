@@ -27,6 +27,7 @@ public class PetDiscountStatusService {
     private final FirstVisitConfirmService firstVisitConfirmService;
     private final WalletService walletService;
     private final TailRoundingService tailRoundingService;
+    private final DogFirstVisitDiscountSwitch dogFirstVisitDiscountSwitch;
 
     /**
      * @param referenceDate 計算距上次洗澡天數的基準日：應該用顧客實際選的預約日期，
@@ -42,7 +43,8 @@ public class PetDiscountStatusService {
         boolean isCat = "CAT".equals(petType);
         boolean isDog = "DOG".equals(petType);
 
-        boolean firstVisitEligible = !petConsumptionHistoryService.hasPriorPaidService(owner.getId(), pet.getName(), null);
+        boolean firstVisitEligible = !petConsumptionHistoryService.hasPriorPaidService(owner.getId(), pet.getName(), null)
+                && !(isDog && !dogFirstVisitDiscountSwitch.isEnabled());
 
         boolean rewashEligible = false;
         Long lastBathDaysAgo = null;

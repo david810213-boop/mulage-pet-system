@@ -265,6 +265,20 @@ public class Appointment {
     @Column(name = "rescheduled_from", length = 40)
     private String rescheduledFrom;
 
+    // 代客預約時建立這筆預約的員工；null＝顧客自己預約。操作紀錄只留 60 天，KPI 要能查更久，所以存在預約上
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booked_by_staff_id")
+    @ToString.Exclude
+    private User bookedByStaff;
+
+    // 結帳當下判定是不是初體驗（第一次來店），員工 KPI 用；null＝還沒結帳，或這個欄位上線前結帳、無法判定的舊單
+    @Column(name = "first_visit")
+    private Boolean firstVisit;
+
+    // 結帳當下有沒有提供狗狗首次體驗優惠；null＝還沒結帳或舊單。明細反推折扣種類時靠它判斷，見 DogFirstVisitDiscountSwitch
+    @Column(name = "dog_first_visit_discount")
+    private Boolean dogFirstVisitDiscount;
+
     /** 這筆預約還保留著、尚未折抵或退還的訂金。 */
     public int depositCredit() {
         return Math.max(0, depositPaid - depositApplied - depositRefundAmount - depositForfeitedAmount);

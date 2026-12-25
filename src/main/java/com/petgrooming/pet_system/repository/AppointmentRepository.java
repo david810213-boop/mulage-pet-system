@@ -200,4 +200,32 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             group by a.user.id, a.user.username, a.user.name
             """)
     List<MemberAmount> sumPendingRefundByMember();
+
+    /** 員工 KPI：代客預約的一筆。只取需要的欄位，不載入存簽名圖片的 LONGTEXT。 */
+    interface StaffBooking {
+        Long getAppointmentId();
+
+        Long getStaffId();
+
+        LocalDate getBookingDate();
+
+        LocalTime getBookingTime();
+
+        String getMemberName();
+
+        String getPetName();
+
+        AppointmentStatus getStatus();
+
+        Boolean getPaid();
+    }
+
+    @Query("""
+            select a.id as appointmentId, a.bookedByStaff.id as staffId, a.date as bookingDate, a.startTime as bookingTime,
+                   u.name as memberName, a.petName as petName, a.status as status, a.paid as paid
+            from Appointment a join a.user u
+            where a.bookedByStaff is not null and a.date between :from and :to
+            order by a.date desc, a.startTime desc, a.id desc
+            """)
+    List<StaffBooking> findStaffBookings(@Param("from") LocalDate from, @Param("to") LocalDate to);
 }

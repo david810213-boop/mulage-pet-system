@@ -385,7 +385,7 @@ public class WalkInOrderMvcController {
                            RedirectAttributes ra,
                            @CurrentUser User user) {
         try {
-            retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
             if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
                 operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id, shampooFormula.trim());
             }

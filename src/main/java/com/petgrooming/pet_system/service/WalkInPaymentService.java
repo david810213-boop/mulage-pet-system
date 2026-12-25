@@ -13,6 +13,7 @@ import com.petgrooming.pet_system.model.WalkInOrderItem;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import com.petgrooming.pet_system.repository.PerformanceRecordRepository;
+import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.service.discount.CheckoutAmount;
@@ -46,6 +47,9 @@ public class WalkInPaymentService {
     private final RetailSalesService retailSalesService; // 結帳時記下零售成本與團體提撥比例
     private final DiscountCalculator discountCalculator; // 首次體驗／回洗優惠與會員折扣擇優
     private final GroomingItemRepository groomingItemRepository;
+    private final PetConsumptionHistoryService petConsumptionHistoryService; // 結帳時記下是不是初體驗
+    private final PetRepository petRepository;
+    private final DogFirstVisitDiscountSwitch dogFirstVisitDiscountSwitch;
 
     // ── 結帳 ─────────────────────────────────────────────────────────────
     // 選現金/信用卡/LinePay：純標記已付款（金流在店家手上完成，系統只留紀錄）。
@@ -80,6 +84,10 @@ public class WalkInPaymentService {
         if (hasServiceItems && !order.isFinalCheckDone()) {
             throw new PaymentException("請先完成「結束服務」與「核對」後才能結帳");
         }
+
+        // 要在計算金額之前記下，折扣資格與之後的明細標示都以這次結帳為準。
+        order.setDogFirstVisitDiscount(dogFirstVisitDiscountSwitch.isEnabled());
+        order.setFirstVisit(hasServiceItems ? firstVisitOf(order) : null);
 
         // 結帳成功才真的扣零售商品庫存（不管付款方式是不是匯款待對帳，
         // 因為顧客結完帳當下商品就會實際帶走，不是等匯款核對完成才拿走）。
@@ -146,6 +154,15 @@ public class WalkInPaymentService {
         WalkInOrderResponse res = WalkInOrderResponse.from(saved);
         populateDiscountInfo(res, saved);
         return res;
+    }
+
+    /** 沒綁會員，或名字對不到會員名下的毛孩時，認不出以前有沒有來過，回傳 null。 */
+    private Boolean firstVisitOf(WalkInOrder order) {
+        User member = order.getMember();
+        if (member == null || petRepository.findByOwnerUsernameAndName(member.getUsername(), order.getPetName()).isEmpty()) {
+            return null;
+        }
+        return !petConsumptionHistoryService.hasPriorPaidService(member.getId(), order.getPetName(), order.getId());
     }
 
     // ── 確認匯款收款：店員核對銀行入帳後，現場單才正式轉為已完成 ─────────

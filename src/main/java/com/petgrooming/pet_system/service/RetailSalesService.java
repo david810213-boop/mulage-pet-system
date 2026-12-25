@@ -42,6 +42,9 @@ public class RetailSalesService {
     public static final Set<PaymentMethod> REFUND_METHODS =
             Set.of(PaymentMethod.CASH, PaymentMethod.LINE_PAY, PaymentMethod.WIRE_TRANSFER, PaymentMethod.WALLET);
 
+    /** 銷售美容師選「無人推薦」時的代碼。 */
+    public static final long NO_SELLER = -1L;
+
     private final RetailBonusSettingRepository settingRepository;
     private final RetailProductService retailProductService;
     private final AppointmentItemRepository appointmentItemRepository;
@@ -98,6 +101,24 @@ public class RetailSalesService {
     }
 
     /**
+     * 員工結帳時指定銷售美容師：每個零售商品都要選一位，或選「無人推薦」，沒選就擋下結帳。
+     * 單上有、但這次沒送出的商品（例如另一台裝置剛加的），已經指定過就沿用。
+     */
+    @Transactional
+    public void assignSellersAtCheckout(RetailSaleSource source, Long orderId, List<Long> productIds, List<String> staffIds) {
+        for (SellerChoiceView choice : sellerChoices(source, orderId)) {
+            int i = productIds == null ? -1 : productIds.indexOf(choice.productId());
+            boolean answered = i < 0
+                    ? choice.sellerId() != null
+                    : staffIds != null && i < staffIds.size() && !staffIds.get(i).isBlank();
+            if (!answered) {
+                throw new InventoryException("請選「" + choice.name() + "」的銷售美容師，沒有人推薦請選「無人推薦」");
+            }
+        }
+        assignSellers(source, orderId, productIds, staffIds);
+    }
+
+    /**
      * 結帳頁送出的銷售美容師：productIds 與 staffIds 一一對應，staffId 空白＝還沒指定（之後在零售報表補填）。
      */
     @Transactional
@@ -113,14 +134,15 @@ public class RetailSalesService {
         }
     }
 
-    /** 指定或補填某張單某個商品的銷售美容師（同一張單同一個商品只有一位），staffId 為 null＝清除。 */
+    /** 指定或補填某張單某個商品的銷售美容師（同一張單同一個商品只有一位），null＝清除，NO_SELLER＝無人推薦。 */
     @Transactional
     public void assignSeller(RetailSaleSource source, Long orderId, Long productId, Long staffId) {
         applySeller(source, orderId, productId, staffId, true);
     }
 
     private void applySeller(RetailSaleSource source, Long orderId, Long productId, Long staffId, boolean required) {
-        User seller = staffId == null ? null : activeSeller(staffId);
+        boolean noSeller = staffId != null && staffId == NO_SELLER;
+        User seller = staffId == null || noSeller ? null : activeSeller(staffId);
         if (source == RetailSaleSource.APPOINTMENT) {
             List<AppointmentItem> items = appointmentItemRepository.findByAppointmentIdAndRetailProductId(orderId, productId);
             if (items.isEmpty()) {
@@ -129,7 +151,10 @@ public class RetailSalesService {
                 }
                 throw new InventoryException(ErrorCode.NOT_FOUND, "這張單沒有這個商品");
             }
-            items.forEach(i -> i.setSoldBy(seller));
+            items.forEach(i -> {
+                i.setSoldBy(seller);
+                i.setNoSeller(noSeller);
+            });
             appointmentItemRepository.saveAll(items);
         } else {
             List<WalkInOrderItem> items = walkInOrderItemRepository.findByOrderIdAndRetailProductId(orderId, productId);
@@ -139,7 +164,10 @@ public class RetailSalesService {
                 }
                 throw new InventoryException(ErrorCode.NOT_FOUND, "這張單沒有這個商品");
             }
-            items.forEach(i -> i.setSoldBy(seller));
+            items.forEach(i -> {
+                i.setSoldBy(seller);
+                i.setNoSeller(noSeller);
+            });
             walkInOrderItemRepository.saveAll(items);
         }
     }
@@ -152,7 +180,7 @@ public class RetailSalesService {
             for (AppointmentItem i : appointmentItemRepository.findByAppointmentId(orderId)) {
                 if (i.getRetailProductId() != null && !i.isReturned()) {
                     rows.merge(i.getRetailProductId(), new SellerChoiceView(i.getRetailProductId(),
-                            i.getItemName(), 1, i.getSoldBy() == null ? null : i.getSoldBy().getId()),
+                            i.getItemName(), 1, sellerCode(i.getSoldBy(), i.isNoSeller())),
                             (a, b) -> a.plusOne());
                 }
             }
@@ -162,7 +190,7 @@ public class RetailSalesService {
                 for (WalkInOrderItem i : order.getItems()) {
                     if (i.getRetailProductId() != null && !i.isReturned()) {
                         rows.merge(i.getRetailProductId(), new SellerChoiceView(i.getRetailProductId(),
-                                i.getItemName(), 1, i.getSoldBy() == null ? null : i.getSoldBy().getId()),
+                                i.getItemName(), 1, sellerCode(i.getSoldBy(), i.isNoSeller())),
                                 (a, b) -> a.plusOne());
                     }
                 }
@@ -171,7 +199,14 @@ public class RetailSalesService {
         return new ArrayList<>(rows.values());
     }
 
-    /** 結帳頁選銷售美容師的一列。 */
+    private static Long sellerCode(User soldBy, boolean noSeller) {
+        if (noSeller) {
+            return NO_SELLER;
+        }
+        return soldBy == null ? null : soldBy.getId();
+    }
+
+    /** 結帳頁選銷售美容師的一列。sellerId：null＝還沒選，NO_SELLER＝無人推薦。 */
     public record SellerChoiceView(Long productId, String name, int quantity, Long sellerId) {
         SellerChoiceView plusOne() {
             return new SellerChoiceView(productId, name, quantity + 1, sellerId);

@@ -310,7 +310,7 @@ public class PaymentMvcController {
 
         try {
             if (user.isStaffOrAdmin()) {
-                retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, appointmentId, sellerProductIds, sellerStaffIds);
+                retailSalesService.assignSellersAtCheckout(RetailSaleSource.APPOINTMENT, appointmentId, sellerProductIds, sellerStaffIds);
                 if (shampooFormulaService.saveAtCheckoutForAppointment(appointmentId, shampooFormula)) {
                     operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + appointmentId,
                             shampooFormula.trim());
