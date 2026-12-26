@@ -60,7 +60,7 @@ public class AdminMemberController {
 
     // ── GET /api/admin/members/search-by-pet?keyword=xxx ────────────────────
     // 依寵物名稱搜尋，自動對應所屬家長姓名/電話/寵物完整資料。
-    // 若有同名寵物，displayLabel 會附上家長姓名＋電話末四碼方便店員辨識選對象。
+    // displayLabel 附上品種、家長姓名與電話末四碼，同名寵物才分得出來。
     @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @GetMapping("/search-by-pet")
     public ResponseEntity<List<PetSearchResponse>> searchByPet(

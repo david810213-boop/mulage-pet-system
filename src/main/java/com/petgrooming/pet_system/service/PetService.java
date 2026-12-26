@@ -355,11 +355,11 @@ public class PetService {
         return petRepository.findByNameContainingIgnoreCase(keyword);
     }
 
-    /** 依寵物名稱搜尋（店員用），同名寵物以家長姓名與電話末四碼區分，最多 20 筆。 */
+    /** 依寵物名稱搜尋（店員用），不含已刪除的毛孩；同名寵物以品種、家長姓名與電話末四碼區分，最多 20 筆。 */
     @Transactional(readOnly = true)
     public List<PetSearchResponse> searchForStaff(String keyword) {
         return searchByName(keyword.trim()).stream()
-                .filter(p -> p.getOwner() != null)
+                .filter(p -> !p.isDeleted() && p.getOwner() != null)
                 .limit(STAFF_SEARCH_LIMIT)
                 .map(PetService::toSearchResult)
                 .toList();
@@ -369,6 +369,7 @@ public class PetService {
         String phone = p.getOwnerPhone() != null && p.getOwnerPhone().length() >= 4
                 ? p.getOwnerPhone().substring(p.getOwnerPhone().length() - 4)
                 : "未填";
+        String nameWithBreed = PetResponse.nameWithBreed(p.getName(), p.getBreed());
         return PetSearchResponse.builder()
                 .petId(p.getId())
                 .petName(p.getName())
@@ -379,7 +380,8 @@ public class PetService {
                 .ownerName(p.getOwner().getName())
                 .ownerPhone(p.getOwnerPhone())
                 .photoUrl(p.getPhotoUrl())
-                .displayLabel(p.getName() + "（家長：" + p.getOwner().getName() + "・電話末四碼 " + phone + "）")
+                .nameWithBreed(nameWithBreed)
+                .displayLabel(nameWithBreed + "（家長：" + p.getOwner().getName() + "・電話末四碼 " + phone + "）")
                 .build();
     }
 

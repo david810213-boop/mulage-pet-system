@@ -6,9 +6,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import com.petgrooming.pet_system.dto.PetRequest;
+import com.petgrooming.pet_system.dto.PetResponse;
+import com.petgrooming.pet_system.dto.PetSearchResponse;
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.service.PetService;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.support.WebLogin;
@@ -29,6 +34,7 @@ class MobileBookingTest extends IntegrationTestBase {
     @Autowired private JwtUtils jwtUtils;
     @Autowired private TestData testData;
     @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private PetService petService;
 
     private MockMvc mvc;
 
@@ -47,6 +53,38 @@ class MobileBookingTest extends IntegrationTestBase {
         String localPart = customer.getUsername().substring(0, customer.getUsername().indexOf('@'));
         assertThat(html).contains("代客預約：選擇會員")
                 .contains("/m/appointments/book?forUsername=" + localPart);
+    }
+
+    @Test
+    void petSearchListsEachPetWithBreedAndOwner() throws Exception {
+        User staff = testData.staff();
+        User first = testData.customer();
+        User second = testData.customer();
+        String name = "熊熊" + first.getId();
+        PetResponse pomeranian = addDog(first, name, "博美");
+        PetResponse poodle = addDog(second, name, "貴賓");
+        PetResponse deleted = addDog(second, name + "二", "柴犬");
+        petService.deletePet(deleted.getId());
+
+        String html = html(staff, get("/m/members").param("pick", "book").param("q", name));
+
+        assertThat(html).contains(name + "-博美").contains(name + "-貴賓")
+                .contains("petId=" + pomeranian.getId()).contains("petId=" + poodle.getId())
+                .contains(first.getName()).contains(second.getName())
+                .doesNotContain("petId=" + deleted.getId());
+        assertThat(petService.searchForStaff(name)).extracting(PetSearchResponse::getDisplayLabel)
+                .hasSize(2)
+                .anyMatch(label -> label.startsWith(name + "-博美（家長：" + first.getName()));
+    }
+
+    private PetResponse addDog(User owner, String name, String breed) {
+        PetRequest req = new PetRequest();
+        req.setName(name);
+        req.setPetType(PetType.DOG);
+        req.setBreed(breed);
+        req.setWeight(3.0);
+        req.setAge(3.0);
+        return petService.addPet(owner.getUsername(), req);
     }
 
     @Test
