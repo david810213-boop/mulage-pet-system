@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.security;
 import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
+import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.utils.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,9 @@ class ApiAuthorizationTest extends IntegrationTestBase {
 
     @Autowired
     private JwtUtils jwtUtils;
+
+    @Autowired
+    private TestData testData;
 
     private MockMvc mvc;
 
@@ -92,7 +96,7 @@ class ApiAuthorizationTest extends IntegrationTestBase {
     }
 
     private String bearer(UserRole role) {
-        return "Bearer " + jwtUtils.generateToken("authz-test-" + role.name().toLowerCase() + "@test.local", role.name());
+        return "Bearer " + jwtUtils.generateToken(testData.withRole(role).getUsername(), role.name());
     }
 
     private static boolean declaresRole(HandlerMethod method) {

@@ -50,6 +50,10 @@ public class TopUpService {
         if (req.getAmount() == null || req.getAmount() < StoreRules.MIN_DEPOSIT) {
             throw new WalletException("單筆儲值最低 $5,000");
         }
+        // 每筆申請都會發 LINE 通知店員，不限制的話可以把本月訊息額度用完
+        if (topUpRepository.countByUserIdAndStatus(user.getId(), TopUpStatus.PENDING) >= StoreRules.MAX_PENDING_TOP_UPS) {
+            throw new WalletException("您還有 " + StoreRules.MAX_PENDING_TOP_UPS + " 筆儲值申請等待店家確認，請等確認後再送出");
+        }
         idempotencyService.claim("TOPUP_REQUEST", req.getIdempotencyKey());
 
         TopUpRequest topUp = TopUpRequest.builder()

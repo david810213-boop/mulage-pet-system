@@ -9,6 +9,7 @@ import com.petgrooming.pet_system.service.LineBindService;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
@@ -38,6 +39,7 @@ public class MobileAccountController {
     private final UserService userService;
     private final LineBindService lineBindService;
     private final OperationLogService operationLogService;
+    private final LoginSessionWriter loginSessionWriter;
 
     @GetMapping({ "", "/" })
     public String account(HttpServletRequest request, Model model, @CurrentUser User user) {
@@ -55,6 +57,7 @@ public class MobileAccountController {
 
     @PostMapping("/password")
     public String changePassword(RedirectAttributes ra,
+            HttpServletResponse response,
             @RequestParam String oldPassword,
             @RequestParam String newPassword,
             @RequestParam String confirmPassword,
@@ -72,6 +75,8 @@ public class MobileAccountController {
             req.setOldPassword(oldPassword);
             req.setNewPassword(newPassword);
             userService.changePassword(user.getUsername(), req);
+            // 改密碼會讓所有已發出的憑證失效，這台裝置換一個新的，不用重新登入
+            loginSessionWriter.start(response, userService.getUserEntityByUsername(user.getUsername()));
             operationLogService.log(user, "AUTH", "CHANGE_PASSWORD", user.getUsername(), "手機版");
             ra.addFlashAttribute("toast", "密碼已修改，下次登入請用新密碼");
         } catch (IllegalArgumentException | IllegalStateException e) {

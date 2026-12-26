@@ -4,6 +4,7 @@ import com.petgrooming.pet_system.enums.CustomerSource;
 import com.petgrooming.pet_system.enums.UserRole;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -15,6 +16,8 @@ import java.util.List;
         @Index(name = "idx_users_phone", columnList = "phone"),
         @Index(name = "idx_users_role", columnList = "role")
 })
+// 只更新有改到的欄位：同時有兩個請求存同一個帳號時，較舊的那份不會把停用或新密碼蓋回去
+@DynamicUpdate
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -78,6 +81,11 @@ public class User {
     @Builder.Default
     @Column(name = "must_change_password", nullable = false, columnDefinition = "boolean default false")
     private boolean mustChangePassword = false;
+
+    // 登入憑證的版本，寫進 JWT；改密碼、重設密碼、停用時加一，之前發出的憑證立即失效（見 docs/adr/0030）
+    @Builder.Default
+    @Column(name = "session_version", nullable = false, columnDefinition = "int default 0")
+    private int sessionVersion = 0;
 
     // ── 登入暴力破解防護 ─────────────────────────
     // 只用在帳密登入（LoginController.login），LINE 顧客端用 idToken 驗證，
@@ -158,6 +166,12 @@ public class User {
     public String staffNotifyLineId() {
         return notifyLineUserId == null || notifyLineUserId.isBlank() ? null : notifyLineUserId;
     }
+
+    /** 讓這個帳號已經發出的登入憑證全部失效。 */
+    public void revokeSessions() {
+        sessionVersion++;
+    }
+
     public boolean isAnonymized()    { return anonymizedAt != null; }
 
     /** 舊資料的 is_active 可能是 null，視為啟用。 */

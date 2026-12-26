@@ -128,7 +128,7 @@ class ApiErrorResponseTest extends IntegrationTestBase {
     }
 
     private String staffToken() {
-        return "Bearer " + jwtUtils.generateToken("error-test-staff@test.local", UserRole.STAFF.name());
+        return "Bearer " + jwtUtils.generateToken(testData.staff().getUsername(), UserRole.STAFF.name());
     }
 
     private String tokenFor(User user) {

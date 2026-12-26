@@ -4,10 +4,12 @@ import io.sentry.Sentry;
 import io.sentry.SentryLevel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,7 +33,15 @@ public class LineMessagingService {
     @Value("${line.messaging.channel-access-token:}")
     private String channelAccessToken;
 
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder().requestFactory(withTimeouts()).build();
+
+    /** 推播在資料庫交易裡同步執行，LINE 沒有回應時不能一直等。 */
+    private static SimpleClientHttpRequestFactory withTimeouts() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(3));
+        factory.setReadTimeout(Duration.ofSeconds(8));
+        return factory;
+    }
 
     /**
      * 推播一則純文字訊息給指定的 LINE 使用者。

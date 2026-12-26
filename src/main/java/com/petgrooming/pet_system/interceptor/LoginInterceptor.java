@@ -1,5 +1,7 @@
 package com.petgrooming.pet_system.interceptor;
 
+import com.petgrooming.pet_system.repository.SessionState;
+import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.utils.JwtUtils;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.Cookie;
@@ -24,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 public class LoginInterceptor implements HandlerInterceptor {
 
     private final JwtUtils jwtUtils;
+    private final UserRepository userRepository;
 
     @Override
     public boolean preHandle(@NonNull HttpServletRequest request,
@@ -59,10 +62,14 @@ public class LoginInterceptor implements HandlerInterceptor {
         if (token != null) {
             Claims claims = jwtUtils.parseToken(token);
 
-            if (claims != null) {
+            // 憑證有效 24 小時，期間帳號可能已停用、換角色或改密碼，以資料庫目前的狀態為準（見 docs/adr/0030）
+            SessionState state = claims == null ? null
+                    : userRepository.findSessionState(claims.getSubject())
+                            .filter(s -> s.accepts(JwtUtils.sessionVersionOf(claims))).orElse(null);
+            if (state != null) {
                 // 驗證成功！將用戶資訊暫存到 request 中，傳給後續的 RoleInterceptor 或 Controller 使用
                 request.setAttribute("tokenUsername", claims.getSubject());
-                request.setAttribute("tokenRole", claims.get("role", String.class));
+                request.setAttribute("tokenRole", state.getRole().name());
                 request.setAttribute("tokenSource", claims.get("source", String.class));
                 // CSRF Token 防護，供 CsrfInterceptor 核對用
                 request.setAttribute("tokenCsrf", claims.get("csrf", String.class));

@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** 預約結帳頁的權限：編輯項目只限員工，顧客只能開自己的結帳頁。 */
+/** 預約結帳頁的權限：編輯項目、開結帳頁與結帳都只限員工。 */
 class CheckoutItemPermissionTest extends IntegrationTestBase {
 
     @Autowired private WebApplicationContext context;
@@ -83,12 +83,21 @@ class CheckoutItemPermissionTest extends IntegrationTestBase {
     }
 
     @Test
-    void customersOnlyOpenTheirOwnCheckoutPage() throws Exception {
+    void onlyStaffOpenTheCheckoutPageAndCheckOut() throws Exception {
         User owner = testData.customer();
-        String url = "/payments/checkout/" + checkedAppointment(owner).getId();
+        Appointment own = checkedAppointment(owner);
+        String url = "/payments/checkout/" + own.getId();
 
-        mvc.perform(WebLogin.as(jwtUtils, testData.customer(), get(url))).andExpect(redirectedUrl("/dashboard"));
-        mvc.perform(WebLogin.as(jwtUtils, owner, get(url))).andExpect(status().isOk());
+        for (User customer : List.of(owner, testData.customer())) {
+            mvc.perform(WebLogin.as(jwtUtils, customer, get(url))).andExpect(redirectedUrl("/dashboard?error=forbidden"));
+            mvc.perform(WebLogin.as(jwtUtils, customer, post(url + "/submit")).param("paymentMethod", "CASH"))
+                    .andExpect(redirectedUrl("/dashboard?error=forbidden"));
+            mvc.perform(post("/api/payments/" + own.getId() + "/checkout")
+                            .header("Authorization", "Bearer " + jwtUtils.generateToken(customer.getUsername(), "CUSTOMER"))
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"paymentMethod\":\"CASH\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(appointmentRepository.findById(own.getId()).orElseThrow().isPaid()).isFalse();
         mvc.perform(WebLogin.as(jwtUtils, testData.staff(), get(url))).andExpect(status().isOk());
     }
 

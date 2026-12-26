@@ -67,8 +67,7 @@ public class PaymentService {
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到該預約"));
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到使用者"));
-        boolean isOwner = appointment.getUser().getId().equals(user.getId());
-        ensureCheckoutAllowed(appointment, paid, user, isOwner);
+        ensureCheckoutAllowed(appointment, paid, user);
         PaymentMethod method = req.getPaymentMethod();
         if (req.isUseWalletBalance()) {
             ensureWalletSplitAllowed(method, user.isStaffOrAdmin());
@@ -101,7 +100,7 @@ public class PaymentService {
                 .walletPortion(walletPortion)
                 .paid(method != PaymentMethod.WIRE_TRANSFER)
                 .paymentTime(method == PaymentMethod.WIRE_TRANSFER ? null : LocalDateTime.now())
-                .handledBy(isOwner ? "會員自助（" + user.getName() + "）" : "員工：" + user.getName())
+                .handledBy("員工：" + user.getName())
                 .build());
 
         if (method == PaymentMethod.WIRE_TRANSFER) {
@@ -135,10 +134,10 @@ public class PaymentService {
         }
     }
 
-    /** 只有預約本人或員工能結帳；必須尚未付款、已完成現場核對（美容狀況備註＋家長簽名），且沒有交易紀錄。 */
-    private void ensureCheckoutAllowed(Appointment appointment, boolean paid, User user, boolean isOwner) {
-        if (!isOwner && !user.isStaffOrAdmin()) {
-            throw new PaymentException(ErrorCode.FORBIDDEN, "權限不足：只能結自己的帳");
+    /** 只有員工能結帳，會員不能自己結帳（店家規定）；必須尚未付款、已完成現場核對（美容狀況備註＋家長簽名），且沒有交易紀錄。 */
+    private void ensureCheckoutAllowed(Appointment appointment, boolean paid, User user) {
+        if (!user.isStaffOrAdmin()) {
+            throw new PaymentException(ErrorCode.FORBIDDEN, "權限不足：結帳請由店員操作");
         }
         if (paid) {
             throw new PaymentException("此預約已完成結帳");
@@ -212,6 +211,9 @@ public class PaymentService {
         }
         if (paid || transaction.isPaid()) {
             throw new PaymentException("此筆匯款已確認收款過，請勿重複操作");
+        }
+        if (appointment.isCancelled()) {
+            throw new PaymentException("此預約已取消，不能確認收款；如果已收到匯款，請退還給顧客");
         }
 
         transaction.setPaid(true);

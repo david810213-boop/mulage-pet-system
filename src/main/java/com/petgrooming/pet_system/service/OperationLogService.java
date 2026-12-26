@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -38,6 +39,7 @@ public class OperationLogService {
     private static final DateTimeFormatter BOOKING_DATE = DateTimeFormatter.ofPattern("yyyy/MM/dd（E）", Locale.TAIWAN);
     private static final DateTimeFormatter BOOKING_TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final int DETAIL_MAX = 500;
+    private static final int TARGET_MAX = 255;
 
     /** 員工替會員建立預約：記下會員、毛孩、日期時段、項目與預約狀態。channel 例如「網頁版」「手機版」。 */
     public void logStaffBooking(User staff, AppointmentResponse res, String memberName, String channel) {
@@ -64,6 +66,11 @@ public class OperationLogService {
         log(staff, "APPOINTMENT", STAFF_BOOK, "預約 " + res.getAppointmentCode(), text);
     }
 
+    /** 超過欄位長度時資料庫會拒絕整筆，操作就沒有留下紀錄，所以先截短。 */
+    private static String limit(String text, int max) {
+        return text == null || text.length() <= max ? text : text.substring(0, max - 1) + "…";
+    }
+
     public void log(User actor, String category, String action, String targetDesc, String detail) {
         try {
             OperationLog entry = OperationLog.builder()
@@ -72,8 +79,8 @@ public class OperationLogService {
                     .actorRole(actor != null && actor.getRole() != null ? actor.getRole().name() : null)
                     .category(category)
                     .action(action)
-                    .targetDesc(PiiMasker.mask(targetDesc))
-                    .detail(PiiMasker.mask(detail))
+                    .targetDesc(limit(PiiMasker.mask(targetDesc), TARGET_MAX))
+                    .detail(limit(PiiMasker.mask(detail), DETAIL_MAX))
                     .createdAt(LocalDateTime.now())
                     .build();
             operationLogRepository.save(entry);
@@ -111,6 +118,7 @@ public class OperationLogService {
     }
 
     // ── 每日凌晨 3 點自動清除超過 60 天的舊紀錄 ─────────────────────────
+    @Transactional
     @Scheduled(cron = "0 0 3 * * *")
     public void cleanupOldLogs() {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(RETENTION_DAYS);

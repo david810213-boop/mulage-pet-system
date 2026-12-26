@@ -27,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.Map;
@@ -50,6 +51,10 @@ public class MemberClaimService {
     private final AppointmentRepository appointmentRepository;
     private final TransactionRepository transactionRepository;
     private final WalletTransactionRepository walletTransactionRepository;
+    private final RateLimiter rateLimiter;
+
+    /** 同一位會員一天內可以被認領確認的次數，不分來自哪個 LINE 帳號。 */
+    static final int MAX_CLAIMS_PER_MEMBER_PER_DAY = 10;
 
     // 用途：顧客第一次用 LINE 登入時系統會自動建一筆空白新帳號（既有機制，不動它），
     // 這裡是額外的動作——把電話號碼比對到的「匯入但還沒被認領」的舊資料，整批
@@ -67,6 +72,11 @@ public class MemberClaimService {
     public User claimByPhone(User currentUser, String phone, String verification) {
         User imported = findClaimable(currentUser, phone)
                 .orElseThrow(() -> new MemberException(ErrorCode.NOT_FOUND, "查無符合這支電話的既有會員資料"));
+        // 毛孩名字很好猜（帳號裡可能有儲值金），只限制每個 LINE 帳號的次數擋不住換帳號一直試的人
+        String claimKey = "claim-target|" + imported.getId();
+        if (!rateLimiter.tryAcquire(claimKey, MAX_CLAIMS_PER_MEMBER_PER_DAY, Duration.ofDays(1))) {
+            throw new MemberException(ErrorCode.TOO_MANY_REQUESTS, "這筆會員資料今天確認的次數太多，請聯繫官方 LINE 由店家協助綁定");
+        }
         if (!verifyClaim(imported, verification)) {
             throw new MemberException(hasActivePets(imported)
                     ? "毛孩名字不符，請再確認一次（輸入任一隻登記的毛孩名字即可）"
@@ -134,6 +144,8 @@ public class MemberClaimService {
         if (phone == null || phone.isBlank()) return Optional.empty();
         return userRepository
                 .findFirstByPhoneAndLineUserIdIsNullAndRoleOrderByIdAsc(MemberImportService.normalizePhone(phone), UserRole.CUSTOMER)
+                // 只有店家匯入的暫時帳號可以認領；早期用 Email 註冊的會員帳號有自己的主人
+                .filter(u -> u.getUsername().startsWith("imported_"))
                 .filter(u -> !u.getId().equals(currentUser.getId()));
     }
 

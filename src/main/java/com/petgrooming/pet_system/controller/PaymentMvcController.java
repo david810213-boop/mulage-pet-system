@@ -119,15 +119,13 @@ public class PaymentMvcController {
     }
 
     // 結帳頁面（從預約列表點「結帳」連過來）
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @GetMapping("/checkout/{appointmentId}")
     public String checkoutPage(@PathVariable Long appointmentId, Model model, @CurrentUser User user,
                                RedirectAttributes redirectAttributes) {
         if (user == null) return "redirect:/auth/login";
         // 結帳一定要先開單、服務、核對（PaymentService 也會擋），還沒核對的不進結帳頁
         Appointment target = appointmentQueryService.findAppointment(appointmentId).orElse(null);
-        if (target != null && !user.isStaffOrAdmin() && !target.getUser().getId().equals(user.getId())) {
-            return "redirect:/dashboard";
-        }
         if (target != null && !target.isPaid() && !target.isFinalCheckDone()) {
             redirectAttributes.addFlashAttribute("errorMsg", "這筆預約還沒完成開單、服務與核對，不能結帳");
             return "redirect:/appointments";
@@ -149,12 +147,10 @@ public class PaymentMvcController {
         model.addAttribute("paymentMethods", CheckoutPageSupport.CHECKOUT_PAYMENT_METHODS);
         model.addAttribute("bankAccountInfo", storeSettingsService.getBankAccountInfo(BankAccountPurpose.CHECKOUT));
         model.addAttribute("retailProducts", retailProductService.listActive()); // 結帳頁加購商品清單
-        if (user.isStaffOrAdmin()) {
-            model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, appointmentId));
-            model.addAttribute("sellerOptions", userService.operatorOptions());
-            model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(appointmentId));
-            shampooFormulaService.lastForAppointment(appointmentId).ifPresent(v -> model.addAttribute("lastShampoo", v));
-        }
+        model.addAttribute("retailSellerRows", retailSalesService.sellerChoices(RetailSaleSource.APPOINTMENT, appointmentId));
+        model.addAttribute("sellerOptions", userService.operatorOptions());
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(appointmentId));
+        shampooFormulaService.lastForAppointment(appointmentId).ifPresent(v -> model.addAttribute("lastShampoo", v));
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
     }
@@ -296,6 +292,7 @@ public class PaymentMvcController {
     }
 
     // 處理結帳表單提交
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/checkout/{appointmentId}/submit")
     public String checkoutSubmit(@PathVariable Long appointmentId,
                                  @ModelAttribute CheckoutRequest req,
@@ -309,12 +306,10 @@ public class PaymentMvcController {
         if (user == null) return "redirect:/auth/login";
 
         try {
-            if (user.isStaffOrAdmin()) {
-                retailSalesService.assignSellersAtCheckout(RetailSaleSource.APPOINTMENT, appointmentId, sellerProductIds, sellerStaffIds);
-                if (shampooFormulaService.saveAtCheckoutForAppointment(appointmentId, shampooFormula)) {
-                    operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + appointmentId,
-                            shampooFormula.trim());
-                }
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.APPOINTMENT, appointmentId, sellerProductIds, sellerStaffIds);
+            if (shampooFormulaService.saveAtCheckoutForAppointment(appointmentId, shampooFormula)) {
+                operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + appointmentId,
+                        shampooFormula.trim());
             }
             var result = paymentService.checkout(appointmentId, req, user.getUsername());
             operationLogService.log(user, "APPOINTMENT", "CHECKOUT", "預約 #" + appointmentId,
@@ -361,6 +356,7 @@ public class PaymentMvcController {
 
     // ── POST /payments/{id}/confirm-wire-transfer ───────────────────────
     // 店員核對匯款到帳後點擊，訂單才正式轉為已完成
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/{id}/confirm-wire-transfer")
     public String confirmWireTransfer(@PathVariable Long id,
                                       RedirectAttributes redirectAttributes,
@@ -380,6 +376,7 @@ public class PaymentMvcController {
     // ── POST /payments/{id}/refund ────────────────────────────────────────
     // 退款：僅限「已結帳」的預約。退款後回到「已確認」狀態，清空現場開單、
     // 結束服務、核對進度，可重新開單重新結帳；管理員與員工皆可操作。
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/{id}/refund")
     public String refund(@PathVariable Long id,
                          RedirectAttributes redirectAttributes,

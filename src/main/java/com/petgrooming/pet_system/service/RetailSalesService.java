@@ -140,6 +140,13 @@ public class RetailSalesService {
         applySeller(source, orderId, productId, staffId, true);
     }
 
+    /** 結帳頁只能在結帳前指定；結帳後要改，到零售報表處理（會留下操作紀錄）。 */
+    private static void requireUnpaid(boolean fromReport, boolean paid) {
+        if (!fromReport && paid) {
+            throw new InventoryException("這張單已經結帳，銷售美容師請到零售報表修改");
+        }
+    }
+
     private void applySeller(RetailSaleSource source, Long orderId, Long productId, Long staffId, boolean required) {
         boolean noSeller = staffId != null && staffId == NO_SELLER;
         User seller = staffId == null || noSeller ? null : activeSeller(staffId);
@@ -151,6 +158,7 @@ public class RetailSalesService {
                 }
                 throw new InventoryException(ErrorCode.NOT_FOUND, "這張單沒有這個商品");
             }
+            requireUnpaid(required, items.get(0).getAppointment().isPaid());
             items.forEach(i -> {
                 i.setSoldBy(seller);
                 i.setNoSeller(noSeller);
@@ -164,6 +172,7 @@ public class RetailSalesService {
                 }
                 throw new InventoryException(ErrorCode.NOT_FOUND, "這張單沒有這個商品");
             }
+            requireUnpaid(required, items.get(0).getOrder().isPaid());
             items.forEach(i -> {
                 i.setSoldBy(seller);
                 i.setNoSeller(noSeller);

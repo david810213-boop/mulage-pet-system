@@ -110,6 +110,32 @@ public class PerformanceService {
                 .build());
     }
 
+    public List<PerformanceRecord> recordsOfAppointment(Long appointmentId) {
+        return recordRepo.findByAppointmentId(appointmentId);
+    }
+
+    public List<PerformanceRecord> recordsOfWalkIn(Long walkInOrderId) {
+        return recordRepo.findByWalkInOrderId(walkInOrderId);
+    }
+
+    /**
+     * 結帳前移除已計分的項目時，收回那一筆積分（含雙人經手、拆分出去的另一半）。
+     * 積分紀錄沒有存項目編號，用分類與寫入時的說明文字找；同名項目有好幾筆時只收回一筆。
+     */
+    @Transactional
+    public void removeItemRecords(List<PerformanceRecord> orderRecords, PerformanceCategory category, String notePrefix) {
+        orderRecords.stream()
+                .filter(r -> r.getSplitFromRecordId() == null && r.getCategory() == category)
+                .filter(r -> r.getNote() != null && (r.getNote().equals(notePrefix)
+                        || r.getNote().startsWith(notePrefix + "（雙人經手") || r.getNote().startsWith(notePrefix + "；")))
+                .findFirst()
+                .ifPresent(source -> {
+                    recordRepo.deleteAll(orderRecords.stream()
+                            .filter(r -> source.getId().equals(r.getSplitFromRecordId())).toList());
+                    recordRepo.delete(source);
+                });
+    }
+
     // ── 查詢某員工某月績效明細 ──────────────────────────────────────────
     public List<PerformanceRecord> getMonthlyRecords(Long staffId, int year, int month) {
         YearMonth ym = YearMonth.of(year, month);
