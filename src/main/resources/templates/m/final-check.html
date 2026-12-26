@@ -13,7 +13,7 @@
   </div>
   <!-- 員工備忘（洗劑配方）：核對頁要給家長簽名，只放小鎖頭，內容在抽屜裡 -->
   <button th:replace="~{fragments/shampoo-formula :: mobileMemoButton(${draftShampoo != null ? draftShampoo : shampooFormula})}"></button>
-  <span class="av" th:classappend="${avSpecies}" th:text="${avInitial}">豆</span>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -118,6 +118,7 @@
 <th:block th:replace="~{fragments/shampoo-formula :: mobileMemoSheet(${draftShampoo != null ? draftShampoo : shampooFormula}, ${shampooHistory}, 'checkForm')}"></th:block>
 
 <div class="actionbar">
+  <div th:replace="~{m/fragments/app :: operatorStrip}"></div>
   <div class="hint" id="checkHint">填寫備注並請家長簽名後即可送出；家長還沒到可以先保存</div>
   <div class="btn-row">
     <button type="submit" form="checkForm" class="btn sec" id="draftSubmit" data-draft="1" formnovalidate
@@ -346,6 +347,7 @@
     GroomingPhotos.init(document.getElementById("groomingPhotos"));
   }
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

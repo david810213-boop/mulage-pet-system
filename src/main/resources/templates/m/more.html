@@ -3,8 +3,12 @@
 <head th:replace="~{m/fragments/app :: head('更多 · 慕沐村')}"></head>
 <body>
 <svg th:replace="~{m/fragments/app :: icons}"></svg>
+<th:block th:replace="~{m/fragments/app :: toasts}"></th:block>
 
-<header class="topbar"><h1>更多</h1></header>
+<header class="topbar">
+  <h1>更多</h1>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
+</header>
 
 <main class="wrap">
   <div class="me">
@@ -69,7 +73,8 @@
     <div class="section-h"><h2>帳號</h2></div>
     <div class="menu">
       <a href="/m/account"><span class="ico"><svg class="i"><use href="#i-lock"/></svg></span><span class="lbl">帳號設定（密碼、PIN、綁 LINE）</span><svg class="i chev"><use href="#i-chev"/></svg></a>
-      <a href="/auth/switch-user"><span class="ico"><svg class="i"><use href="#i-swap"/></svg></span><span class="lbl">切換使用者</span><span class="web">網頁版</span><svg class="i chev"><use href="#i-chev"/></svg></a>
+      <button type="button" data-switch-user><span class="ico"><svg class="i"><use href="#i-swap"/></svg></span><span class="lbl">切換使用者</span><svg class="i chev"><use href="#i-chev"/></svg></button>
+      <button type="button" data-open-sheet="sheetIdle" th:if="${user.admin}"><span class="ico"><svg class="i"><use href="#i-clock"/></svg></span><span class="lbl">閒置詢問操作人</span><span class="web" th:text="${@switchReminderService.label(@switchReminderService.idleMinutes())}">5 分鐘</span><svg class="i chev"><use href="#i-chev"/></svg></button>
       <a href="/m/switch?to=desktop"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><span class="lbl">切換到網頁版</span><svg class="i chev"><use href="#i-chev"/></svg></a>
       <a href="/auth/logout" class="danger"><span class="ico"><svg class="i"><use href="#i-out"/></svg></span><span class="lbl">登出</span><svg class="i chev"><use href="#i-chev"/></svg></a>
     </div>
@@ -79,6 +84,25 @@
 </main>
 
 <nav th:replace="~{m/fragments/app :: tabs('more')}"></nav>
+<!-- 閒置多久後詢問是誰在操作：點選項就儲存 -->
+<th:block th:if="${user.admin}">
+  <div class="sheet-dim" id="sheetDim"></div>
+  <section class="sheet" id="sheetIdle" role="dialog" aria-modal="true" aria-labelledby="hIdle"
+           th:with="current=${@switchReminderService.idleMinutes()}">
+    <div class="grab"></div>
+    <h3 id="hIdle">閒置多久後詢問操作人？</h3>
+    <p class="sw-sub">手機放著超過這段時間，再操作時會先問「現在是誰在操作？」。全店的手機都套用</p>
+    <form method="post" th:action="@{/m/more/idle-minutes}" class="idle-opts">
+      <button type="submit" name="minutes" th:each="m : ${@switchReminderService.options()}" th:value="${m}"
+              th:classappend="${m == current} ? 'on'" th:attr="aria-pressed=${m == current ? 'true' : 'false'}"
+              th:text="${@switchReminderService.label(m)}">5 分鐘</button>
+    </form>
+    <button type="button" class="btn sw-more" data-close-sheet>取消</button>
+  </section>
+  <script th:replace="~{m/fragments/app :: sheets}"></script>
+</th:block>
+
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

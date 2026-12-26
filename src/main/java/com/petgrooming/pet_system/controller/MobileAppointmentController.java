@@ -361,7 +361,8 @@ public class MobileAppointmentController {
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
-            return "redirect:/m/appointments/" + id;
+            // 家長還沒到就先做別的事，回今日頁；這張單在「今日行程／進行中的現場單」點得到
+            return "redirect:/m/";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("toastError", e.getMessage());
             redirectAttributes.addFlashAttribute("draftNote", note);

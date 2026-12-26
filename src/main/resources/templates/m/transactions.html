@@ -11,6 +11,7 @@
     <div style="font-size:18px">交易紀錄</div>
     <div class="sub" th:text="${rangeLabel}">9/25</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -48,6 +49,7 @@
 </main>
 
 <nav th:replace="~{m/fragments/app :: tabs('more')}"></nav>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

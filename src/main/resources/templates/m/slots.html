@@ -11,6 +11,7 @@
     <div style="font-size:18px">時段管理</div>
     <div class="sub" th:text="${dateLabel}">9 月 25 日 週五</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -141,6 +142,7 @@
     });
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

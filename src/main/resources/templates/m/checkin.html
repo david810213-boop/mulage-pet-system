@@ -11,6 +11,7 @@
     <div style="font-size:18px">到店開單</div>
     <div class="sub" th:text="${card.dateLabel} + ' ' + ${card.time}">9/25 週五 13:30</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -111,6 +112,7 @@
 </main>
 
 <div class="actionbar">
+  <div th:replace="~{m/fragments/app :: operatorStrip}"></div>
   <div class="form-err" id="formErr" hidden>請至少勾選一個服務項目</div>
   <div class="total-row">
     <div class="sum"><small id="countLabel">已選 0 項</small><b class="num" id="totalLabel">0</b></div>
@@ -201,6 +203,7 @@
     }
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
   <th:block th:replace="~{fragments/weight-reminder :: weightReminder}"></th:block>
 </body>

@@ -12,6 +12,7 @@
     <div class="sub" th:text="${row.createdAt} + ' 開單，' + ${o.createdBy}">9/25 10:12 開單</div>
   </div>
   <span class="stage" th:classappend="${stage}" th:text="${row.stageLabel}">服務中</span>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -109,6 +110,7 @@
     });
   });
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@
     <div style="font-size:18px">待補經手人</div>
     <div class="sub" th:text="${groups.isEmpty()} ? '全部都填好了' : ${groups.size()} + ' 張單，' + ${lineCount} + ' 個項目'">3 張單，7 個項目</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -130,6 +131,7 @@
     refresh();
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>
