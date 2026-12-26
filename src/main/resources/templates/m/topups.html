@@ -11,6 +11,7 @@
     <div style="font-size:18px">儲值審核</div>
     <div class="sub" th:text="${requests.isEmpty()} ? '沒有待審核的申請' : ${requests.size()} + ' 筆，共 NT$ ' + ${#numbers.formatInteger(totalAmount, 1, 'COMMA')}">2 筆，共 NT$ 8,000</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -81,6 +82,7 @@
     });
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

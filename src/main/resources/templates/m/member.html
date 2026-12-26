@@ -8,7 +8,10 @@
 <header class="profile member">
   <div class="bar">
     <a href="/m/members" class="icon-btn" aria-label="回會員列表"><svg class="i"><use href="#i-back"/></svg></a>
-    <a class="icon-btn" th:if="${c.phone != null and !c.phone.isEmpty()}" th:href="'tel:' + ${c.phone}" aria-label="打電話"><svg class="i"><use href="#i-phone"/></svg></a>
+    <div class="head-acts">
+      <a class="icon-btn" th:if="${c.phone != null and !c.phone.isEmpty()}" th:href="'tel:' + ${c.phone}" aria-label="打電話"><svg class="i"><use href="#i-phone"/></svg></a>
+      <button th:replace="~{m/fragments/app :: operator}"></button>
+    </div>
   </div>
   <div class="who-line">
     <div class="nm" th:text="${name}">陳小姐</div>
@@ -123,6 +126,7 @@
     });
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

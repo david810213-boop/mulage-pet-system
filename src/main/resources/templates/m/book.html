@@ -11,6 +11,7 @@
     <div style="font-size:18px">代客預約</div>
     <div class="sub" th:text="${memberName}">陳小姐</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -124,6 +125,7 @@
 </main>
 
 <div class="actionbar" th:if="${pet != null}">
+  <div th:replace="~{m/fragments/app :: operatorStrip}"></div>
   <div class="hint" id="bookHint">選好時段、勾選同意契約並簽名後即可送出</div>
   <div class="total-row">
     <div class="sum"><small id="countLabel">已選 0 項</small><b class="num" id="totalLabel">NT$ 0</b></div>
@@ -338,6 +340,7 @@
 </script>
 <th:block th:replace="~{fragments/weight-reminder :: weightReminder}"></th:block>
 </th:block>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

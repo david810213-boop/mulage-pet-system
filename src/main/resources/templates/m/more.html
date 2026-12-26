@@ -4,7 +4,10 @@
 <body>
 <svg th:replace="~{m/fragments/app :: icons}"></svg>
 
-<header class="topbar"><h1>更多</h1></header>
+<header class="topbar">
+  <h1>更多</h1>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
+</header>
 
 <main class="wrap">
   <div class="me">
@@ -69,7 +72,7 @@
     <div class="section-h"><h2>帳號</h2></div>
     <div class="menu">
       <a href="/m/account"><span class="ico"><svg class="i"><use href="#i-lock"/></svg></span><span class="lbl">帳號設定（密碼、PIN、綁 LINE）</span><svg class="i chev"><use href="#i-chev"/></svg></a>
-      <a href="/auth/switch-user"><span class="ico"><svg class="i"><use href="#i-swap"/></svg></span><span class="lbl">切換使用者</span><span class="web">網頁版</span><svg class="i chev"><use href="#i-chev"/></svg></a>
+      <button type="button" data-switch-user><span class="ico"><svg class="i"><use href="#i-swap"/></svg></span><span class="lbl">切換使用者</span><svg class="i chev"><use href="#i-chev"/></svg></button>
       <a href="/m/switch?to=desktop"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><span class="lbl">切換到網頁版</span><svg class="i chev"><use href="#i-chev"/></svg></a>
       <a href="/auth/logout" class="danger"><span class="ico"><svg class="i"><use href="#i-out"/></svg></span><span class="lbl">登出</span><svg class="i chev"><use href="#i-chev"/></svg></a>
     </div>
@@ -79,6 +82,7 @@
 </main>
 
 <nav th:replace="~{m/fragments/app :: tabs('more')}"></nav>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

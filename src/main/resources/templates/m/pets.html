@@ -8,6 +8,7 @@
 <header class="topbar">
   <h1>毛孩</h1>
   <span class="sub" th:text="${total} + ' 隻'">128 隻</span>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -45,6 +46,7 @@
 </main>
 
 <nav th:replace="~{m/fragments/app :: tabs('pets')}"></nav>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>
