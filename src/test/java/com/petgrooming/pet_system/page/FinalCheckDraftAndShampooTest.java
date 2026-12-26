@@ -35,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -126,7 +127,7 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         // 再保存一次、沒在員工備忘按儲存（不送配方欄位）不會把配方清掉
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check/draft"))
                         .param("note", "毛有點打結，已梳開"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(redirectedUrl("/m/"));
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check"))
                         .param("note", "毛有點打結，已梳開")
@@ -185,7 +186,9 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/walk-in/" + order.getId() + "/final-check/draft"))
                         .param("note", "指甲已修短"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(redirectedUrl("/m/"));
+        // 回到今日頁後，這張單在「進行中的現場單」點得到
+        assertThat(html(staff, "/m/")).contains("/m/walk-in/" + order.getId());
 
         assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/final-check")).contains("指甲已修短");
         assertThat(html(staff, "/m/walk-in/" + order.getId())).contains("核對單已保存");
