@@ -3023,3 +3023,277 @@ body.login-page {
   margin: 8px 0 12px;
   color: var(--mute);
 }
+
+/* ── 目前操作人與切換使用者 ───────────────────────────────────────────── */
+.op-av {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2f6f8f;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex: 0 0 auto;
+}
+
+.op-av.c1 {
+  background: #8a4f7d;
+}
+
+.op-av.c2 {
+  background: #3f7350;
+}
+
+.op-av.c3 {
+  background: #5b5f97;
+}
+
+.op-av.c4 {
+  background: #8a5a2c;
+}
+
+.op-av.c5 {
+  background: #a1483a;
+}
+
+.op-chip {
+  height: 44px;
+  padding: 0 11px 0 5px;
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--forest);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  flex: 0 0 auto;
+}
+
+.op-chip .op-nm {
+  max-width: 4.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op-chip svg.i {
+  width: 16px;
+  height: 16px;
+}
+
+.hero .op-chip {
+  background: var(--forest-2);
+  color: #fff;
+}
+
+.profile .op-chip {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.op-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ground);
+  border-radius: 14px;
+  padding: 5px 5px 5px 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.op-strip .op-av {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+
+.op-strip .op-tx {
+  flex: 1;
+  min-width: 0;
+}
+
+.op-strip button {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--paper);
+  color: var(--forest);
+  white-space: nowrap;
+}
+
+/* 自己開關，不用共用的 sheet-dim／sheet-open：頁面原本的抽屜打開時，這層遮罩不能跟著出現而擋住點擊 */
+.sw-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 24, 19, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 50;
+}
+
+.sw-sheet {
+  z-index: 51;
+  visibility: hidden;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.25s;
+}
+
+.sw-open .sw-dim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sw-open .sw-sheet {
+  visibility: visible;
+  transform: translateY(0);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sw-sheet h3 {
+  margin: 0;
+  font-weight: 400;
+  font-size: 21px;
+}
+
+.sw-sub {
+  margin: 4px 0 16px;
+  font-size: 14px;
+  color: var(--mute);
+}
+
+.sw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sw-grid button {
+  background: #f4f8f5;
+  border-radius: 20px;
+  padding: 14px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+}
+
+.sw-grid button.on {
+  background: var(--sage);
+  box-shadow: inset 0 0 0 2px var(--forest);
+}
+
+.sw-grid .op-av {
+  width: 56px;
+  height: 56px;
+  font-size: 23px;
+}
+
+.sw-grid small {
+  font-size: 12.5px;
+  color: #55645c;
+}
+
+.sw-more {
+  background: none;
+  color: var(--forest);
+  height: 48px;
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.sw-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.sw-who .op-av {
+  width: 64px;
+  height: 64px;
+  font-size: 27px;
+  margin-bottom: 8px;
+}
+
+.sw-who .sw-sub {
+  margin-bottom: 12px;
+}
+
+.sw-dots {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.sw-dots i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #9fb0a6;
+}
+
+.sw-dots i.on {
+  background: var(--forest);
+  border-color: var(--forest);
+}
+
+.sw-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sw-keys button {
+  height: 56px;
+  border-radius: 18px;
+  background: var(--ground);
+  font: 500 25px var(--num);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.sw-keys button:active {
+  background: var(--sage);
+}
+
+.idle-opts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.idle-opts button {
+  height: 56px;
+  border-radius: 18px;
+  background: var(--ground);
+  color: var(--forest);
+  font-size: 16px;
+}
+
+.idle-opts button.on {
+  background: var(--forest);
+  color: #fff;
+}
+
+.sw-sheet .form-err {
+  margin: 10px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-dim,
+  .sw-sheet {
+    transition: none;
+  }
+}

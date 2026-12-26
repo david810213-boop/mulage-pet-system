@@ -240,7 +240,8 @@ public class MobileWalkInOrderController {
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             ra.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
-            return "redirect:/m/walk-in/" + id;
+            // 家長還沒到就先做別的事，回今日頁；這張單在「今日行程／進行中的現場單」點得到
+            return "redirect:/m/";
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("toastError", e.getMessage());
             ra.addFlashAttribute("draftNote", note);

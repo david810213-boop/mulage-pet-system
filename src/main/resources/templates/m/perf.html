@@ -11,7 +11,10 @@
       <div class="hero-date" th:text="${monthLabel} + '績效'">9 月績效</div>
       <h1 th:text="${p.staffName}">小芸</h1>
     </div>
-    <a href="/m/more" class="hero-icon" aria-label="回更多"><svg class="i"><use href="#i-back"/></svg></a>
+    <div class="head-acts">
+      <a href="/m/more" class="hero-icon" aria-label="回更多"><svg class="i"><use href="#i-back"/></svg></a>
+      <button th:replace="~{m/fragments/app :: operator}"></button>
+    </div>
   </div>
   <div class="perf-main">
     <div>
@@ -107,6 +110,7 @@
     });
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>
