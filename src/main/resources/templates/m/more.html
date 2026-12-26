@@ -74,7 +74,7 @@
     <div class="menu">
       <a href="/m/account"><span class="ico"><svg class="i"><use href="#i-lock"/></svg></span><span class="lbl">帳號設定（密碼、PIN、綁 LINE）</span><svg class="i chev"><use href="#i-chev"/></svg></a>
       <button type="button" data-switch-user><span class="ico"><svg class="i"><use href="#i-swap"/></svg></span><span class="lbl">切換使用者</span><svg class="i chev"><use href="#i-chev"/></svg></button>
-      <button type="button" data-open-sheet="sheetIdle" th:if="${user.admin}"><span class="ico"><svg class="i"><use href="#i-clock"/></svg></span><span class="lbl">閒置詢問操作人</span><span class="web" th:text="${T(com.petgrooming.pet_system.service.SwitchReminderService).label(@switchReminderService.idleMinutes())}">5 分鐘</span><svg class="i chev"><use href="#i-chev"/></svg></button>
+      <button type="button" data-open-sheet="sheetIdle" th:if="${user.admin}"><span class="ico"><svg class="i"><use href="#i-clock"/></svg></span><span class="lbl">閒置詢問操作人</span><span class="web" th:text="${@switchReminderService.label(@switchReminderService.idleMinutes())}">5 分鐘</span><svg class="i chev"><use href="#i-chev"/></svg></button>
       <a href="/m/switch?to=desktop"><span class="ico"><svg class="i"><use href="#i-monitor"/></svg></span><span class="lbl">切換到網頁版</span><svg class="i chev"><use href="#i-chev"/></svg></a>
       <a href="/auth/logout" class="danger"><span class="ico"><svg class="i"><use href="#i-out"/></svg></span><span class="lbl">登出</span><svg class="i chev"><use href="#i-chev"/></svg></a>
     </div>
@@ -95,7 +95,7 @@
     <form method="post" th:action="@{/m/more/idle-minutes}" class="idle-opts">
       <button type="submit" name="minutes" th:each="m : ${@switchReminderService.options()}" th:value="${m}"
               th:classappend="${m == current} ? 'on'" th:attr="aria-pressed=${m == current ? 'true' : 'false'}"
-              th:text="${T(com.petgrooming.pet_system.service.SwitchReminderService).label(m)}">5 分鐘</button>
+              th:text="${@switchReminderService.label(m)}">5 分鐘</button>
     </form>
     <button type="button" class="btn sw-more" data-close-sheet>取消</button>
   </section>

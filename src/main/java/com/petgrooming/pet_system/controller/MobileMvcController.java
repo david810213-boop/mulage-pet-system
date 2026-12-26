@@ -178,7 +178,7 @@ public class MobileMvcController {
             redirectAttributes.addFlashAttribute("toastError", e.getMessage());
             return "redirect:/m/more";
         }
-        String label = SwitchReminderService.label(minutes);
+        String label = switchReminderService.label(minutes);
         operationLogService.log(user, "SETTING", "SWITCH_REMINDER", "閒置詢問操作人", label);
         redirectAttributes.addFlashAttribute("toast",
                 minutes == 0 ? "閒置後不再詢問是誰在操作" : "閒置 " + label + "後會詢問是誰在操作");

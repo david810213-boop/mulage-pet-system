@@ -42,7 +42,7 @@ public class SwitchReminderService {
         repository.save(setting);
     }
 
-    public static String label(int minutes) {
+    public String label(int minutes) {
         if (minutes == 0) {
             return "不詢問";
         }
