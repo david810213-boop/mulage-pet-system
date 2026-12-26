@@ -3130,8 +3130,14 @@ body.login-page {
   white-space: nowrap;
 }
 
-/* 自己開關，不用共用的 sheet-open，才能疊在頁面原本的抽屜上面 */
+/* 自己開關，不用共用的 sheet-dim／sheet-open：頁面原本的抽屜打開時，這層遮罩不能跟著出現而擋住點擊 */
 .sw-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 24, 19, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
   z-index: 50;
 }
 
@@ -3262,11 +3268,31 @@ body.login-page {
   background: var(--sage);
 }
 
+.idle-opts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.idle-opts button {
+  height: 56px;
+  border-radius: 18px;
+  background: var(--ground);
+  color: var(--forest);
+  font-size: 16px;
+}
+
+.idle-opts button.on {
+  background: var(--forest);
+  color: #fff;
+}
+
 .sw-sheet .form-err {
   margin: 10px 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sw-dim,
   .sw-sheet {
     transition: none;
   }

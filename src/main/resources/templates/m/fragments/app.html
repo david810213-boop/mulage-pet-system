@@ -174,8 +174,9 @@
 </div>
 
 <th:block th:fragment="switchUser">
-  <div class="sheet-dim sw-dim" id="swDim"></div>
-  <section class="sheet sw-sheet" id="swSheet" role="dialog" aria-modal="true" aria-labelledby="swTitle" tabindex="-1">
+  <div class="sw-dim" id="swDim"></div>
+  <section class="sheet sw-sheet" id="swSheet" role="dialog" aria-modal="true" aria-labelledby="swTitle" tabindex="-1"
+           th:attr="data-idle-minutes=${@switchReminderService.idleMinutes()}">
     <div class="grab"></div>
     <div id="swPick">
       <h3 id="swTitle">現在是誰在操作？</h3>

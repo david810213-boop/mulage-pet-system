@@ -5,11 +5,14 @@ import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
+import com.petgrooming.pet_system.repository.SwitchReminderSettingRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
+import com.petgrooming.pet_system.service.SwitchReminderService;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.support.WebLogin;
 import com.petgrooming.pet_system.utils.JwtUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,8 +39,10 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 手機版切換使用者：每個畫面右上角都有目前操作人，用 PIN 碼換人後不換頁。 */
@@ -52,12 +57,40 @@ class MobileSwitchUserTest extends IntegrationTestBase {
     @Autowired private UserRepository userRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private SwitchReminderService switchReminderService;
+    @Autowired private SwitchReminderSettingRepository reminderSettingRepository;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
+    }
+
+    @AfterEach
+    void resetReminder() {
+        reminderSettingRepository.deleteAll();
+    }
+
+    @Test
+    void adminChoosesHowLongToWaitBeforeAsking() throws Exception {
+        User staff = testData.staff();
+        User admin = testData.admin();
+        assertThat(html(staff, "/m/")).contains("data-idle-minutes=\"5\"");
+        assertThat(html(admin, "/m/more")).contains("閒置詢問操作人").contains("1 小時").contains("不詢問");
+        assertThat(html(staff, "/m/more")).doesNotContain("閒置詢問操作人");
+
+        mvc.perform(setIdle(admin, "30")).andExpect(redirectedUrl("/m/more"))
+                .andExpect(flash().attribute("toast", containsString("30 分鐘")));
+        assertThat(html(staff, "/m/")).contains("data-idle-minutes=\"30\"");
+
+        mvc.perform(setIdle(admin, "7")).andExpect(flash().attributeExists("toastError"));
+        mvc.perform(setIdle(staff, "0")).andExpect(redirectedUrl("/dashboard?error=forbidden"));
+        assertThat(switchReminderService.idleMinutes()).isEqualTo(30);
+
+        mvc.perform(setIdle(admin, "0")).andExpect(redirectedUrl("/m/more"));
+        assertThat(html(staff, "/m/")).contains("data-idle-minutes=\"0\"");
+        assertThat(reminderSettingRepository.count()).isEqualTo(1);
     }
 
     @Test
@@ -169,6 +202,10 @@ class MobileSwitchUserTest extends IntegrationTestBase {
     private MockHttpServletRequestBuilder switchTo(User operator, User target, String pin) {
         return WebLogin.as(jwtUtils, operator, post(API))
                 .contentType(MediaType.APPLICATION_JSON).content(body(target, pin));
+    }
+
+    private MockHttpServletRequestBuilder setIdle(User user, String minutes) {
+        return WebLogin.as(jwtUtils, user, post("/m/more/idle-minutes")).param("minutes", minutes);
     }
 
     private static String body(User target, String pin) {

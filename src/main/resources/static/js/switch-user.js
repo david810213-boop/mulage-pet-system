@@ -7,13 +7,15 @@
 (function () {
   "use strict";
 
-  var IDLE_MS = 5 * 60 * 1000;
   var ACTIVE_KEY = "mulage.lastActive";
   var API = "/api/admin/staff-sessions";
 
   var chip = document.querySelector(".op-chip");
   var sheet = document.getElementById("swSheet");
   if (!chip || !sheet) return;
+
+  // 管理員在「更多 → 閒置詢問操作人」設定，0 表示不詢問
+  var idleMs = Number(sheet.dataset.idleMinutes) * 60 * 1000;
 
   function $(id) { return document.getElementById(id); }
 
@@ -235,9 +237,9 @@
   }
 
   function askIfIdle() {
-    if (isOpen) return false;
+    if (isOpen || !idleMs) return false;
     var last = lastActive();
-    if (!last || last.session !== session() || Date.now() - last.at < IDLE_MS) return false;
+    if (!last || last.session !== session() || Date.now() - last.at < idleMs) return false;
     open(true);
     return true;
   }
