@@ -776,6 +776,12 @@
         const btn = document.getElementById("submitBtn");
         btn.disabled = true;
         btn.textContent = isEditMode ? "儲存中..." : "新增中...";
+        // 成功後要等表單清空（或離開頁面）才能再按，否則會把同一隻毛孩再送出一次
+        let keepDisabled = false;
+        const enableButton = () => {
+          btn.disabled = false;
+          btn.textContent = isEditMode ? "儲存變更" : "確認新增毛孩";
+        };
 
         try {
           const res = await fetch(
@@ -817,12 +823,15 @@
 
           if (isEditMode) {
             // 編輯模式：更新成功後導回「我的毛孩」，不用像新增那樣清空表單繼續下一筆
+            keepDisabled = true;
             showToast("✅ 已儲存變更", "success");
             setTimeout(() => {
               window.location.href = "/liff/my-pets.html";
             }, 1000);
             return;
           }
+
+          keepDisabled = true;
 
           // 若有選照片，寵物建立成功後立即上傳（拿到 data.id 才能傳）
           const photoFile = document.getElementById("petPhoto").files[0];
@@ -879,12 +888,12 @@
               .forEach((b) => b.classList.remove("selected"));
             Object.keys(formData).forEach((k) => (formData[k] = null));
             document.getElementById("sizeResult").classList.remove("show");
+            enableButton();
           }, 2000);
         } catch (e) {
           showToast("網路錯誤，請重試", "error");
         } finally {
-          btn.disabled = false;
-          btn.textContent = isEditMode ? "儲存變更" : "確認新增毛孩";
+          if (!keepDisabled) enableButton();
         }
       }
 

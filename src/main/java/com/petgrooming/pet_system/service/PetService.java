@@ -51,6 +51,7 @@ public class PetService {
 
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new PetException(ErrorCode.NOT_FOUND, "找不到該使用者：" + username));
+        rejectDuplicate(user, req);
 
         // 自動依 petType + weight 判斷體型分類
         PetSizeCategory sizeCategory = PetSizeCategory.determine(req.getPetType(), req.getWeight());
@@ -90,6 +91,16 @@ public class PetService {
 
         Pet saved = petRepository.save(pet);
         return PetResponse.from(saved);
+    }
+
+    /** 預約、消費紀錄與優惠資格都以「飼主＋名字」認毛孩，同名會混在一起；重複送出也在這裡擋下。 */
+    private void rejectDuplicate(User owner, PetRequest req) {
+        boolean exists = petRepository.findAllByOwnerUsernameAndNameOrderByIdAsc(owner.getUsername(), req.getName())
+                .stream().anyMatch(p -> !p.isDeleted() && p.getPetType() == req.getPetType());
+        if (exists) {
+            throw new PetException(ErrorCode.CONFLICT, "已經有「" + req.getName()
+                    + "」這隻毛孩，不用重複新增；如果是另一隻同名的毛孩，請取不同的名字，例如「" + req.getName() + "（大）」");
+        }
     }
 
     // LIFF 新增毛孩頁面的品種下拉選單資料來源
@@ -335,8 +346,9 @@ public class PetService {
         return petRepository.findById(petId);
     }
 
+    /** 不含已刪除的毛孩。 */
     public List<Pet> findAllByType(PetType petType) {
-        return petRepository.findByPetType(petType);
+        return petRepository.findByPetTypeAndIsDeletedFalse(petType);
     }
 
     public List<Pet> searchByName(String keyword) {

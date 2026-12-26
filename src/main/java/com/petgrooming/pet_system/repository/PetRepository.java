@@ -45,7 +45,7 @@ public interface PetRepository extends JpaRepository<Pet, Long> {
     List<Pet> findByNameContainingIgnoreCase(String namePart);
 
     // 查所有貓咪（回洗優惠名單篩選用）
-    List<Pet> findByPetType(PetType petType);
+    List<Pet> findByPetTypeAndIsDeletedFalse(PetType petType);
 
     // 寵物信息管理頁面用——列出所有未刪除的寵物，依名字排序
     List<Pet> findByIsDeletedFalseOrderByNameAsc();
