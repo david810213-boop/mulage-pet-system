@@ -292,9 +292,7 @@ public class WalkInPaymentService {
     // 未結帳（尚未決定付款方式）則只標示 rewashEligible，不填 appliedDiscountType。
     // 狗狗首次體驗優惠比照同樣模式，跟回洗優惠是互斥品種、不會同一個項目都符合。
     void populateDiscountInfo(WalkInOrderResponse res, WalkInOrder order) {
-        EligibleOffers offers = order.isPaid()
-                ? discountCalculator.eligibleOffers(order, order.getTailRounding() != null)
-                : discountCalculator.eligibleOffers(order);
+        EligibleOffers offers = order.isPaid() ? offersAtCheckout(order) : discountCalculator.eligibleOffers(order);
         Set<Long> tierAddonIds = tierAddonItemIds(order);
         boolean paidByWallet = order.isPaid()
                 && order.getPaymentMethod() == PaymentMethod.WALLET;
@@ -318,6 +316,13 @@ public class WalkInPaymentService {
                         entity.isDiscountEligible() && paidByWallet, memberDiscountRate).type());
             }
         }
+    }
+
+    /** 結帳時照原價收的單就是沒有套用促銷，不能因為之後資料或規則改變而標成有優惠。 */
+    private EligibleOffers offersAtCheckout(WalkInOrder order) {
+        boolean fullPrice = order.getChargedAmount() != null && order.getChargedAmount() >= order.getTotalAmount();
+        return fullPrice ? EligibleOffers.NONE
+                : discountCalculator.eligibleOffers(order, order.getTailRounding() != null);
     }
 
     // ── 員工手機版現場單結帳頁的金額預覽 ────────────────
