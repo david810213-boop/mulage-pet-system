@@ -64,7 +64,7 @@
   <form method="post" action="/m/account/password" class="js-once" id="pwdForm">
     <input type="hidden" name="_csrf" th:value="${csrf}" />
     <div class="field"><label for="oldPwd">目前密碼</label><input type="password" name="oldPassword" id="oldPwd" required autocomplete="current-password" /></div>
-    <div class="field"><label for="newPwd">新密碼</label><input type="password" name="newPassword" id="newPwd" required minlength="6" autocomplete="new-password" /></div>
+    <div class="field"><label for="newPwd">新密碼</label><input type="password" name="newPassword" id="newPwd" required minlength="8" autocomplete="new-password" /></div>
     <div class="field"><label for="cfmPwd">再輸入一次新密碼</label><input type="password" name="confirmPassword" id="cfmPwd" required autocomplete="new-password" /></div>
     <div class="form-err" id="pwdErr" hidden>兩次輸入的新密碼不一致</div>
     <div class="btn-row">

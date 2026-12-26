@@ -91,6 +91,10 @@ public class TestData {
         return user(UserRole.STAFF);
     }
 
+    public User withRole(UserRole role) {
+        return user(role);
+    }
+
     public User admin() {
         return user(UserRole.ADMIN);
     }

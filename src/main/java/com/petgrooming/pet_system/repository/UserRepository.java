@@ -18,6 +18,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByUsername(String username);
 
+    /** 只取欄位、不載入實體：每次請求都會查，也避免舊的 User 留在快取影響後面的加鎖讀取。 */
+    @Query("""
+        select u.role as role, u.isActive as active, u.partTime as partTime,
+               u.anonymizedAt as anonymizedAt, u.sessionVersion as sessionVersion
+        from User u where u.username = :username
+    """)
+    Optional<SessionState> findSessionState(@Param("username") String username);
+
     // 依 LINE userId 查詢（顧客 LINE 登入用）
     Optional<User> findByLineUserId(String lineUserId);
 

@@ -468,7 +468,7 @@
                     <div class="tx-item">
                         <div class="tx-icon ${isPlus ? "deposit" : "deduct"}">${icon}</div>
                         <div class="tx-body">
-                            <div class="tx-note">${tx.note || tx.typeLabel}</div>
+                            <div class="tx-note">${escapeHtml(tx.note || tx.typeLabel)}</div>
                             <div class="tx-date">${date} 餘額 $${tx.balanceAfter.toLocaleString()}</div>
                         </div>
                         <div class="tx-amount ${isPlus ? "plus" : "minus"}">
@@ -680,9 +680,19 @@
         }, 2500);
       }
 
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
       function showError(msg) {
         document.getElementById("app").innerHTML =
-          `<div class="loading" style="color:#8B0000">${msg}</div>`;
+          `<div class="loading" style="color:#8B0000">${escapeHtml(msg)}</div>`;
       }
 
       init();

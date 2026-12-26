@@ -78,6 +78,23 @@ class SecondOperatorTest extends IntegrationTestBase {
                 .hasMessageContaining("拆給同事");
     }
 
+    /** 結帳前移除已計分的項目，積分要一起收回，其他項目的積分不受影響。 */
+    @Test
+    void removingAnAwardedItemTakesItsPointsBack() {
+        AppointmentItem item = item(20.0);
+        Long appointmentId = item.getAppointment().getId();
+        appointmentItemService.fillItemOperator(item.getId(), testData.staff().getId());
+        secondOperatorService.addToAppointmentItem(item.getId(), testData.staff().getId());
+        User other = testData.staff();
+        appointmentItemService.addCustomItem(appointmentId, "剪毛加強", 100, PerformanceCategory.BATH_SMALL,
+                other.getId(), other.getUsername());
+        assertThat(recordsFor(item)).hasSize(3);
+
+        appointmentItemService.removeItem(appointmentId, item.getId(), other.getUsername());
+
+        assertThat(recordsFor(item)).extracting(r -> r.getStaff().getId()).containsExactly(other.getId());
+    }
+
     @Test
     void rejectsSameStaffAndSecondTime() {
         User first = testData.staff();

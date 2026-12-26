@@ -19,6 +19,7 @@ public class SwitchUserService {
 
     private static final int MAX_PIN_ATTEMPTS = 5;
     private static final Duration PIN_WINDOW = Duration.ofMinutes(10);
+    private static final int MAX_PIN_ATTEMPTS_PER_DAY = 20;
 
     private final UserService userService;
     private final RateLimiter rateLimiter;
@@ -43,10 +44,16 @@ public class SwitchUserService {
             throw new MemberException(ErrorCode.TOO_MANY_REQUESTS,
                     "PIN 碼嘗試次數太多，請 10 分鐘後再試，或登出後用密碼登入");
         }
+        // 每 10 分鐘 5 次，連續試兩週仍可能猜中，所以再限制一天的總次數（切換成功就重新計算）
+        String dailyKey = "switch-pin-day|" + target.getId();
+        if (!rateLimiter.tryAcquire(dailyKey, MAX_PIN_ATTEMPTS_PER_DAY, Duration.ofDays(1))) {
+            throw new MemberException(ErrorCode.TOO_MANY_REQUESTS, "今天 PIN 碼嘗試次數太多，請登出後用密碼登入");
+        }
         if (!userService.verifySwitchPin(target, pin)) {
             throw new MemberException("PIN 碼錯誤，請重新輸入");
         }
         rateLimiter.reset(attemptKey);
+        rateLimiter.reset(dailyKey);
         return target;
     }
 }

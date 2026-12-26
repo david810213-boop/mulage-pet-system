@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
+import com.petgrooming.pet_system.support.TestData;
 import com.petgrooming.pet_system.utils.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class ApiDocsTest extends IntegrationTestBase {
     @Autowired
     private JwtUtils jwtUtils;
 
+    @Autowired
+    private TestData testData;
+
     private MockMvc mvc;
 
     @BeforeEach
@@ -36,7 +40,7 @@ class ApiDocsTest extends IntegrationTestBase {
 
     @Test
     void openApiDocumentListsApiPaths() throws Exception {
-        String token = "Bearer " + jwtUtils.generateToken("docs-test@test.local", UserRole.STAFF.name());
+        String token = "Bearer " + jwtUtils.generateToken(testData.staff().getUsername(), UserRole.STAFF.name());
         mvc.perform(get("/v3/api-docs").header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("慕沐村 Mulage Pet API"))

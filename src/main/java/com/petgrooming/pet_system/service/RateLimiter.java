@@ -18,9 +18,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class RateLimiter {
 
-    private static final Duration LONGEST_WINDOW = Duration.ofHours(1);
+    /** 某個 key 的使用時間與它自己的時間窗，清理時各用各的。 */
+    private record Hits(Deque<Instant> times, Duration window) {
+    }
 
-    private final Map<String, Deque<Instant>> hits = new ConcurrentHashMap<>();
+    private final Map<String, Hits> hits = new ConcurrentHashMap<>();
     private final Clock clock;
 
     public RateLimiter() {
@@ -36,13 +38,13 @@ public class RateLimiter {
         boolean[] allowed = new boolean[1];
         // compute 對同一個 key 是原子操作，不會跟 purge 互相覆蓋
         hits.compute(key, (k, existing) -> {
-            Deque<Instant> queue = existing == null ? new ArrayDeque<>() : existing;
+            Deque<Instant> queue = existing == null ? new ArrayDeque<>() : existing.times();
             dropBefore(queue, now.minus(window));
             if (queue.size() < max) {
                 queue.addLast(now);
                 allowed[0] = true;
             }
-            return queue;
+            return new Hits(queue, window);
         });
         return allowed[0];
     }
@@ -54,10 +56,10 @@ public class RateLimiter {
     /** 清掉過期的 key，避免大量不同 IP 讓記憶體一直增加。 */
     @Scheduled(fixedDelay = 600_000)
     public void purge() {
-        Instant cutoff = clock.instant().minus(LONGEST_WINDOW);
-        hits.keySet().forEach(key -> hits.computeIfPresent(key, (k, queue) -> {
-            dropBefore(queue, cutoff);
-            return queue.isEmpty() ? null : queue;
+        Instant now = clock.instant();
+        hits.keySet().forEach(key -> hits.computeIfPresent(key, (k, entry) -> {
+            dropBefore(entry.times(), now.minus(entry.window()));
+            return entry.times().isEmpty() ? null : entry;
         }));
     }
 

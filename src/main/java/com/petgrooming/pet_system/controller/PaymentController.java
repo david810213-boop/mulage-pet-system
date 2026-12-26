@@ -46,6 +46,7 @@ public class PaymentController {
 
     // ── POST /api/payments/{appointmentId}/checkout ────────────────────────
     // 結帳，appointmentId = 要結哪一筆預約的帳
+    @RequireRole({UserRole.ADMIN, UserRole.STAFF})
     @PostMapping("/api/payments/{appointmentId}/checkout")
     public ResponseEntity<?> checkout(
             @PathVariable Long appointmentId,

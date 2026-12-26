@@ -154,6 +154,33 @@ class MemberClaimTest extends IntegrationTestBase {
         assertThat(userRepository.findById(imported.getId())).isPresent();
     }
 
+    /** 換 LINE 帳號一直試也不行：同一筆會員資料一天的確認次數有上限，之後就算猜對也擋下。 */
+    @Test
+    void guessingFromManyLineAccountsIsBlocked() {
+        String phone = randomPhone();
+        User imported = importedMember("王小明", phone, true);
+        String petName = petRepository.findByOwnerId(imported.getId()).get(0).getName();
+        for (int i = 0; i < MemberClaimService.MAX_CLAIMS_PER_MEMBER_PER_DAY; i++) {
+            assertThatThrownBy(() -> memberClaimService.claimByPhone(newLineUser(), phone, "猜錯"))
+                    .hasMessageContaining("毛孩名字不符");
+        }
+        assertThatThrownBy(() -> memberClaimService.claimByPhone(newLineUser(), phone, petName))
+                .hasMessageContaining("次數太多");
+        assertThat(userRepository.findById(imported.getId())).isPresent();
+    }
+
+    @Test
+    void emailMembersCannotBeClaimed() {
+        String phone = randomPhone();
+        User email = testData.customer();
+        email.setPhone(phone);
+        userRepository.save(email);
+
+        assertThatThrownBy(() -> memberClaimService.claimByPhone(newLineUser(), phone, email.getName()))
+                .hasMessageContaining("查無");
+        assertThat(userRepository.findById(email.getId())).isPresent();
+    }
+
     @Test
     void correctPetNameTransfersPetsWalletAndCardThenRemovesImportedAccount() {
         String phone = randomPhone();
@@ -271,6 +298,7 @@ class MemberClaimTest extends IntegrationTestBase {
 
     private User importedMember(String name, String phone, boolean withPet) {
         User imported = testData.customer();
+        imported.setUsername("imported_" + phone);
         imported.setName(name);
         imported.setPhone(phone);
         userRepository.save(imported);
