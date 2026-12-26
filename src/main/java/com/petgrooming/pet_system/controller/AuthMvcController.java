@@ -1,7 +1,6 @@
 package com.petgrooming.pet_system.controller;
 
 import com.petgrooming.pet_system.dto.LoginRequest;
-import com.petgrooming.pet_system.dto.RegisterRequest;
 import com.petgrooming.pet_system.interceptor.MobileRedirectInterceptor;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.OperationLogService;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -105,35 +103,6 @@ public class AuthMvcController {
      */
     private static boolean isLocalPage(String redirect) {
         return redirect != null && LOCAL_PAGE.matcher(redirect).matches() && !redirect.startsWith("/auth");
-    }
-
-    @GetMapping("/register")
-    public String registerPage(Model model) {
-        model.addAttribute("registerRequest", new RegisterRequest());
-        return "auth/register";
-    }
-
-    @PostMapping("/register/submit")
-    public String registerSubmit(@Valid @ModelAttribute RegisterRequest req,
-            BindingResult bindingResult,
-            RedirectAttributes redirectAttributes,
-            Model model) {
-
-        if (bindingResult.hasErrors()) {
-            model.addAttribute("registerRequest", req);
-            return "auth/register";
-        }
-
-        try {
-            userService.register(req);
-            redirectAttributes.addFlashAttribute("successMsg", "註冊成功！請登入");
-            return "redirect:/auth/login";
-
-        } catch (IllegalArgumentException e) {
-            model.addAttribute("registerRequest", req);
-            model.addAttribute("errorMsg", e.getMessage());
-            return "auth/register";
-        }
     }
 
     @GetMapping("/logout")

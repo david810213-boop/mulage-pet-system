@@ -58,7 +58,6 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         Rule sensitive = new Rule(sensitivePer10Min, Duration.ofMinutes(10));
         this.rules = Map.of(
                 "/auth/login/submit", sensitive,
-                "/auth/register/submit", sensitive,
                 "/api/line/bind", sensitive,
                 "/api/line/member-lookup", sensitive,
                 "/api/line/claim-by-phone", sensitive,

@@ -188,8 +188,9 @@ public class MobileMemberController {
         String kw = q == null ? "" : q.trim().toLowerCase();
         String digits = kw.replaceAll("[^0-9]", "");
         List<User> all = userService.getAllCustomers();
-        // 也能用寵物名搜
-        Map<String, String> petMatches = userService.petNamesMatching(kw);
+        boolean pickBook = "book".equals(pick);
+        // 也能用寵物名搜；代客預約改列出每一隻毛孩（petRows），會員那一區不再重複
+        Map<String, String> petMatches = pickBook ? Map.of() : userService.petNamesMatching(kw);
         List<Map<String, Object>> rows = all.stream()
                 .filter(u -> kw.isEmpty()
                         || (u.getName() != null && u.getName().toLowerCase().contains(kw))
@@ -215,10 +216,33 @@ public class MobileMemberController {
         model.addAttribute("user", user);
         model.addAttribute("q", q == null ? "" : q.trim());
         model.addAttribute("rows", rows);
+        model.addAttribute("petRows", pickBook && !kw.isEmpty() ? bookablePets(kw, all) : List.of());
         model.addAttribute("total", all.size());
-        model.addAttribute("pickBook", "book".equals(pick));
-        model.addAttribute("activeTab", "book".equals(pick) ? "appointments" : "more");
+        model.addAttribute("pickBook", pickBook);
+        model.addAttribute("activeTab", pickBook ? "appointments" : "more");
         return "m/members";
+    }
+
+    /** 代客預約用毛孩名字搜尋：一隻一列，同名的靠品種與家長分辨。 */
+    private List<Map<String, Object>> bookablePets(String keyword, List<User> customers) {
+        Map<String, User> byUsername = customers.stream()
+                .collect(Collectors.toMap(User::getUsername, u -> u, (a, b) -> a));
+        return petService.searchForStaff(keyword).stream()
+                .filter(p -> byUsername.containsKey(p.getOwnerUsername()))
+                .<Map<String, Object>>map(p -> {
+                    User owner = byUsername.get(p.getOwnerUsername());
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", p.getPetId());
+                    m.put("nameWithBreed", p.getNameWithBreed());
+                    m.put("initial", view.initial(p.getPetName(), "?"));
+                    m.put("species", view.speciesKey(p.getPetType()));
+                    m.put("ownerUsername", owner.getUsername());
+                    m.put("owner", displayName(owner));
+                    m.put("phone", owner.getPhone() != null ? owner.getPhone() : "");
+                    m.put("imported", owner.getUsername().startsWith("imported_"));
+                    return m;
+                })
+                .toList();
     }
 
     // ── 會員資料 ────────────────────────────────────────────────────────

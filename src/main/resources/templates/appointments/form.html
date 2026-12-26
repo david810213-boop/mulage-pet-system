@@ -110,7 +110,7 @@
                 <option
                   th:each="pet : ${myPets}"
                   th:value="${pet.id}"
-                  th:text="${pet.name + '（' + pet.sizeCategoryLabel + '・' + pet.coatTypeLabel + '）'}"
+                  th:text="${pet.nameWithBreed + '（' + pet.sizeCategoryLabel + '・' + pet.coatTypeLabel + '）'}"
                   th:attr="data-recommend=${#strings.listJoin(pet.recommendedItemCodes, ',')},data-existing=${pet.isExistingCustomer},data-pettype=${pet.petType},data-weight=${pet.weight},data-coat-type=${pet.coatType},data-cat-coat-category=${pet.catCoatCategory},data-locked-item-id=${pet.lockedGroomingItemId},data-locked-codes=${pet.lockedItemCodesCsv}"
                 ></option>
               </select>

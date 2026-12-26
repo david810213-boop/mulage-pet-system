@@ -124,6 +124,10 @@ public class MemberClaimService {
     }
 
     private Optional<User> findClaimable(User currentUser, String phone) {
+        // 認領會把錢包一起過戶，只給經過 LINE 驗證身分的帳號；Email 帳號可以大量建立，每帳號的次數限制擋不住
+        if (currentUser.getLineUserId() == null) {
+            throw new MemberException(ErrorCode.FORBIDDEN, "請從官方 LINE 進入，再認領會員資料");
+        }
         if (currentUser.getProfileCompletedAt() != null) {
             throw new MemberException("這個帳號已經填過資料了，無法再認領其他會員資料");
         }

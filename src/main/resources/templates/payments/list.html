@@ -314,16 +314,18 @@
           if (!res.ok) {
             body.innerHTML =
               '<div class="cd-detail-error">載入明細失敗：' +
-              (typeof data === "string"
-                ? data
-                : (data && data.message) || res.status) +
+              escapeHtml(
+                typeof data === "string"
+                  ? data
+                  : (data && data.message) || res.status,
+              ) +
               "</div>";
             return;
           }
           if (sourceType === "WALKIN") {
-            renderWalkInDetail(data);
+            renderWalkInDetail(escapeStrings(data));
           } else {
-            renderAppointmentDetail(data);
+            renderAppointmentDetail(escapeStrings(data));
           }
         } catch (e) {
           body.innerHTML =

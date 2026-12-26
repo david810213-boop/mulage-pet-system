@@ -65,7 +65,7 @@ app:
     enabled: ${RATE_LIMIT_ENABLED:true}
     # 代理層提供的真實來源 IP 標頭；沒有經過代理的環境留空
     client-ip-header: ${CLIENT_IP_HEADER:X-Real-IP}
-    # 登入、註冊、員工綁定碼、新客電話查詢、老客認領
+    # 登入、員工綁定碼、新客電話查詢、老客認領
     sensitive-per-10-min: ${RATE_LIMIT_SENSITIVE:30}
     # LIFF 每開一頁就會換一次登入，且同一電信業者的顧客可能共用 IP
     line-login-per-10-min: ${RATE_LIMIT_LINE_LOGIN:600}

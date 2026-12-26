@@ -123,8 +123,6 @@ public class WebConfig implements WebMvcConfigurer {
                                 .excludePathPatterns(
                                                 "/auth/login",
                                                 "/auth/login/submit",
-                                                "/auth/register",
-                                                "/auth/register/submit",
                                                 "/auth/logout",
                                                 "/api/line/login",
                                                 "/api/line/bind",
@@ -161,7 +159,7 @@ public class WebConfig implements WebMvcConfigurer {
                                 .order(3);
 
                 // 4. CSRF Token 驗證（在登入/角色檢查之後）
-                // 登入、註冊不經過 LoginInterceptor，沒有登入狀態，CsrfInterceptor 會自動略過；
+                // 登入不經過 LoginInterceptor，沒有登入狀態，CsrfInterceptor 會自動略過；
                 // /auth/switch-user 是已登入的操作，要檢查
                 // 攔截全部路徑，以 Cookie 登入的 POST／PUT／PATCH／DELETE 一律檢查（標 @SkipCsrf 的除外）
                 registry.addInterceptor(csrfInterceptor)

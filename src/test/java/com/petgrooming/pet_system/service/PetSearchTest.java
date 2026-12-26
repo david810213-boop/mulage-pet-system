@@ -13,7 +13,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 店員以寵物名稱搜尋：同名寵物以家長姓名與電話末四碼區分。 */
+/** 店員以寵物名稱搜尋：同名寵物以品種、家長姓名與電話末四碼區分。 */
 class PetSearchTest extends IntegrationTestBase {
 
     @Autowired
@@ -37,7 +37,8 @@ class PetSearchTest extends IntegrationTestBase {
         assertThat(results).singleElement().satisfies(r -> {
             assertThat(r.getPetId()).isEqualTo(dog.getId());
             assertThat(r.getOwnerUsername()).isEqualTo(owner.getUsername());
-            assertThat(r.getDisplayLabel()).isEqualTo(dog.getName() + "（家長：林小美・電話末四碼 未填）");
+            assertThat(r.getDisplayLabel()).isEqualTo(
+                    dog.getName() + "-" + dog.getBreed() + "（家長：林小美・電話末四碼 未填）");
         });
     }
 }

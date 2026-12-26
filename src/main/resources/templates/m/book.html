@@ -21,7 +21,7 @@
     <div class="empty" th:if="${pets.isEmpty()}">這位會員還沒有毛孩資料，請先到網頁版會員資料新增毛孩。</div>
     <a th:each="p : ${pets}" class="card" th:href="@{/m/appointments/book(forUsername=${forUsername},petId=${p.id})}">
       <span class="main">
-        <span class="nm" th:text="${p.name}">豆豆</span>
+        <span class="nm" th:text="${p.nameWithBreed}">豆豆-柴犬</span>
         <span class="sb" style="display:block" th:text="${p.sizeCategoryLabel} + '・' + ${p.coatTypeLabel}">中型・中長毛</span>
       </span>
       <svg class="i chev"><use href="#i-chev"/></svg>

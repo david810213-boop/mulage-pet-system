@@ -4,7 +4,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.PageRequest;
 import com.petgrooming.pet_system.dto.ChangePasswordRequest;
 import com.petgrooming.pet_system.dto.CreateStaffRequest;
-import com.petgrooming.pet_system.dto.RegisterRequest;
 import com.petgrooming.pet_system.dto.ResetPasswordRequest;
 import com.petgrooming.pet_system.dto.UpdateProfileRequest;
 import com.petgrooming.pet_system.dto.UserResponse;
@@ -121,21 +120,6 @@ public class UserService {
         user.setAdminNote(adminNote);
         userRepository.save(user);
         return user.getAdminNote();
-    }
-
-    // ── 3. 註冊（CUSTOMER）────────────────────────────────────────────────
-    public UserResponse register(RegisterRequest req) {
-        if (userRepository.existsByUsername(req.getUsername())) {
-            throw new MemberException("帳號已存在：" + req.getUsername());
-        }
-        User user = User.builder()
-                .username(req.getUsername())
-                .password(passwordEncoder.encode(req.getPassword()))
-                .name(req.getName())
-                .role(UserRole.CUSTOMER)
-                .isActive(true)
-                .build();
-        return UserResponse.from(userRepository.save(user));
     }
 
     // ── 4. 查自己的資料（DTO）─────────────────────────────────────────────

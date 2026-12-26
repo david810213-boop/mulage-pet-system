@@ -51,6 +51,7 @@ public class PetService {
 
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new PetException(ErrorCode.NOT_FOUND, "找不到該使用者：" + username));
+        rejectDuplicate(user, req);
 
         // 自動依 petType + weight 判斷體型分類
         PetSizeCategory sizeCategory = PetSizeCategory.determine(req.getPetType(), req.getWeight());
@@ -90,6 +91,16 @@ public class PetService {
 
         Pet saved = petRepository.save(pet);
         return PetResponse.from(saved);
+    }
+
+    /** 預約、消費紀錄與優惠資格都以「飼主＋名字」認毛孩，同名會混在一起；重複送出也在這裡擋下。 */
+    private void rejectDuplicate(User owner, PetRequest req) {
+        boolean exists = petRepository.findAllByOwnerUsernameAndNameOrderByIdAsc(owner.getUsername(), req.getName())
+                .stream().anyMatch(p -> !p.isDeleted() && p.getPetType() == req.getPetType());
+        if (exists) {
+            throw new PetException(ErrorCode.CONFLICT, "已經有「" + req.getName()
+                    + "」這隻毛孩，不用重複新增；如果是另一隻同名的毛孩，請取不同的名字，例如「" + req.getName() + "（大）」");
+        }
     }
 
     // LIFF 新增毛孩頁面的品種下拉選單資料來源
@@ -335,19 +346,20 @@ public class PetService {
         return petRepository.findById(petId);
     }
 
+    /** 不含已刪除的毛孩。 */
     public List<Pet> findAllByType(PetType petType) {
-        return petRepository.findByPetType(petType);
+        return petRepository.findByPetTypeAndIsDeletedFalse(petType);
     }
 
     public List<Pet> searchByName(String keyword) {
         return petRepository.findByNameContainingIgnoreCase(keyword);
     }
 
-    /** 依寵物名稱搜尋（店員用），同名寵物以家長姓名與電話末四碼區分，最多 20 筆。 */
+    /** 依寵物名稱搜尋（店員用），不含已刪除的毛孩；同名寵物以品種、家長姓名與電話末四碼區分，最多 20 筆。 */
     @Transactional(readOnly = true)
     public List<PetSearchResponse> searchForStaff(String keyword) {
         return searchByName(keyword.trim()).stream()
-                .filter(p -> p.getOwner() != null)
+                .filter(p -> !p.isDeleted() && p.getOwner() != null)
                 .limit(STAFF_SEARCH_LIMIT)
                 .map(PetService::toSearchResult)
                 .toList();
@@ -357,6 +369,7 @@ public class PetService {
         String phone = p.getOwnerPhone() != null && p.getOwnerPhone().length() >= 4
                 ? p.getOwnerPhone().substring(p.getOwnerPhone().length() - 4)
                 : "未填";
+        String nameWithBreed = PetResponse.nameWithBreed(p.getName(), p.getBreed());
         return PetSearchResponse.builder()
                 .petId(p.getId())
                 .petName(p.getName())
@@ -367,7 +380,8 @@ public class PetService {
                 .ownerName(p.getOwner().getName())
                 .ownerPhone(p.getOwnerPhone())
                 .photoUrl(p.getPhotoUrl())
-                .displayLabel(p.getName() + "（家長：" + p.getOwner().getName() + "・電話末四碼 " + phone + "）")
+                .nameWithBreed(nameWithBreed)
+                .displayLabel(nameWithBreed + "（家長：" + p.getOwner().getName() + "・電話末四碼 " + phone + "）")
                 .build();
     }
 

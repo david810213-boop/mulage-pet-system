@@ -173,6 +173,18 @@ class MemberClaimTest extends IntegrationTestBase {
     }
 
     @Test
+    void accountWithoutLineIdentityCannotLookUpOrClaim() {
+        String phone = randomPhone();
+        importedMember("王小明", phone, false);
+        User emailAccount = testData.customer();
+
+        assertThatThrownBy(() -> memberClaimService.lookupForClaim(emailAccount, phone))
+                .hasMessageContaining("請從官方 LINE 進入");
+        assertThatThrownBy(() -> memberClaimService.claimByPhone(emailAccount, phone, "王小明"))
+                .hasMessageContaining("請從官方 LINE 進入");
+    }
+
+    @Test
     void memberWithoutPetsIsVerifiedByName() {
         String phone = randomPhone();
         importedMember("陳大文", phone, false);
