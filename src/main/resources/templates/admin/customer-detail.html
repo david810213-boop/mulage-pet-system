@@ -1516,16 +1516,18 @@
           if (!res.ok) {
             body.innerHTML =
               '<div class="cd-detail-error">載入明細失敗：' +
-              (typeof data === "string"
-                ? data
-                : (data && data.message) || res.status) +
+              escapeHtml(
+                typeof data === "string"
+                  ? data
+                  : (data && data.message) || res.status,
+              ) +
               "</div>";
             return;
           }
           if (sourceType === "WALKIN") {
-            renderWalkInDetail(data);
+            renderWalkInDetail(escapeStrings(data));
           } else {
-            renderAppointmentDetail(data);
+            renderAppointmentDetail(escapeStrings(data));
           }
           appendShampooSection(sourceType, recordId);
         } catch (e) {
@@ -1817,7 +1819,7 @@
                   suggestionsBox.style.display = "block";
                   return;
                 }
-                suggestionsBox.innerHTML = filtered
+                suggestionsBox.innerHTML = escapeStrings(filtered)
                   .map(function (u) {
                     return (
                       '<div class="merge-suggestion" data-username="' +
@@ -1834,9 +1836,7 @@
                       "</span>" +
                       (u.matchedPetNames
                         ? '<div style="font-size:12px;color:var(--brown-light);">毛孩：' +
-                          String(u.matchedPetNames).replace(/[&<>"']/g, function (ch) {
-                            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-                          }) +
+                          u.matchedPetNames +
                           "</div>"
                         : "") +
                       "</div>"

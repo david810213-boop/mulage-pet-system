@@ -62,12 +62,18 @@ class RateLimitTest extends IntegrationTestBase {
     @Test
     void memberLookupAcrossAccountsFromSameIpIsBlocked() throws Exception {
         for (int i = 0; i < LIMIT; i++) {
-            mvc.perform(lookup(testData.customer())).andExpect(status().isOk());
+            mvc.perform(lookup(lineCustomer())).andExpect(status().isOk());
         }
-        mvc.perform(lookup(testData.customer()))
+        mvc.perform(lookup(lineCustomer()))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"))
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    private User lineCustomer() {
+        User customer = testData.customer();
+        customer.setLineUserId("U" + customer.getId());
+        return userRepository.save(customer);
     }
 
     @Test

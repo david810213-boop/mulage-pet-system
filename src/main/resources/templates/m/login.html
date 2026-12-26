@@ -10,7 +10,7 @@
   </div>
 
   <div class="login-card">
-    <div class="login-msg ok" th:if="${successMsg}" th:text="${successMsg}" role="status">註冊成功</div>
+    <div class="login-msg ok" th:if="${successMsg}" th:text="${successMsg}" role="status">已登出</div>
     <div class="login-msg err" th:if="${errorMsg}" th:text="${errorMsg}" role="alert">帳號或密碼錯誤</div>
 
     <form method="post" action="/auth/login/submit" id="loginForm">
