@@ -102,8 +102,15 @@ public class AppointmentDetailService {
                 ? walletService.getWallet(appointment.getUser().getUsername()).getDiscount()
                 : 1.0;
         return new DiscountContext(transaction.isPresent(), paidByWallet, memberRate,
-                transaction.map(tx -> discountCalculator.eligibleOffers(appointment, tx.getTailRounding() != null))
+                transaction.map(tx -> offersAtCheckout(appointment, tx))
                         .orElseGet(() -> discountCalculator.eligibleOffers(appointment)));
+    }
+
+    /** 結帳時照原價收的單就是沒有套用促銷，不能因為之後資料或規則改變而標成有優惠。 */
+    private EligibleOffers offersAtCheckout(Appointment appointment, Transaction tx) {
+        return tx.getFinalAmount() >= tx.getBaseAmount()
+                ? EligibleOffers.NONE
+                : discountCalculator.eligibleOffers(appointment, tx.getTailRounding() != null);
     }
 
     /** 明細項目的體重級距只給「可以鎖定成固定套餐」的項目；依體型的加購不能鎖定，不標。 */

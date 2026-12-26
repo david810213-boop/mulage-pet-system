@@ -31,6 +31,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,6 +70,43 @@ class DiscountCheckoutTest extends IntegrationTestBase {
 
         assertThat(checkout(appointment, PaymentMethod.CASH)).isEqualTo(900 + 300);
         assertThat(detailTypes(appointment, owner)).containsExactly(DiscountType.REWASH, DiscountType.NONE);
+    }
+
+    @Test
+    void bathAddedAtCheckinOfAssessmentBookingCountsAsLastBath() {
+        User owner = testData.customer();
+        GroomingItem bath = item(1000, PerformanceCategory.BATH_CAT_S);
+        Appointment appointment = appointment(owner, "CAT", 1000, bath);
+        // 初次現場評估：預約時沒有項目，洗澡是到店開單才加的
+        Appointment assessment = paidAppointment(owner, appointment.getPetName(), appointment.getDate().minusDays(13));
+        checkinItem(assessment, bath, 1000, PerformanceCategory.BATH_CAT_S);
+
+        assertThat(checkout(appointment, PaymentMethod.CASH)).isEqualTo(900);
+        assertThat(detailTypes(appointment, owner)).containsExactly(DiscountType.REWASH);
+    }
+
+    @Test
+    void bookedBathReplacedAtCheckinDoesNotCountAsLastBath() {
+        User owner = testData.customer();
+        Appointment appointment = appointment(owner, "CAT", 1000, item(1000, PerformanceCategory.BATH_CAT_S));
+        Appointment last = paidAppointment(owner, appointment.getPetName(), appointment.getDate().minusDays(13),
+                item(1000, PerformanceCategory.BATH_CAT_S));
+        checkinItem(last, item(200, PerformanceCategory.OTHER), 200, PerformanceCategory.OTHER);
+
+        assertThat(checkout(appointment, PaymentMethod.CASH)).isEqualTo(1000);
+    }
+
+    @Test
+    void orderChargedAtFullPriceIsNotRelabelledLater() {
+        User owner = testData.customer();
+        Appointment appointment = appointment(owner, "CAT", 1000, item(1000, PerformanceCategory.BATH_CAT_S));
+        paidAppointment(owner, appointment.getPetName(), appointment.getDate().minusYears(1),
+                item(200, PerformanceCategory.OTHER));
+        assertThat(checkout(appointment, PaymentMethod.CASH)).isEqualTo(1000);
+
+        paidAppointment(owner, appointment.getPetName(), appointment.getDate().minusDays(13),
+                item(1000, PerformanceCategory.BATH_CAT_S));
+        assertThat(detailTypes(appointment, owner)).containsExactly(DiscountType.NONE);
     }
 
     @Test
@@ -299,12 +337,12 @@ class DiscountCheckoutTest extends IntegrationTestBase {
                 .build());
     }
 
-    private void paidAppointment(User owner, String petName, LocalDate date, GroomingItem item) {
-        appointmentRepository.save(Appointment.builder()
+    private Appointment paidAppointment(User owner, String petName, LocalDate date, GroomingItem... items) {
+        return appointmentRepository.save(Appointment.builder()
                 .user(owner).petName(petName).petType("CAT")
                 .date(date).startTime(LocalTime.NOON).endTime(LocalTime.of(14, 0))
-                .selectedItems(new ArrayList<>(List.of(item)))
-                .totalAmount(item.getPrice().intValue()).paid(true).status(AppointmentStatus.COMPLETED)
+                .selectedItems(new ArrayList<>(List.of(items)))
+                .totalAmount(Stream.of(items).mapToInt(i -> i.getPrice().intValue()).sum()).paid(true).status(AppointmentStatus.COMPLETED)
                 .build());
     }
 
