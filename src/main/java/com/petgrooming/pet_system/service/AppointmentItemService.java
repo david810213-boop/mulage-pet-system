@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.AppointmentItemResponse;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.exception.AppointmentException;
@@ -14,6 +15,7 @@ import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemComponentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository; // ⚡ 注入 Repository 來查資料庫
+import com.petgrooming.pet_system.repository.TransactionRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +36,7 @@ public class AppointmentItemService {
     private final AppointmentItemRepository appointmentItemRepository;
     private final GroomingItemRepository groomingItemRepository;
     private final GroomingItemComponentRepository groomingItemComponentRepository; // 套餐組成
+    private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final PerformanceService performanceService;
     private final PetConsumptionHistoryService petConsumptionHistoryService; // 僅限既有客戶項目判斷
@@ -47,12 +50,16 @@ public class AppointmentItemService {
     @Transactional
     public void addRetailItem(Long appointmentId, Long retailProductId, int quantity, String username) {
         if (quantity <= 0) throw new AppointmentException("加購數量必須大於 0");
+        if (quantity > StoreRules.MAX_RETAIL_QUANTITY) {
+            throw new AppointmentException("一次最多加購 " + StoreRules.MAX_RETAIL_QUANTITY + " 件");
+        }
 
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到該預約"));
         if (appointment.isPaid()) {
             throw new AppointmentException("此預約已結帳，無法再加購商品");
         }
+        requireNotAwaitingTransfer(appointmentId);
 
         var product = retailProductService.getById(retailProductId);
         boolean member = retailProductService.memberPriceApplies(product, appointment.getUser());
@@ -108,6 +115,7 @@ public class AppointmentItemService {
         if (appointment.isPaid()) {
             throw new AppointmentException("此預約已結帳，無法再編輯項目，請改用退款重開");
         }
+        requireNotAwaitingTransfer(appointmentId);
 
         GroomingItem gi = groomingItemRepository.findById(groomingItemId)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到服務項目"));
@@ -183,6 +191,7 @@ public class AppointmentItemService {
         if (appointment.isPaid()) {
             throw new AppointmentException("此預約已結帳，無法再編輯項目，請改用退款重開");
         }
+        requireNotAwaitingTransfer(appointmentId);
         if (itemName == null || itemName.isBlank()) {
             throw new AppointmentException("請填寫項目名稱");
         }
@@ -242,6 +251,7 @@ public class AppointmentItemService {
         if (appointment.isPaid()) {
             throw new AppointmentException("此預約已結帳，無法再編輯項目，請改用退款重開");
         }
+        requireNotAwaitingTransfer(appointmentId);
 
         AppointmentItem item = appointmentItemRepository.findById(itemId)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到項目 #" + itemId));
@@ -252,9 +262,20 @@ public class AppointmentItemService {
             throw new AppointmentException("這是最後一筆項目，無法移除；如果整筆都要取消，請改用退款流程");
         }
 
+        if (item.isPointsAwarded()) {
+            performanceService.removeItemRecords(performanceService.recordsOfAppointment(appointmentId),
+                    item.getPerformanceCategory(), "預約 #" + appointmentId + " - " + item.getItemName());
+        }
         appointment.setTotalAmount(appointment.getTotalAmount() - item.getPrice());
         appointmentItemRepository.delete(item);
         appointmentRepository.save(appointment);
+    }
+
+    /** 已選匯款結帳、等待對帳的預約，金額在結帳當下就定了，之後改項目會跟應收金額對不起來。 */
+    private void requireNotAwaitingTransfer(Long appointmentId) {
+        if (transactionRepository.findByAppointmentId(appointmentId).isPresent()) {
+            throw new AppointmentException("此預約已結帳、等待匯款對帳，無法再編輯項目");
+        }
     }
 
     // ── 待補經手人清單（現場開單項目中 operatorStaff 為 null 的）─────────────

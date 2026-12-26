@@ -1,6 +1,6 @@
 package com.petgrooming.pet_system.config;
 
-import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.SlotCapacity;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
@@ -16,8 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 因為本專案以 Hibernate ddl-auto 管理 schema（無 Flyway），
@@ -52,20 +50,14 @@ public class DataBackfillRunner implements CommandLineRunner {
 
     // 重建時段計數
     private void backfillSlotCapacity() {
-        List<Appointment> active = appointmentRepository.findAll().stream()
-                .filter(a -> !a.isCancelled())
-                .collect(Collectors.toList());
-
-        // 依 (date, startTime) 分組計數
-        Map<String, Long> counts = active.stream().collect(Collectors.groupingBy(
-                a -> a.getDate() + "|" + a.getStartTime(), Collectors.counting()));
+        // 在資料庫計數，不載入整筆預約（含簽名圖片，資料多時會用完記憶體、系統開不起來）
+        List<Object[]> counts = appointmentRepository.countActiveBySlot(AppointmentStatus.CANCELLED);
 
         int created = 0;
-        for (Map.Entry<String, Long> e : counts.entrySet()) {
-            String[] parts = e.getKey().split("\\|");
-            LocalDate date = LocalDate.parse(parts[0]);
-            LocalTime time = LocalTime.parse(parts[1]);
-            int booked = e.getValue().intValue();
+        for (Object[] row : counts) {
+            LocalDate date = (LocalDate) row[0];
+            LocalTime time = (LocalTime) row[1];
+            int booked = ((Number) row[2]).intValue();
 
             SlotCapacity slot = slotCapacityRepository
                     .findBySlotDateAndSlotTime(date, time)

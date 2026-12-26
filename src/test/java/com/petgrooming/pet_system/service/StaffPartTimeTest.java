@@ -74,12 +74,12 @@ class StaffPartTimeTest extends IntegrationTestBase {
         UserResponse partTime = userService.createPartTimeStaff("小華", null);
         String username = "promoted-" + UUID.randomUUID().toString().substring(0, 8) + "@pet.com";
 
-        userService.promotePartTimeStaff(partTime.getId(), username, "secret1");
+        userService.promotePartTimeStaff(partTime.getId(), username, "secret123");
 
         User promoted = userService.getUserEntityById(partTime.getId());
         assertThat(promoted.getName()).isEqualTo("小華");
         assertThat(promoted.isPartTime()).isFalse();
-        assertThat(userService.authenticate(username, "secret1")).isPresent();
+        assertThat(userService.authenticate(username, "secret123")).isPresent();
     }
 
     private static ResetPasswordRequest passwordRequest(String password) {

@@ -530,7 +530,7 @@
 
       function renderError(msg) {
         document.getElementById("app").innerHTML =
-          '<div class="loading-page" style="color:#8B0000">' + msg + "</div>";
+          '<div class="loading-page" style="color:#8B0000">' + escapeHtml(msg) + "</div>";
       }
 
       // 線上只開放預約三日後的時段（店家公告《預約須知》），三日內請聯繫官方 LINE。

@@ -92,6 +92,17 @@ class AssistantServiceTest extends IntegrationTestBase {
         assertThat(FakeLlm.CALLS).hasSize(calls);
     }
 
+    /** 頁面名稱由前端帶入，冒用後台試問的名稱也要計入每日題數。 */
+    @Test
+    void pretendingToBeATrialStillCounts() {
+        User user = testData.customer();
+        FakeLlm.reply(c -> FakeLlm.text("好的"));
+
+        assistantService.ask(user, new AssistantMessageRequest("問題", AssistantMessage.PAGE_TRIAL));
+
+        assertThat(assistantService.quota(user).remaining()).isEqualTo(2);
+    }
+
     @Test
     void monthlyBudgetStopsCallingTheModel() {
         User user = testData.customer();
