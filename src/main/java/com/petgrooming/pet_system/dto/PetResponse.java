@@ -58,6 +58,16 @@ public class PetResponse {
     public record LockedItemView(Long groomingItemId, String itemCode, String name, int price) {
     }
 
+    /** 店員畫面用：「熊熊-博美」，同名毛孩靠品種分辨；沒填品種時只有名字。 */
+    @JsonIgnore
+    public String getNameWithBreed() {
+        return nameWithBreed(name, breed);
+    }
+
+    public static String nameWithBreed(String name, String breed) {
+        return breed == null || breed.isBlank() ? name : name + "-" + breed.trim();
+    }
+
     /** 網頁版代客預約頁用：固定組合的項目代碼，逗號分隔。 */
     @JsonIgnore
     public String getLockedItemCodesCsv() {

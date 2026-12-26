@@ -20,9 +20,23 @@
     <a th:if="${!q.isEmpty()}" th:href="${pickBook} ? '/m/members?pick=book' : '/m/members'" class="clear" aria-label="清除搜尋"><svg class="i"><use href="#i-x"/></svg></a>
   </form>
 
-  <div class="empty" style="margin-top:16px" th:if="${rows.isEmpty()}">找不到符合的會員。</div>
+  <div class="empty" style="margin-top:16px" th:if="${rows.isEmpty() and petRows.isEmpty()}">找不到符合的會員。</div>
+
+  <!-- 代客預約用毛孩名字搜尋：直接點毛孩，會一併選好家長與毛孩 -->
+  <th:block th:unless="${petRows.isEmpty()}">
+    <div class="group-h"><span>毛孩</span><span th:text="${petRows.size()} + ' 隻'">6 隻</span></div>
+    <a th:each="p : ${petRows}" class="card" th:href="@{/m/appointments/book(forUsername=${p.ownerUsername},petId=${p.id})}">
+      <span class="av" th:classappend="${p.species}" th:text="${p.initial}">熊</span>
+      <span class="main">
+        <span class="nm" th:text="${p.nameWithBreed}">熊熊-博美</span>
+        <span class="sb" style="display:block">家長：<span th:text="${p.owner}">陳小姐</span>，<span class="num" th:text="${p.phone.isEmpty()} ? '沒有電話' : ${p.phone}">0912-345-678</span></span>
+      </span>
+      <span class="imported-tag" th:if="${p.imported}">匯入未認領</span>
+    </a>
+  </th:block>
+
   <div class="group-h" th:unless="${rows.isEmpty()}">
-    <span th:text="${q.isEmpty()} ? '依姓名排序' : '搜尋結果'">依姓名排序</span>
+    <span th:text="${q.isEmpty()} ? '依姓名排序' : (${pickBook} ? '會員' : '搜尋結果')">依姓名排序</span>
     <span th:text="${rows.size()} + ' 位' + (${rows.size() >= 120} ? '（只顯示前 120 位，請用搜尋）' : '')">86 位</span>
   </div>
 
