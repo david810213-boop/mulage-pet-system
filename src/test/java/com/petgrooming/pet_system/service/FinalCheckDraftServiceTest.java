@@ -40,7 +40,8 @@ class FinalCheckDraftServiceTest {
         walkIns = mock(WalkInOrderRepository.class);
         photos = mock(GroomingNotePhotoService.class);
         when(photos.normalize(any(), any())).thenReturn(new ArrayList<>());
-        service = new FinalCheckDraftService(drafts, appointments, walkIns, mock(UserRepository.class), photos);
+        service = new FinalCheckDraftService(drafts, appointments, walkIns, mock(UserRepository.class), photos,
+                mock(ShampooFormulaPolicy.class));
     }
 
     private Appointment appointment(AppointmentStatus status, boolean ended, boolean checked) {
