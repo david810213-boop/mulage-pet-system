@@ -114,9 +114,9 @@ public class StaffKpiService {
     }
 
     private List<BookingLine> bookings(LocalDate from, LocalDate to, Map<Long, String> names) {
-        return appointmentRepository.findStaffBookings(from, to).stream()
+        return appointmentRepository.findStaffBookings(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream()
                 .map(b -> new BookingLine(appointmentCode(b.getAppointmentId()), b.getStaffId(),
-                        nameOf(b.getStaffId(), names), b.getBookingDate(), b.getBookingTime(), b.getMemberName(), b.getPetName(),
+                        nameOf(b.getStaffId(), names), b.getBookedAt(), b.getBookingDate(), b.getBookingTime(), b.getMemberName(), b.getPetName(),
                         b.getStatus() == AppointmentStatus.CANCELLED ? CANCELLED
                                 : Boolean.TRUE.equals(b.getPaid()) ? PAID : OPEN))
                 .toList();

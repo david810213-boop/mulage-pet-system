@@ -5,6 +5,7 @@
   洗劑配方（只給員工看）：存在預約／現場單上，不進美容紀錄，家長在 LINE 看不到。
   結帳頁直接顯示輸入框（web、mobile）；核對頁要拿給家長簽名，只在右上角放一個小鎖頭，
   配方在「員工備忘」抽屜裡填（webMemo*、mobileMemo*），畫面上不出現配方或「洗劑」字樣。
+  formulaRequired（model）：這次有做調理，核對時一定要填。
   formula：這筆目前的配方；last：上一次的配方；history：最近幾次的配方（ShampooFormulaView 清單）。
 -->
 
@@ -71,7 +72,7 @@
 <!-- 網頁版：放在標題列右邊的鎖頭按鈕 -->
 <button th:fragment="webMemoButton(formula)" type="button" id="shampooMemoOpen" class="memo-lock"
         aria-label="員工備忘" title="員工備忘"
-        th:classappend="${formula != null and !formula.isBlank()} ? 'filled' : ''">🔒<i class="memo-dot"></i></button>
+        th:classappend="${formula != null and !formula.isBlank()} ? 'filled' : (${formulaRequired == true} ? 'need' : '')">🔒<i class="memo-dot"></i></button>
 
 <!-- 網頁版：右側抽屜，放在頁面最後 -->
 <th:block th:fragment="webMemoDrawer(formula, history, formId)">
@@ -82,6 +83,7 @@
     .memo-lock .memo-dot { display: none; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
       border-radius: 50%; background: #3e8e5a; }
     .memo-lock.filled .memo-dot { display: block; }
+    .memo-lock.need .memo-dot { display: block; background: #c62828; }
     .memo-backdrop { position: fixed; inset: 0; background: rgba(38, 51, 43, 0.35); z-index: 100; }
     .memo-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 92vw;
       background: var(--paper); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15); padding: 22px 20px;
@@ -94,12 +96,15 @@
   <input type="hidden" name="shampooFormula" data-memo-value disabled th:attr="form=${formId}" />
   <div class="memo-backdrop" data-memo-close style="display: none"></div>
   <aside class="memo-drawer" id="shampooMemo" style="display: none" role="dialog" aria-modal="true"
-         aria-labelledby="shampooMemoTitle">
+         aria-labelledby="shampooMemoTitle" th:attr="data-required=${formulaRequired == true}">
     <div style="display: flex; align-items: center">
       <h3 id="shampooMemoTitle" class="dialog-title" style="flex: 1; margin: 0">🔒 員工備忘</h3>
       <button type="button" data-memo-close aria-label="關閉"
               style="border: 0; background: none; font-size: 20px; color: var(--brown-light); cursor: pointer">✕</button>
     </div>
+    <p data-memo-need style="display: none; margin: 10px 0 0; font-size: 13px; font-weight: 700; color: #c62828">
+      這次有做調理，請先填寫再按「儲存」，回到核對頁後再保存一次
+    </p>
     <h4>這次的洗劑配方</h4>
     <textarea data-memo-input rows="3" maxlength="500"
               placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
@@ -127,15 +132,18 @@
 
 <!-- 手機版：放在頂端列的鎖頭按鈕 -->
 <button th:fragment="mobileMemoButton(formula)" type="button" id="shampooMemoOpen" class="icon-btn memo-lock"
-        aria-label="員工備忘" th:classappend="${formula != null and !formula.isBlank()} ? 'filled' : ''">🔒<i
+        aria-label="員工備忘" th:classappend="${formula != null and !formula.isBlank()} ? 'filled' : (${formulaRequired == true} ? 'need' : '')">🔒<i
         class="memo-dot"></i></button>
 
 <!-- 手機版：底部抽屜，放在 main 後面 -->
 <th:block th:fragment="mobileMemoSheet(formula, history, formId)">
   <input type="hidden" name="shampooFormula" data-memo-value disabled th:attr="form=${formId}" />
-  <section class="sheet memo-sheet" id="shampooMemo" role="dialog" aria-modal="true" aria-labelledby="shampooMemoTitle">
+  <section class="sheet memo-sheet" id="shampooMemo" role="dialog" aria-modal="true" aria-labelledby="shampooMemoTitle" th:attr="data-required=${formulaRequired == true}">
     <div class="grab"></div>
     <h3 id="shampooMemoTitle">🔒 員工備忘</h3>
+    <p data-memo-need style="display: none; margin: 10px 0 0; font-size: 13px; font-weight: 700; color: #c62828">
+      這次有做調理，請先填寫再按「儲存」，回到核對頁後再保存一次
+    </p>
     <div class="memo-h">這次的洗劑配方</div>
     <div class="field">
       <textarea data-memo-input maxlength="500" rows="3"
@@ -170,6 +178,18 @@
     var backdrop = document.querySelector(".memo-backdrop");
     var isSheet = panel.classList.contains("sheet");
     var saved = input.value;
+    // 有做調理的單一定要填，沒填就擋下「先保存」與送出核對，直接打開抽屜（後端也會檢查）
+    var required = panel.dataset.required === "true";
+    var needMsg = panel.querySelector("[data-memo-need]");
+    if (required && value.form) {
+      value.form.addEventListener("submit", function (e) {
+        if (saved.trim() !== "") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        needMsg.style.display = "block";
+        open();
+      }, true);
+    }
     function open() {
       input.value = saved;
       if (isSheet && window.mSheet) {
@@ -195,6 +215,8 @@
       value.value = saved;
       value.disabled = false;
       openBtn.classList.toggle("filled", saved.trim() !== "");
+      openBtn.classList.toggle("need", required && saved.trim() === "");
+      if (saved.trim() !== "") needMsg.style.display = "none";
       close();
     });
     panel.querySelectorAll("[data-memo-use]").forEach(function (b) {

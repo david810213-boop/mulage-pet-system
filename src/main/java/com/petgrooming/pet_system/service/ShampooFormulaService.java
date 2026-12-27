@@ -24,7 +24,7 @@ import java.util.Optional;
 /**
  * 洗劑配方：店家依每次狀況客製化調整洗劑，結帳時記下配方，下次服務參考上次的配方。
  * 只給員工看——存在預約／現場單自己的欄位，不放進家長在 LINE 看得到的美容紀錄；
- * 不在核對頁填，因為核對頁要拿給家長簽名。
+ * 核對頁要拿給家長簽名，所以在「員工備忘」抽屜裡填。有做調理的單核對時必填，見 ShampooFormulaPolicy。
  * 毛孩以「會員帳號＋毛孩名字」對應，跟消費紀錄、美容紀錄的既有做法一致。
  */
 @Service
@@ -38,6 +38,7 @@ public class ShampooFormulaService {
     private final AppointmentRepository appointmentRepository;
     private final WalkInOrderRepository walkInOrderRepository;
     private final FinalCheckDraftRepository draftRepository;
+    private final ShampooFormulaPolicy formulaPolicy;
 
     @Transactional
     public void setForAppointment(Long appointmentId, String formula) {
@@ -94,6 +95,12 @@ public class ShampooFormulaService {
      */
     @Transactional
     public void keepAtFinalCheckForAppointment(Long appointmentId, String formula) {
+        keepForAppointment(appointmentId, formula);
+        ShampooFormulaPolicy.requireFormula(formulaPolicy.requiredForAppointment(appointmentId),
+                getForAppointment(appointmentId));
+    }
+
+    private void keepForAppointment(Long appointmentId, String formula) {
         if (formula != null) {
             setForAppointment(appointmentId, formula);
             return;
@@ -110,6 +117,11 @@ public class ShampooFormulaService {
 
     @Transactional
     public void keepAtFinalCheckForWalkIn(Long orderId, String formula) {
+        keepForWalkIn(orderId, formula);
+        ShampooFormulaPolicy.requireFormula(formulaPolicy.requiredForWalkIn(orderId), getForWalkIn(orderId));
+    }
+
+    private void keepForWalkIn(Long orderId, String formula) {
         if (formula != null) {
             setForWalkIn(orderId, formula);
             return;

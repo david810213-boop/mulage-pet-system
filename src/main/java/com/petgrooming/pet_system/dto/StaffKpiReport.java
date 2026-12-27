@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
-/** 員工 KPI 報表：代客預約依預約日期、初體驗與零售依結帳日期統計。 */
+/** 員工 KPI 報表：代客預約依操作（建立）日期、初體驗與零售依結帳日期統計。 */
 public record StaffKpiReport(
         LocalDate from,
         LocalDate to,
@@ -19,8 +19,12 @@ public record StaffKpiReport(
                            int retailQuantity, int retailRevenue) {
     }
 
-    /** 代客預約筆數：KPI 只算 paid（有來店並結帳），open 是還沒結帳也沒取消。 */
+    /** 代客預約筆數：建立就算一筆（total，含已取消），另外列出目前的結果；open 是還沒結帳也沒取消。 */
     public record Bookings(int paid, int open, int cancelled) {
+
+        public int total() {
+            return paid + open + cancelled;
+        }
     }
 
     /** 初體驗筆數與純服務金額。 */
@@ -32,8 +36,8 @@ public record StaffKpiReport(
         }
     }
 
-    public record BookingLine(String code, Long staffId, String staffName, LocalDate date, LocalTime startTime,
-                              String memberName, String petName, String result) {
+    public record BookingLine(String code, Long staffId, String staffName, LocalDateTime bookedAt, LocalDate date,
+                              LocalTime startTime, String memberName, String petName, String result) {
     }
 
     /** serviceAmount：折扣後實收扣掉零售商品。 */

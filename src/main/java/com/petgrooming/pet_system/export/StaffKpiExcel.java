@@ -28,23 +28,24 @@ public final class StaffKpiExcel {
 
     private static void writeSummary(Sheet sheet, CellStyle header, StaffKpiReport report) {
         sheet.createRow(0).createCell(0).setCellValue("期間 " + report.from().format(DATE) + " ～ " + report.to().format(DATE));
-        ExcelSupport.writeHeaders(sheet.createRow(1), 0, header, List.of("員工", "代客預約（已結帳）", "代客預約（未完成）",
-                "代客預約（已取消）", "初體驗接待", "初體驗客單價（純服務）", "狗 接待", "狗 客單價", "貓 接待", "貓 客單價",
+        ExcelSupport.writeHeaders(sheet.createRow(1), 0, header, List.of("員工", "代客預約（操作筆數）", "其中已結帳", "其中未完成",
+                "其中已取消", "初體驗接待", "初體驗客單價（純服務）", "狗 接待", "狗 客單價", "貓 接待", "貓 客單價",
                 "零售件數", "零售金額"));
         int r = 2;
         for (StaffKpiReport.StaffRow s : report.staff()) {
             Row row = sheet.createRow(r++);
             row.createCell(0).setCellValue(s.staffName());
-            row.createCell(1).setCellValue(s.bookings().paid());
-            row.createCell(2).setCellValue(s.bookings().open());
-            row.createCell(3).setCellValue(s.bookings().cancelled());
-            writeTicket(row, 4, s.firstVisit());
-            writeTicket(row, 6, s.firstVisitDog());
-            writeTicket(row, 8, s.firstVisitCat());
-            row.createCell(10).setCellValue(s.retailQuantity());
-            row.createCell(11).setCellValue(s.retailRevenue());
+            row.createCell(1).setCellValue(s.bookings().total());
+            row.createCell(2).setCellValue(s.bookings().paid());
+            row.createCell(3).setCellValue(s.bookings().open());
+            row.createCell(4).setCellValue(s.bookings().cancelled());
+            writeTicket(row, 5, s.firstVisit());
+            writeTicket(row, 7, s.firstVisitDog());
+            writeTicket(row, 9, s.firstVisitCat());
+            row.createCell(11).setCellValue(s.retailQuantity());
+            row.createCell(12).setCellValue(s.retailRevenue());
         }
-        ExcelSupport.setColumnWidths(sheet, 24, 20, 20, 20, 12, 24, 10, 12, 10, 12, 12, 12);
+        ExcelSupport.setColumnWidths(sheet, 24, 20, 12, 12, 12, 12, 24, 10, 12, 10, 12, 12, 12);
     }
 
     // 沒有單時客單價留白，不寫 0 元
@@ -58,19 +59,20 @@ public final class StaffKpiExcel {
 
     private static void writeBookings(Sheet sheet, CellStyle header, StaffKpiReport report) {
         ExcelSupport.writeHeaders(sheet.createRow(0), 0, header,
-                List.of("操作員工", "預約編號", "預約日期", "時間", "會員", "毛孩", "結果"));
+                List.of("操作員工", "操作時間", "預約編號", "預約日期", "時間", "會員", "毛孩", "結果"));
         int r = 1;
         for (StaffKpiReport.BookingLine b : report.bookings()) {
             Row row = sheet.createRow(r++);
             row.createCell(0).setCellValue(b.staffName());
-            row.createCell(1).setCellValue(b.code());
-            row.createCell(2).setCellValue(b.date().format(DATE));
-            row.createCell(3).setCellValue(String.valueOf(b.startTime()));
-            row.createCell(4).setCellValue(b.memberName());
-            row.createCell(5).setCellValue(b.petName());
-            row.createCell(6).setCellValue(b.result());
+            row.createCell(1).setCellValue(b.bookedAt().format(TIME));
+            row.createCell(2).setCellValue(b.code());
+            row.createCell(3).setCellValue(b.date().format(DATE));
+            row.createCell(4).setCellValue(String.valueOf(b.startTime()));
+            row.createCell(5).setCellValue(b.memberName());
+            row.createCell(6).setCellValue(b.petName());
+            row.createCell(7).setCellValue(b.result());
         }
-        ExcelSupport.setColumnWidths(sheet, 16, 12, 14, 10, 16, 16, 10);
+        ExcelSupport.setColumnWidths(sheet, 16, 20, 12, 14, 10, 16, 16, 10);
     }
 
     private static void writeFirstVisits(Sheet sheet, CellStyle header, StaffKpiReport report) {
