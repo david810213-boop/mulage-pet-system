@@ -211,6 +211,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
         Long getStaffId();
 
+        LocalDateTime getBookedAt();
+
         LocalDate getBookingDate();
 
         LocalTime getBookingTime();
@@ -225,11 +227,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     }
 
     @Query("""
-            select a.id as appointmentId, a.bookedByStaff.id as staffId, a.date as bookingDate, a.startTime as bookingTime,
+            select a.id as appointmentId, a.bookedByStaff.id as staffId, a.bookedAt as bookedAt,
+                   a.date as bookingDate, a.startTime as bookingTime,
                    u.name as memberName, a.petName as petName, a.status as status, a.paid as paid
             from Appointment a join a.user u
-            where a.bookedByStaff is not null and a.date between :from and :to
-            order by a.date desc, a.startTime desc, a.id desc
+            where a.bookedByStaff is not null and a.bookedAt >= :start and a.bookedAt < :end
+            order by a.bookedAt desc, a.id desc
             """)
-    List<StaffBooking> findStaffBookings(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<StaffBooking> findStaffBookings(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 }

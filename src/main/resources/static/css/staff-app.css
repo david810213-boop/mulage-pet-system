@@ -2976,6 +2976,10 @@ body.login-page {
   display: block;
 }
 
+.memo-lock.need .memo-dot {
+  display: block;
+  background: #c62828;
+}
 .memo-sheet {
   max-height: 92vh;
 }

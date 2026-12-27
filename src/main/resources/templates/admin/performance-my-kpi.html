@@ -7,7 +7,7 @@
       <div class="content" th:with="r=${report.staff[0]}">
         <h2 style="margin-bottom: 4px">🎯 我的 KPI</h2>
         <p style="font-size: 13px; line-height: 1.7; color: var(--brown-light); margin-bottom: 1rem">
-          代客預約依預約日期統計，客人來店並結帳才算；初體驗與零售依結帳日期統計。
+          代客預約依操作當天統計，建立就算一筆，取消的也算並另外列出；初體驗與零售依結帳日期統計。
           初體驗接待算接進的人（預約是按「開始服務」的員工，現場單是開單的員工）；客單價是折扣後實收，不含零售商品。
         </p>
 
@@ -30,9 +30,9 @@
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 1rem">
           <div class="card" style="text-align: center; padding: 1rem">
-            <div style="font-size: 12px; color: var(--brown-light)">代客預約（已結帳）</div>
-            <div style="font-size: 26px; font-weight: 700" th:text="${r.bookings.paid} + ' 筆'">0</div>
-            <div style="font-size: 12px; color: var(--brown-light)" th:text="'未完成 ' + ${r.bookings.open} + '・已取消 ' + ${r.bookings.cancelled}"></div>
+            <div style="font-size: 12px; color: var(--brown-light)">代客預約</div>
+            <div style="font-size: 26px; font-weight: 700" th:text="${r.bookings.total()} + ' 筆'">0</div>
+            <div style="font-size: 12px; color: var(--brown-light)" th:text="'已結帳 ' + ${r.bookings.paid} + '・未完成 ' + ${r.bookings.open} + '・已取消 ' + ${r.bookings.cancelled}"></div>
           </div>
           <div class="card" style="text-align: center; padding: 1rem">
             <div style="font-size: 12px; color: var(--brown-light)">初體驗接待</div>
@@ -72,10 +72,11 @@
         <div class="card">
           <h3 style="font-size: 15px; margin-bottom: 8px">代客預約明細</h3>
           <table data-tt>
-            <thead><tr><th>預約日期</th><th>時間</th><th>預約編號</th><th>會員</th><th>毛孩</th><th>結果</th></tr></thead>
+            <thead><tr><th>操作時間</th><th>預約日期</th><th>時間</th><th>預約編號</th><th>會員</th><th>毛孩</th><th>結果</th></tr></thead>
             <tbody>
-              <tr th:if="${#lists.isEmpty(report.bookings)}"><td colspan="6" class="empty">這段期間沒有代客預約</td></tr>
+              <tr th:if="${#lists.isEmpty(report.bookings)}"><td colspan="7" class="empty">這段期間沒有代客預約</td></tr>
               <tr th:each="b : ${report.bookings}">
+                <td th:text="${#temporals.format(b.bookedAt, 'yyyy/MM/dd HH:mm')}"></td>
                 <td th:text="${#temporals.format(b.date, 'yyyy/MM/dd')}"></td>
                 <td th:text="${b.startTime}"></td>
                 <td th:text="${b.code}"></td>

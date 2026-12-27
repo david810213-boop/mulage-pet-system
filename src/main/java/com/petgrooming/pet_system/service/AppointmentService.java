@@ -127,6 +127,7 @@ public class AppointmentService {
         if (staffAssisted && !operator.getId().equals(user.getId())) {
             appointment.setBookedByStaff(operator);
         }
+        appointment.setBookedAt(LocalDateTime.now());
         Appointment saved = appointmentRepository.save(appointment);
         signatureRecordService.recordContract(saved, operator);
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
