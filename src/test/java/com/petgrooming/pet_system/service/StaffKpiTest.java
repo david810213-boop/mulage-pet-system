@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -40,6 +41,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -92,7 +96,7 @@ class StaffKpiTest extends IntegrationTestBase {
     // ── 代客預約 ─────────────────────────────────────────────────────────
 
     @Test
-    void staffBookingRemembersWhoBookedAndCountsOnlyPaidOnes() {
+    void staffBookingCountsOnTheDayItWasMadeWhateverTheResult() {
         LocalDate day = testData.openFutureDate();
         Long paid = book(day, LocalTime.of(11, 0), true).getId();
         Long cancelled = book(day, LocalTime.of(14, 0), true).getId();
@@ -100,13 +104,17 @@ class StaffKpiTest extends IntegrationTestBase {
                 member.getUsername()); // 顧客自己預約不算
         setResult(paid, true, AppointmentStatus.COMPLETED);
 
-        StaffKpiReport.StaffRow before = row(staffKpiService.report(day, day), staff);
+        LocalDate today = LocalDate.now();
+        StaffKpiReport.StaffRow before = row(staffKpiService.report(today, today), staff);
         assertThat(before.bookings()).isEqualTo(new StaffKpiReport.Bookings(1, 1, 0));
 
         setResult(cancelled, false, AppointmentStatus.CANCELLED);
-        StaffKpiReport report = staffKpiService.report(day, day);
+        StaffKpiReport report = staffKpiService.report(today, today);
         assertThat(row(report, staff).bookings()).isEqualTo(new StaffKpiReport.Bookings(1, 0, 1));
-        assertThat(report.bookings()).hasSize(2).allMatch(b -> b.staffId().equals(staff.getId()));
+        assertThat(row(report, staff).bookings().total()).as("取消的也算一筆").isEqualTo(2);
+        assertThat(report.bookings().stream().filter(b -> staff.getId().equals(b.staffId()))).hasSize(2)
+                .allMatch(b -> b.date().equals(day));
+        assertThat(row(staffKpiService.report(day, day), staff).bookings().total()).as("不看客人要來的日期").isZero();
     }
 
     // ── 初體驗 ───────────────────────────────────────────────────────────
@@ -206,7 +214,7 @@ class StaffKpiTest extends IntegrationTestBase {
     void adminSeesEveryoneAndStaffOnlyThemselves() throws Exception {
         LocalDate day = testData.openFutureDate();
         AppointmentResponse booked = book(day, LocalTime.of(11, 0), true);
-        String range = "?from=" + day + "&to=" + day;
+        String range = "?from=" + LocalDate.now() + "&to=" + LocalDate.now();
         User admin = testData.admin();
         User other = testData.staff();
 
@@ -225,8 +233,9 @@ class StaffKpiTest extends IntegrationTestBase {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
             assertThat(workbook.getSheet("員工彙總").getLastRowNum()).isGreaterThan(1);
-            assertThat(workbook.getSheet("代客預約明細").getRow(1).getCell(1).getStringCellValue())
-                    .isEqualTo(booked.getAppointmentCode());
+            Set<String> codes = new HashSet<>();
+            workbook.getSheet("代客預約明細").forEach(r -> codes.add(r.getCell(2).getStringCellValue()));
+            assertThat(codes).contains(booked.getAppointmentCode());
             assertThat(workbook.getSheet("初體驗明細")).isNotNull();
         }
     }
@@ -263,9 +272,39 @@ class StaffKpiTest extends IntegrationTestBase {
         assertThat(appointmentRepository.findById(booked.getId()).orElseThrow().getFirstVisit()).isNull();
     }
 
+    @Test
+    void backfillRestoresWhenStaffBookingsWereMade() throws Exception {
+        Appointment logged = staffBookedWithoutTime();
+        Appointment logGone = staffBookedWithoutTime();
+        Appointment self = paidWithoutKpi(testData.dog(member).getName());
+        log("APPOINTMENT", "STAFF_BOOK", "預約 " + code(logged), "代客建立・會員：測試");
+
+        run("V29__backfill_appointment_booked_at.sql");
+        run("V29__backfill_appointment_booked_at.sql");
+
+        assertThat(bookedAt(logged)).isCloseTo(LocalDateTime.now(), within(5, ChronoUnit.MINUTES));
+        assertThat(bookedAt(logGone)).isNotNull();
+        assertThat(bookedAt(self)).isNull();
+    }
+
+    private Appointment staffBookedWithoutTime() {
+        Appointment a = paidWithoutKpi(testData.dog(member).getName());
+        a.setBookedByStaff(staff);
+        a.setBookedAt(null);
+        return appointmentRepository.save(a);
+    }
+
+    private LocalDateTime bookedAt(Appointment a) {
+        return appointmentRepository.findById(a.getId()).orElseThrow().getBookedAt();
+    }
+
     private void runBackfill() throws Exception {
+        run("V28__backfill_staff_kpi.sql");
+    }
+
+    private void run(String migration) throws Exception {
         String sql = StreamUtils.copyToString(new ClassPathResource(
-                "db/migration/V28__backfill_staff_kpi.sql").getInputStream(), StandardCharsets.UTF_8);
+                "db/migration/" + migration).getInputStream(), StandardCharsets.UTF_8);
         String statements = sql.lines().filter(l -> !l.startsWith("--")).reduce("", (a, b) -> a + "\n" + b);
         for (String statement : statements.split(";")) {
             if (!statement.isBlank()) {

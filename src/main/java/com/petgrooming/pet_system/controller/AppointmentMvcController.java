@@ -16,6 +16,7 @@ import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaPolicy;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.AppointmentListService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -67,6 +68,7 @@ public class AppointmentMvcController {
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
+    private final ShampooFormulaPolicy shampooFormulaPolicy;
     private final RetailProductService retailProductService; // 核對頁編輯訂單
     private final GroomingMenuFilter groomingMenuFilter; // 菜單篩選抽成共用元件，手機版也要用
 
@@ -341,8 +343,7 @@ public class AppointmentMvcController {
         // 自訂金額加購用的積分分類下拉選單
         model.addAttribute("performanceCategories", PerformanceCategory.values());
         model.addAttribute("staffList", userService.operatorOptions()); // 核對加項目可選經手人
-        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
-        model.addAttribute("shampooHistory", shampooFormulaService.recentForAppointment(id, 3));
+        addMemo(model, id);
         var draft = finalCheckDraftService.findForAppointment(id);
         firstVisitService.questionForAppointment(id)
                 .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
@@ -370,6 +371,20 @@ public class AppointmentMvcController {
             redirectAttributes.addFlashAttribute("errorMsg", "保存失敗：" + e.getMessage());
             return "redirect:/appointments/" + id + "/final-check";
         }
+    }
+
+    /** 核對頁的員工備忘（洗劑配方）。 */
+    private void addMemo(Model model, Long id) {
+        model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
+        model.addAttribute("shampooHistory", shampooFormulaService.recentForAppointment(id, 3));
+        model.addAttribute("formulaRequired", shampooFormulaPolicy.requiredForAppointment(id));
+    }
+
+    /** 送出失敗重新顯示：這次沒有送配方欄位時，帶回先前保存的，不然畫面會以為沒填過。 */
+    private void addMemoAfterError(Model model, Long id, String submitted) {
+        addMemo(model, id);
+        model.addAttribute("draftShampoo", submitted != null ? submitted
+                : finalCheckDraftService.findForAppointment(id).map(FinalCheckDraftView::shampooFormula).orElse(null));
     }
 
     private static void addDraft(Model model, FinalCheckDraftView d) {
@@ -405,7 +420,7 @@ public class AppointmentMvcController {
                     .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withAnswer(firstVisitReply)));
             model.addAttribute("staffList", userService.operatorOptions());
             model.addAttribute("draftNote", req.getNote());
-            model.addAttribute("draftShampoo", req.getShampooFormula());
+            addMemoAfterError(model, id, req.getShampooFormula());
             return "appointments/final-check";
         }
 
@@ -428,7 +443,7 @@ public class AppointmentMvcController {
             model.addAttribute("performanceCategories", PerformanceCategory.values());
             model.addAttribute("staffList", userService.operatorOptions());
             model.addAttribute("draftNote", req.getNote());
-            model.addAttribute("draftShampoo", req.getShampooFormula());
+            addMemoAfterError(model, id, req.getShampooFormula());
             firstVisitService.questionForAppointment(id)
                     .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withAnswer(firstVisitReply)));
             return "appointments/final-check";

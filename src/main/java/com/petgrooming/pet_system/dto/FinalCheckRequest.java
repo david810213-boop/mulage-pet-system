@@ -16,7 +16,7 @@ public class FinalCheckRequest {
     @NotBlank(message = "請填寫本次毛孩美容狀況備註")
     private String note;
 
-    // 洗劑配方（選填，只給員工看）
+    // 洗劑配方（只給員工看；有做調理時必填，由 ShampooFormulaPolicy 檢查）
     @Size(max = 500, message = "洗劑配方最多 500 字")
     private String shampooFormula;
 

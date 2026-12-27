@@ -271,6 +271,10 @@ public class Appointment {
     @ToString.Exclude
     private User bookedByStaff;
 
+    // 建立這筆預約的時間，代客預約 KPI 依這個時間統計（date 是客人要來的日期）
+    @Column(name = "booked_at")
+    private LocalDateTime bookedAt;
+
     // 結帳當下判定是不是初體驗（第一次來店），員工 KPI 用；null＝還沒結帳，或這個欄位上線前結帳、無法判定的舊單
     @Column(name = "first_visit")
     private Boolean firstVisit;
