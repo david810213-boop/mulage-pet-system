@@ -35,7 +35,7 @@ jobs:
       - name: 打包
         run: |
           retry() { for wait in 30 60 0; do "$@" && return 0; sleep "$wait"; done; return 1; }
-          git worktree add ../previous origin/main
+          git worktree add ../previous "$(git merge-base HEAD origin/main)"
           retry mvn -B -ntp -q -f ../previous/pom.xml -DskipTests package
           retry mvn -B -ntp -q -DskipTests clean install
       - name: 啟動（先用正式站的版本建立資料庫，再升級）
@@ -53,10 +53,9 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji imagemagick xvfb > /dev/null
           pip install -q playwright && playwright install --with-deps chromium > /dev/null
           xvfb-run -a -s "-screen 0 1280x900x24" python3 .github/scripts/plan-screenshots.py
-      - uses: actions/upload-artifact@v4
+      - name: 輸出圖檔
         if: always()
-        with:
-          name: shots
-          path: |
-            shots/
-            current.log
+        run: |
+          mkdir -p shots small
+          for f in shots/*.png; do convert "$f" -colors 255 "PNG8:small/$(basename "$f")" || cp "$f" small/; done
+          tar cz -C small . | base64 -w 4000 | sed 's/^/@@SHOT@@/'
