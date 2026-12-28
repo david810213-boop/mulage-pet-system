@@ -752,6 +752,8 @@ svg.i {
 
 .toast.err {
   background: var(--coral-ink);
+  /* 錯誤要看得完，停留比一般訊息久 */
+  animation: toast-in 0.25s ease, toast-out 0.3s ease 8s forwards;
 }
 
 @keyframes toast-in {
