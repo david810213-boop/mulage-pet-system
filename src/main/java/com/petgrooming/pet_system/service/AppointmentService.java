@@ -90,7 +90,10 @@ public class AppointmentService {
         return book(req, username, staffAssisted, username);
     }
 
-    /** @param operatorUsername 實際送出的登入帳號；店員代客預約時是店員，記在預約與契約簽名留存 */
+    /**
+     * @param operatorUsername 實際送出的登入帳號。員工代客預約時顧客不在現場、無法簽名，不簽定型化契約；
+     *                         會員自己用網頁版預約（staffAssisted 也是 true）仍然要簽。
+     */
     @Transactional
     public AppointmentResponse book(AppointmentRequest req, String username, boolean staffAssisted,
                                     String operatorUsername) {
@@ -109,7 +112,10 @@ public class AppointmentService {
             }
             requireGapForLargeCoatedDog(user, pet, req.getDate(), req.getStartTime());
         }
-        String signature = requireContractSignature(req.getContractSignatureData());
+        User operator = operatorUsername.equals(username) ? user
+                : userRepository.findByUsername(operatorUsername).orElse(user);
+        boolean contractRequired = !(staffAssisted && operator.isStaffOrAdmin());
+        String signature = contractRequired ? requireContractSignature(req.getContractSignatureData()) : null;
 
         reserveSlotFor(pet, req.getDate(), req.getStartTime());
 
@@ -121,15 +127,15 @@ public class AppointmentService {
         List<GroomingItem> items = assessment ? new ArrayList<>() : withComboItems(pet,
                 resolveBookableItems(req.getSelectedItems(), returningPet, petComboLockService.activeComboItems(pet)));
 
-        User operator = operatorUsername.equals(username) ? user
-                : userRepository.findByUsername(operatorUsername).orElse(user);
         Appointment appointment = newAppointment(req, user, pet, items, signature, assessment, staffAssisted);
         if (staffAssisted && !operator.getId().equals(user.getId())) {
             appointment.setBookedByStaff(operator);
         }
         appointment.setBookedAt(LocalDateTime.now());
         Appointment saved = appointmentRepository.save(appointment);
-        signatureRecordService.recordContract(saved, operator);
+        if (contractRequired) {
+            signatureRecordService.recordContract(saved, operator);
+        }
         int depositDue = bookingDepositService.applyAfterBooking(saved, pet, returningPet);
         log.info("[預約建立] #{} 寫入完成：金額 {}，項目 {} 項，待付訂金 {}",
                 saved.getId(), saved.getTotalAmount(), items.size(), depositDue);
@@ -331,9 +337,9 @@ public class AppointmentService {
                 .status(confirmed ? AppointmentStatus.CONFIRMED : AppointmentStatus.PENDING_CONFIRM)
                 .confirmedTime(confirmed ? LocalDateTime.now() : null)
                 .contractSignatureImage(signature)
-                .contractAgreedAt(LocalDateTime.now())
-                .contractVersion(ContractInfo.VERSION)
-                .photoShareConsent(Boolean.TRUE.equals(req.getPhotoShareConsent()))
+                .contractAgreedAt(signature != null ? LocalDateTime.now() : null)
+                .contractVersion(signature != null ? ContractInfo.VERSION : null)
+                .photoShareConsent(signature != null && Boolean.TRUE.equals(req.getPhotoShareConsent()))
                 .depositNoticeAgreedAt(Boolean.TRUE.equals(req.getDepositNoticeAgreed()) ? LocalDateTime.now() : null)
                 .firstVisitAssessment(assessment)
                 .build();
