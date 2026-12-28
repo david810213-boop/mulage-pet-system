@@ -25,6 +25,8 @@ def step(name):
 
 def shot(name, first, last=None, pad=12):
     """從 first 拍到 last（含），寬度取內容區。"""
+    page.evaluate("document.activeElement && document.activeElement.blur()")
+    page.evaluate("document.querySelectorAll('.pe-scroll,.content').forEach(n => n.scrollLeft = 0)")
     first.scroll_into_view_if_needed()
     a = first.bounding_box()
     b = (last or first).bounding_box()
@@ -37,7 +39,7 @@ def shot(name, first, last=None, pad=12):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=False)
+    browser = p.chromium.launch(headless=False, args=["--lang=zh-TW"], env={**os.environ, "LANGUAGE": "zh_TW", "LANG": "zh_TW.UTF-8"})
     ctx = browser.new_context(viewport={"width": 1240, "height": 860}, device_scale_factor=1.5, locale="zh-TW",
                               timezone_id="Asia/Taipei")
     page = ctx.new_page()
@@ -184,6 +186,7 @@ with sync_playwright() as p:
                 cell.fill("" if r == rows - 1 else (str(low) if c == 0 else f"{low}-{low + 200}"))
         page.evaluate("window.scrollTo(0,0)")
         shot("60-price-edit", page.locator("#editor"))
+        shot("62-price-grid", page.locator(".pe-legend", has_text="價格").last, page.locator("#grid tr").nth(3))
         page.click("#save")
         page.wait_for_timeout(2500)
         go("/admin/price-sheets")
@@ -202,8 +205,9 @@ with sync_playwright() as p:
     def _():
         go("/admin/customers/demo1@example.com")
         page.screenshot(path=f"{OUT}/80-customer.png", full_page=True)
-        label = page.get_by_text("照片不可公開").first
-        label.scroll_into_view_if_needed()
+        page.get_by_text("寵物資料").first.click()
+        page.wait_for_timeout(600)
+        page.get_by_text("照片不可公開").first.scroll_into_view_if_needed()
         page.screenshot(path=f"{OUT}/81-photo-label.png")
 
     ctx.close()

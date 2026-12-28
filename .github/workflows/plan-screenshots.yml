@@ -50,7 +50,8 @@ jobs:
           mysql --default-character-set=utf8mb4 -h 127.0.0.1 -uroot -proot petdb < .github/scripts/plan-sample.sql
       - name: 截圖
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji imagemagick xvfb > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq locales fonts-noto-cjk fonts-symbola fonts-noto-color-emoji imagemagick xvfb > /dev/null
+          sudo locale-gen zh_TW.UTF-8 > /dev/null
           pip install -q playwright && playwright install --with-deps chromium > /dev/null
           xvfb-run -a -s "-screen 0 1280x900x24" python3 .github/scripts/plan-screenshots.py
       - name: 輸出圖檔
