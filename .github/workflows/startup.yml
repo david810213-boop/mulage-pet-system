@@ -77,7 +77,7 @@ jobs:
           # 轉址不能附加 ;jsessionid：網址列會露出工作階段代碼，後台側欄也判斷不出目前頁面
           curl -sS -o /dev/null -D login.txt -H 'X-Forwarded-Proto: https' \
             --data-urlencode 'username=startup-check@example.com' --data-urlencode 'password=wrong-password' \
-            http://127.0.0.1:8082/auth/login
+            http://127.0.0.1:8082/auth/login/submit
           grep -qi '^location: /auth/login' login.txt || { echo "::error::登入失敗後沒有轉回登入頁"; cat login.txt; exit 1; }
           if grep -i '^location:' login.txt | grep -qi 'jsessionid'; then echo "::error::轉址網址附加了 ;jsessionid"; cat login.txt; exit 1; fi
           # 既有店家升級後，公開的店家設定要是原本的內容
