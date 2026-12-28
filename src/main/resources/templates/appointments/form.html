@@ -494,7 +494,6 @@
                 type="submit"
                 class="btn btn-primary"
                 id="submitBtn"
-                disabled
                 style="padding: 10px 24px; min-width: auto; height: auto"
               >
                 確認送出預約
@@ -528,8 +527,6 @@
       const placeholder = document.getElementById("signaturePlaceholder");
       const hint = document.getElementById("signatureHint");
       const hiddenInput = document.getElementById("contractSignatureData");
-      const submitBtn = document.getElementById("submitBtn");
-      const agreeCheckbox = document.getElementById("contractAgreeCheckbox");
       const clearBtn = document.getElementById("clearSignatureBtn");
 
       let hasSigned = false;
@@ -600,8 +597,6 @@
       });
 
       function updateSubmitState() {
-        const agreed = agreeCheckbox.checked;
-
         if (!hasSigned) {
           hint.style.color = "var(--brown-light)";
           hint.textContent = "簽名須為親筆手寫，系統才會受理此預約";
@@ -609,23 +604,19 @@
           hint.style.color = "#2e7d32";
           hint.textContent = "✓ 已完成簽名";
         }
-
-        submitBtn.disabled = !(agreed && hasSigned);
       }
 
-      agreeCheckbox.addEventListener("change", updateSubmitState);
-
-      // 送出表單前，把簽名畫布內容轉成圖片資料寫入隱藏欄位；並確認已選擇時段
-      document.querySelector("form").addEventListener("submit", function (e) {
+      FormReminder.extra(document.querySelector("form"), function () {
+        const missing = [];
         if (!document.getElementById("startTimeHidden").value) {
-          e.preventDefault();
-          alert("請先選擇預約時段");
-          return;
+          missing.push({ el: document.getElementById("slotsField"), text: "請選擇預約時段" });
         }
-        if (!hasSigned) {
-          e.preventDefault();
-          return;
-        }
+        if (!hasSigned) missing.push({ el: canvas.parentElement, text: "請在簽名板簽名" });
+        return missing;
+      });
+
+      // 送出表單前，把簽名畫布內容轉成圖片資料寫入隱藏欄位
+      document.querySelector("form").addEventListener("submit", function (e) {
         // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
         if (!document.querySelector('input[name="selectedItems"]:checked')
             && !confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {

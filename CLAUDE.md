@@ -36,6 +36,7 @@
 - **會員不能自己結帳**：結帳、確認收款、退款只限員工，之後開放線上預約也一樣
 - **⚠️ 重要**：新增任何 `/api/**` 端點，如果是要給「未登入狀態」呼叫的（例如 LINE 登入/綁定），**一定要手動加進 `WebConfig` 攔截器的白名單**（踩過這個坑：`/api/line/bind` 一開始漏加）
 - **CSRF**：以 Cookie 登入的 POST／PUT／PATCH／DELETE 一律由 `CsrfInterceptor` 檢查 token，以 Bearer 登入（LIFF）與未登入的請求不檢查。員工頁面的 token 由共用 head 片段載入的 `/js/csrf.js` 自動補到表單與 fetch，**新頁面一定要用 `fragments/header :: common-head` 或 `m/fragments/app :: head`**，不用自己寫；確定無法帶 token 的端點才標 `@SkipCsrf`
+- **必填提醒**：員工頁面由共用 head 載入的 `/js/required-reminder.js` 自動提醒必填沒填的欄位（iPhone 主畫面 App 常不顯示瀏覽器內建提示）。必填就加 `required`，名稱不清楚時加 `data-label`；簽名、時段等用 `FormReminder.extra`。**不要用停用送出鈕的方式擋必填**，按了不會有反應
 - **安全標頭（CSP）**：`SecurityHeadersFilter` 統一加。頁面要載入新的外部網域（腳本、圖片、API）時，一定要同步加進 CSP，否則瀏覽器會直接擋掉；能自己放的函式庫放 `static/js/vendor/`，不要用 CDN
 - **組 HTML 字串前先過濾**：會員姓名、毛孩名字、備注是顧客自己填的，放進 `innerHTML` 前用共用的 `escapeHtml`／`escapeStrings`（`/js/escape-html.js`，共用 head 已載入），能用 `textContent` 就不要用 `innerHTML`
 - **公開端點限流**：新增未登入就能呼叫的 POST 端點時，同步加進 `RateLimitInterceptor` 的對照表

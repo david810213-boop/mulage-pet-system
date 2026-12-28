@@ -360,13 +360,11 @@
                 type="button"
                 id="mergeConfirmBtn"
                 class="btn"
-                disabled
                 style="
                   margin-top: 10px;
                   background: #e65100;
                   color: #fff;
                   opacity: 0.5;
-                  cursor: not-allowed;
                 "
               >
                 合併到這個帳號
@@ -1781,14 +1779,10 @@
               "（" +
               target.username +
               "）";
-            confirmBtn.disabled = false;
             confirmBtn.style.opacity = "1";
-            confirmBtn.style.cursor = "pointer";
           } else {
             selectedBox.textContent = "";
-            confirmBtn.disabled = true;
             confirmBtn.style.opacity = "0.5";
-            confirmBtn.style.cursor = "not-allowed";
           }
         }
 
@@ -1873,7 +1867,10 @@
         });
 
         confirmBtn.addEventListener("click", function () {
-          if (!selectedTarget) return;
+          if (!selectedTarget) {
+            FormReminder.show([{ el: searchBox, text: "請先搜尋並選擇要合併到哪個帳號" }]);
+            return;
+          }
           const useImportedPhone = useImportedPhoneChoice();
           const phoneLine =
             useImportedPhone === null
