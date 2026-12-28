@@ -129,7 +129,7 @@
   <div class="hint" id="bookHint">選好時段、勾選同意契約並簽名後即可送出</div>
   <div class="total-row">
     <div class="sum"><small id="countLabel">已選 0 項</small><b class="num" id="totalLabel">NT$ 0</b></div>
-    <button type="submit" form="bookForm" class="btn pri" id="submitBtn" disabled>確認預約</button>
+    <button type="submit" form="bookForm" class="btn pri" id="submitBtn">確認預約</button>
   </div>
 </div>
 
@@ -315,13 +315,19 @@
     function update() {
       var hasSlot = !!startHidden.value;
       var signed = strokes > 0;
-      submit.disabled = !(hasSlot && agree.checked && signed);
       hint.textContent = !hasSlot ? "還沒選時段"
         : !agree.checked ? "還沒勾選同意契約"
         : !signed ? "還差顧客簽名"
         : "確認無誤就可以送出";
     }
 
+    FormReminder.extra(form, function () {
+      var missing = [];
+      if (!startHidden.value) missing.push({ el: document.getElementById("slotBox"), text: "請選擇預約時段" });
+      if (!agree.checked) missing.push({ el: agree, text: "請勾選「顧客已閱讀並同意定型化契約」" });
+      if (strokes === 0) missing.push({ el: box, text: "請顧客在簽名板簽名" });
+      return missing;
+    });
     form.addEventListener("submit", function (e) {
       if (submit.disabled) { e.preventDefault(); return; }
       var any = Array.prototype.some.call(boxes, function (b) { return b.checked; });

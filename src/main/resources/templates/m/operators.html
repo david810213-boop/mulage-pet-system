@@ -86,7 +86,7 @@
 <div class="actionbar" th:unless="${groups.isEmpty()}">
   <div class="total-row">
     <div class="sum"><small>已選經手人</small><b class="num" id="pickedLabel">0 / 0</b></div>
-    <button type="submit" form="opForm" class="btn pri" id="opSave" disabled>儲存</button>
+    <button type="submit" form="opForm" class="btn pri" id="opSave">儲存</button>
   </div>
 </div>
 
@@ -111,7 +111,6 @@
         s.closest(".op-line").classList.toggle("picked", on);
       });
       document.getElementById("pickedLabel").textContent = n + " / " + selects.length;
-      document.getElementById("opSave").disabled = n === 0;
     }
     selects.forEach(function (s) { s.addEventListener("change", refresh); });
     form.querySelectorAll(".js-group-all").forEach(function (all) {
@@ -122,6 +121,10 @@
         all.selectedIndex = 0;
         refresh();
       });
+    });
+    FormReminder.extra(form, function () {
+      var any = Array.prototype.some.call(selects, function (s) { return s.value !== ""; });
+      return any ? [] : [{ el: selects[0], text: "請至少選一位經手人再儲存" }];
     });
     form.addEventListener("submit", function () {
       var b = document.getElementById("opSave");

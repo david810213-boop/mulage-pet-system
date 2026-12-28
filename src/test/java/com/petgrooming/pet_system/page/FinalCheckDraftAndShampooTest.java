@@ -253,6 +253,25 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         assertThat(html(staff, "/admin/walk-in-orders")).contains("簽名結帳（已保存）");
     }
 
+    /** 必填沒填時由共用提醒處理；送出鈕不能停用，停用的按鈕按了不會有任何反應。 */
+    @Test
+    void checkAndCheckoutPagesRemindInsteadOfDisablingTheButton() throws Exception {
+        User staff = testData.staff();
+        WalkInOrder order = walkIn(staff, testData.customer());
+        Appointment a = appointment(testData.customer(), "毛孩");
+        for (String url : List.of("/m/walk-in/" + order.getId() + "/final-check",
+                "/admin/walk-in-orders/" + order.getId() + "/final-check",
+                "/appointments/" + a.getId() + "/final-check")) {
+            assertThat(html(staff, url)).contains("/js/required-reminder.js").contains("FormReminder.extra")
+                    .doesNotContain("id=\"checkSubmit\" disabled").doesNotContain("submitBtn.disabled");
+        }
+
+        order.setFinalCheckDone(true);
+        walkInOrderRepository.save(order);
+        assertThat(html(staff, "/m/walk-in/" + order.getId() + "/checkout"))
+                .contains("/js/required-reminder.js").contains("required data-label=\"付款方式\"");
+    }
+
     @Test
     void formulaApiIsStaffOnly() throws Exception {
         User staff = testData.staff();

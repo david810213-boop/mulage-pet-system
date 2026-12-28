@@ -49,7 +49,7 @@
         <span th:text="${last.formula}" style="white-space:pre-wrap"></span>
       </div>
       <button type="button" class="btn sec" data-use-last-shampoo th:attr="data-formula=${last.formula}"
-              style="flex:none;padding:6px 10px;font-size:12.5px;min-height:0">沿用上次</button>
+              style="flex:none;width:auto;padding:6px 10px;font-size:12.5px;min-height:0">沿用上次</button>
     </div>
     <textarea name="shampooFormula" id="shampooFormula" maxlength="500" rows="2"
               placeholder="例如：燕麥洗劑 1:5＋護毛素 1:10，背部加強保濕" th:text="${formula}"></textarea>
