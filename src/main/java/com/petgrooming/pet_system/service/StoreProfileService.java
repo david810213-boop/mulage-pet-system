@@ -318,6 +318,7 @@ public class StoreProfileService {
                 .liffIds(Map.copyOf(p.getLiffIds())).assistantName(p.assistantName())
                 .pointsEnabled(p.usesPoints()).pointsSince(p.getPointsSince())
                 .formulaRequired(p.isLegacyStore())
+                .staffKpiEnabled(p.isLegacyStore() && p.usesPoints())
                 .build();
     }
 }

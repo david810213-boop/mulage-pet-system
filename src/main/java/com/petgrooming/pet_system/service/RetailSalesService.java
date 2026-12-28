@@ -104,11 +104,12 @@ public class RetailSalesService {
     /**
      * 員工結帳時指定銷售美容師：每個零售商品都要選一位，或選「無人推薦」，沒選就擋下結帳。
      * 單上有、但這次沒送出的商品（例如另一台裝置剛加的），已經指定過就沿用。
-     * 沒有使用積分與獎金的店，結帳頁沒有這個選單，不檢查。
+     * 沒有使用員工 KPI 的店可以先結帳，之後在零售報表補填。
      */
     @Transactional
     public void assignSellersAtCheckout(RetailSaleSource source, Long orderId, List<Long> productIds, List<String> staffIds) {
-        if (!storeProfileService.current().isPointsEnabled()) {
+        if (!storeProfileService.current().isStaffKpiEnabled()) {
+            assignSellers(source, orderId, productIds, staffIds);
             return;
         }
         for (SellerChoiceView choice : sellerChoices(source, orderId)) {

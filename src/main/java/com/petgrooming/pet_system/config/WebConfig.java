@@ -32,7 +32,7 @@ import java.util.List;
  * order(2) PasswordChangeInterceptor → 還沒改初始密碼的帳號只能開改密碼頁
  * order(3) RoleInterceptor → 確認角色是否有權限（讀 @RequireRole）
  * order(4) CsrfInterceptor → 以 Cookie 登入的寫入請求確認 CSRF token 是否正確（標 @SkipCsrf 的略過）
- * order(5) PointsFeatureInterceptor → 店家沒有使用員工積分時，績效相關頁面導回首頁
+ * order(5) PointsFeatureInterceptor → 店家沒有使用員工積分或員工 KPI 時，相關頁面導回首頁
  * order(6) MobileRedirectInterceptor → 員工用手機開啟有手機版的頁面時，
  *          自動導向 /m 底下的對應頁面
  */
@@ -179,7 +179,8 @@ public class WebConfig implements WebMvcConfigurer {
 
                 // 5. 店家沒有使用員工積分時，績效與待補經手人的頁面不開放
                 registry.addInterceptor(pointsFeatureInterceptor)
-                                .addPathPatterns("/admin/performance/**", "/admin/retail-report/**", "/m/perf/**", "/m/operators/**")
+                                .addPathPatterns("/admin/performance/**", "/admin/retail-report/**",
+                                                "/admin/staff-kpi/**", "/m/perf/**", "/m/operators/**")
                                 .order(5);
 
                 // 6. 員工手機版自動導向（在登入檢查之後，才讀得到角色）

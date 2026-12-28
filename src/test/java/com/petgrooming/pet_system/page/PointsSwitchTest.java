@@ -93,6 +93,7 @@ class PointsSwitchTest extends IntegrationTestBase {
         StoreProfile profile = storeProfileRepository.findById(StoreProfile.SINGLE_ID).orElseThrow();
         profile.setPointsEnabled(null);
         profile.setPointsSince(null);
+        profile.setLegacyStore(true);
         storeProfileRepository.save(profile);
         storeProfileService.update(original, "test");
     }
@@ -187,6 +188,34 @@ class PointsSwitchTest extends IntegrationTestBase {
         saveSetting(admin, false);
         assertThatCode(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, orderId, null, null))
                 .doesNotThrowAnyException();
+    }
+
+    /** 員工 KPI 是既有店家自己的規定：其他店就算使用積分，也沒有 KPI 頁面，結帳不必選銷售美容師。 */
+    @Test
+    void otherStoresUsePointsWithoutStaffKpi() throws Exception {
+        User admin = testData.admin();
+        User member = testData.customer();
+        WalkInOrder order = saved(walkIn(admin, null, member, testData.dog(member).getName()));
+        Long productId = retailProductService.create("別店測試商品" + UUID.randomUUID().toString().substring(0, 6),
+                300, 5, null, 0, null, null).getId();
+        walkInOrderService.addRetailItem(order.getId(), productId, 1, admin.getUsername());
+        assertThat(html(admin, "/admin/retail-report")).contains("員工 KPI", "無人推薦");
+
+        StoreProfile profile = storeProfileRepository.findById(StoreProfile.SINGLE_ID).orElseThrow();
+        profile.setLegacyStore(false);
+        storeProfileRepository.save(profile);
+        saveSetting(admin, true);
+
+        assertThat(html(admin, "/admin/retail-report")).contains("零售報表").doesNotContain("員工 KPI", "無人推薦");
+        assertThat(html(admin, "/m/more")).contains("我的績效").doesNotContain("我的 KPI");
+        assertThat(html(admin, "/admin/performance/my")).doesNotContain("我的 KPI");
+        assertThat(html(admin, "/admin/walk-in-orders/" + order.getId() + "/checkout"))
+                .contains("零售商品的銷售美容師", "沒選可以先結帳").doesNotContain("無人推薦");
+        for (String url : List.of("/admin/staff-kpi", "/admin/staff-kpi/export.xlsx", "/admin/performance/my-kpi")) {
+            mvc.perform(WebLogin.as(jwtUtils, admin, get(url))).andExpect(redirectedUrl("/dashboard"));
+        }
+        assertThatCode(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, order.getId(),
+                List.of(productId), List.of(""))).doesNotThrowAnyException();
     }
 
     @Test

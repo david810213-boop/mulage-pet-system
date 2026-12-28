@@ -10,6 +10,7 @@ import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.RetailReportService;
 import com.petgrooming.pet_system.service.RetailSalesService;
+import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.UserService;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ public class RetailReportMvcController {
     private final RetailSalesService retailSalesService;
     private final UserService userService;
     private final OperationLogService operationLogService;
+    private final StoreProfileService storeProfileService;
 
     @RequireRole(UserRole.ADMIN)
     @GetMapping("/admin/retail-report")
@@ -65,7 +67,9 @@ public class RetailReportMvcController {
         staff.addAll(userService.getAllAdminEntities());
         List<Map<String, Object>> options = new ArrayList<>();
         options.add(Map.of("id", RetailReportService.UNASSIGNED, "name", "未指定"));
-        options.add(Map.of("id", RetailSalesService.NO_SELLER, "name", "無人推薦"));
+        if (storeProfileService.current().isStaffKpiEnabled()) {
+            options.add(Map.of("id", RetailSalesService.NO_SELLER, "name", "無人推薦"));
+        }
         staff.forEach(u -> options.add(Map.of("id", u.getId(),
                 "name", (u.getName() == null || u.getName().isBlank() ? u.getUsername() : u.getName())
                         + (u.isActiveAccount() ? "" : "（已停用）"))));
