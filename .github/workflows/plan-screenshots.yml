@@ -12,15 +12,6 @@ jobs:
   shoot:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    services:
-      mysql:
-        image: public.ecr.aws/docker/library/mysql:9
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: petdb
-        ports: ["3306:3306"]
-        options: >-
-          --health-cmd "mysqladmin ping -uroot -proot" --health-interval 5s --health-retries 30
     env:
       TZ: Asia/Taipei
       DB_HOST: 127.0.0.1
@@ -37,6 +28,10 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: 啟動 MySQL（主機內建）
+        run: |
+          sudo systemctl start mysql
+          mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE petdb CHARACTER SET utf8mb4'
       - name: 打包
         run: |
           retry() { for wait in 30 60 0; do "$@" && return 0; sleep "$wait"; done; return 1; }
