@@ -21,6 +21,7 @@ import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.BookingPolicyService;
 import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaPolicy;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.PetHistoryService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -84,6 +85,7 @@ public class MobileAppointmentController {
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
+    private final ShampooFormulaPolicy shampooFormulaPolicy;
     private final PetHistoryService petHistoryService; // 預約詳情的過往紀錄彈窗
     private final GroomingService groomingItemService;
     private final GroomingMenuFilter groomingMenuFilter;
@@ -327,6 +329,7 @@ public class MobileAppointmentController {
         model.addAttribute("photoEnabled", true); // 核對照片
         model.addAttribute("shampooFormula", shampooFormulaService.getForAppointment(id));
         model.addAttribute("shampooHistory", shampooFormulaService.recentForAppointment(id, 3));
+        model.addAttribute("formulaRequired", shampooFormulaPolicy.requiredForAppointment(id));
         model.addAttribute("draftAction", "/m/appointments/" + id + "/final-check/draft");
         var draft = finalCheckDraftService.findForAppointment(id);
         firstVisitService.questionForAppointment(id)
@@ -334,9 +337,12 @@ public class MobileAppointmentController {
         // 送出失敗帶回的內容（flash）優先，沒有才帶入先前保存的核對單
         draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
+            // 送出失敗時沒帶配方欄位（flash 是 null），一樣用先前保存的
+            if (model.getAttribute("draftShampoo") == null) {
+                model.addAttribute("draftShampoo", d.shampooFormula());
+            }
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
-                model.addAttribute("draftShampoo", d.shampooFormula());
                 model.addAttribute("draftPhotoUrls", d.photoUrls());
                 model.addAttribute("draftPhotoIds", d.photoPublicIds());
             }
@@ -362,7 +368,8 @@ public class MobileAppointmentController {
             operationLogService.log(user, "APPOINTMENT", "FINAL_CHECK_DRAFT", "預約 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             redirectAttributes.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
-            return "redirect:/m/appointments/" + id;
+            // 家長還沒到就先做別的事，回今日頁；這張單在「今日行程／進行中的現場單」點得到
+            return "redirect:/m/";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("toastError", e.getMessage());
             redirectAttributes.addFlashAttribute("draftNote", note);
@@ -558,7 +565,7 @@ public class MobileAppointmentController {
             return "redirect:/m/appointments/" + id + "/checkout";
         }
         try {
-            retailSalesService.assignSellers(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.APPOINTMENT, id, sellerProductIds, sellerStaffIds);
             if (shampooFormulaService.saveAtCheckoutForAppointment(id, shampooFormula)) {
                 operationLogService.log(user, "APPOINTMENT", "SHAMPOO_FORMULA", "預約 #" + id,
                         shampooFormula.trim() + "（手機版）");

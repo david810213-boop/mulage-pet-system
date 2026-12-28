@@ -9,6 +9,7 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -36,7 +37,7 @@ public class RoleInterceptor implements HandlerInterceptor {
 
         // /api/admin/** 一律限員工角色，與方法上的 @RequireRole 形成雙重保護，
         // 避免新增管理端點時漏標註解。
-        if (request.getRequestURI().startsWith("/api/admin/") && !isStaffRole(request)) {
+        if (UrlPathHelper.defaultInstance.getPathWithinApplication(request).startsWith("/api/admin/") && !isStaffRole(request)) {
             if (request.getAttribute("tokenUsername") == null) {
                 writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "請先登入");
             } else {

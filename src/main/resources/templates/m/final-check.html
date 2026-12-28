@@ -13,7 +13,7 @@
   </div>
   <!-- 員工備忘（洗劑配方）：核對頁要給家長簽名，只放小鎖頭，內容在抽屜裡 -->
   <button th:replace="~{fragments/shampoo-formula :: mobileMemoButton(${draftShampoo != null ? draftShampoo : shampooFormula})}"></button>
-  <span class="av" th:classappend="${avSpecies}" th:text="${avInitial}">豆</span>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -57,7 +57,7 @@
     <p th:if="${checkSummary.depositCredit > 0}"
        th:text="'已付訂金 NT$ ' + ${#numbers.formatInteger(checkSummary.depositCredit, 1, 'COMMA')} + '，結帳時再折抵'"
        style="margin:4px 0 0;font-size:12.5px;color:var(--forest)"></p>
-    <p th:if="${firstVisitQuestion != null}" style="margin:4px 0 0;font-size:12.5px;color:var(--mute)">首次體驗優惠以下方「第一次來店嗎？」的選擇為準</p>
+    <p th:if="${firstVisitQuestion != null and firstVisitQuestion.discountOffered}" style="margin:4px 0 0;font-size:12.5px;color:var(--mute)">首次體驗優惠以下方「第一次來店嗎？」的選擇為準</p>
   </section>
 
   <div class="add-row">
@@ -79,7 +79,7 @@
     </div>
     <div class="section-h"><h2>美容狀況備注</h2></div>
     <div class="field">
-      <textarea name="note" id="noteInput" maxlength="1000" required
+      <textarea name="note" id="noteInput" data-label="美容狀況備注" maxlength="1000" required
                 placeholder="例如：耳朵有點紅，建議觀察；指甲已修短；結毛處理 2 處"
                 th:text="${draftNote}"></textarea>
       <small>會存進毛孩的美容紀錄，下次服務可以參考</small>
@@ -119,11 +119,12 @@
 <th:block th:replace="~{fragments/shampoo-formula :: mobileMemoSheet(${draftShampoo != null ? draftShampoo : shampooFormula}, ${shampooHistory}, 'checkForm')}"></th:block>
 
 <div class="actionbar">
+  <div th:replace="~{m/fragments/app :: operatorStrip}"></div>
   <div class="hint" id="checkHint">填寫備注並請家長簽名後即可送出；家長還沒到可以先保存</div>
   <div class="btn-row">
     <button type="submit" form="checkForm" class="btn sec" id="draftSubmit" data-draft="1" formnovalidate
             th:if="${draftAction != null}" th:formaction="${draftAction}">先保存</button>
-    <button type="submit" form="checkForm" class="btn pri" id="checkSubmit" disabled>完成核對，前往結帳</button>
+    <button type="submit" form="checkForm" class="btn pri" id="checkSubmit">完成核對，前往結帳</button>
   </div>
 </div>
 
@@ -315,7 +316,6 @@
     function update() {
       var hasNote = note.value.trim().length > 0;
       var signed = strokes > 0;
-      submit.disabled = !(hasNote && signed);
       hint.textContent = !hasNote && !signed ? "填寫備注並請家長簽名後即可送出"
         : !hasNote ? "還差美容狀況備注"
         : !signed ? "還差家長簽名"
@@ -325,6 +325,9 @@
     window.addEventListener("resize", setup);
     setup();
 
+    FormReminder.extra(document.getElementById("checkForm"), function () {
+      return strokes > 0 ? [] : [{ el: box, text: "請家長在簽名板簽名" }];
+    });
     document.getElementById("checkForm").addEventListener("submit", function (e) {
       // 「先保存」不需要簽名，送出後兩顆按鈕都停用避免重複送出
       if (e.submitter && e.submitter.dataset.draft) {
@@ -347,6 +350,7 @@
     GroomingPhotos.init(document.getElementById("groomingPhotos"));
   }
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

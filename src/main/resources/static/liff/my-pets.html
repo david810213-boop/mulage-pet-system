@@ -287,7 +287,7 @@
               <div class="pet-breed">${escapeHtml(p.breed)}</div>
             </div>
             <a href="/liff/add-pet.html?editPetId=${p.id}" class="pet-edit">✏️ 編輯</a>
-            <button type="button" class="pet-delete" onclick="deletePet(${p.id}, '${escapeHtml(p.name)}')" style="background:none; border:none; color:#c0392b; font-size:12px; cursor:pointer; margin-left:6px; padding:4px;">🗑️ 刪除</button>
+            <button type="button" class="pet-delete" onclick="deletePet(${p.id}, petNameById[${p.id}])" style="background:none; border:none; color:#c0392b; font-size:12px; cursor:pointer; margin-left:6px; padding:4px;">🗑️ 刪除</button>
           </div>
           <div class="pet-tags">
             <span class="ptag size">${p.sizeCategoryLabel}</span>

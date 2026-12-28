@@ -84,7 +84,10 @@ public class FirstVisitService {
         return petToConfirm(o.getMember(), o.getPetName(), o.getId());
     }
 
-    /** 這張單結帳時系統會判定為首次、有首次優惠的毛孩；不是首次、沒綁會員或確認功能關閉時是空的。 */
+    /**
+     * 這張單結帳時系統會判定為首次的毛孩；不是首次、沒綁會員或確認功能關閉時是空的。
+     * 從來沒有首次優惠的店不問；優惠暫停時仍要問，初體驗統計與大型犬訂金都靠這個答案（見 ADR 0026）。
+     */
     private Optional<Pet> petToConfirm(User owner, String petName, Long orderId) {
         if (owner == null || !firstVisitConfirmService.isRequired()
                 || petConsumptionHistoryService.hasPriorPaidService(owner.getId(), petName, orderId)) {
@@ -93,7 +96,7 @@ public class FirstVisitService {
         return petRepository.findByOwnerUsernameAndName(owner.getUsername(), petName)
                 .filter(p -> p.getPetType() == PetType.DOG || p.getPetType() == PetType.CAT)
                 .filter(p -> discountRuleService.findActive(DiscountType.FIRST_VISIT, p.getPetType(), LocalDate.now())
-                        .isPresent());
+                        .isPresent() || discountRuleService.isPaused(DiscountType.FIRST_VISIT, p.getPetType()));
     }
 
     private FirstVisitQuestion question(Pet pet) {

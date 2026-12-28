@@ -41,6 +41,7 @@ public class FinalCheckDraftService {
     private final WalkInOrderRepository walkInOrderRepository;
     private final UserRepository userRepository;
     private final GroomingNotePhotoService groomingNotePhotoService;
+    private final ShampooFormulaPolicy formulaPolicy;
 
     @Transactional
     public void saveForAppointment(Long appointmentId, String note, String shampooFormula, List<String> photoUrls,
@@ -60,6 +61,8 @@ public class FinalCheckDraftService {
         if (a.isFinalCheckDone()) {
             throw new BusinessException("此預約已完成核對");
         }
+        requireFormula(FinalCheckDraft.APPOINTMENT, appointmentId, formulaPolicy.requiredForAppointment(appointmentId),
+                shampooFormula, a.getShampooFormula());
         save(FinalCheckDraft.APPOINTMENT, appointmentId, note, shampooFormula, photoUrls, photoPublicIds, firstVisit,
                 username);
     }
@@ -84,7 +87,17 @@ public class FinalCheckDraftService {
         if (o.getMember() == null && photoUrls != null && !photoUrls.isEmpty()) {
             throw new BusinessException("非會員單沒有毛孩檔案，無法附上照片，請先移除照片再保存");
         }
+        requireFormula(FinalCheckDraft.WALK_IN, orderId, formulaPolicy.requiredForWalkIn(orderId),
+                shampooFormula, o.getShampooFormula());
         save(FinalCheckDraft.WALK_IN, orderId, note, shampooFormula, photoUrls, photoPublicIds, firstVisit, username);
+    }
+
+    /** 這次沒帶配方欄位（沒打開員工備忘）時，之前保存過或單上已經有的也算填了。 */
+    private void requireFormula(String type, Long orderId, boolean required, String submitted, String onOrder) {
+        String formula = submitted != null ? submitted
+                : draftRepository.findByOrderTypeAndOrderId(type, orderId)
+                        .map(FinalCheckDraft::getShampooFormula).orElse(onOrder);
+        ShampooFormulaPolicy.requireFormula(required, formula);
     }
 
     private void save(String type, Long orderId, String note, String shampooFormula, List<String> photoUrls,
@@ -105,7 +118,7 @@ public class FinalCheckDraftService {
         FinalCheckDraft draft = draftRepository.findByOrderTypeAndOrderId(type, orderId)
                 .orElseGet(() -> FinalCheckDraft.builder().orderType(type).orderId(orderId).build());
         draft.setNote(noteTrim);
-        // 核對頁已經不填洗劑配方（改在結帳頁填），沒帶這個欄位時保留之前存的
+        // 沒在員工備忘按儲存就不會帶這個欄位，保留之前存的
         if (shampooFormula != null) {
             draft.setShampooFormula(formula);
         }
@@ -162,7 +175,7 @@ public class FinalCheckDraftService {
     private Optional<FinalCheckDraftView> find(String type, Long orderId) {
         return draftRepository.findByOrderTypeAndOrderId(type, orderId).map(d -> new FinalCheckDraftView(
                 d.getNote(),
-                d.getShampooFormula() == null ? "" : d.getShampooFormula(),
+                d.getShampooFormula(),
                 d.getPhotoUrls() == null ? "" : d.getPhotoUrls(),
                 d.getPhotoPublicIds() == null ? "" : d.getPhotoPublicIds(),
                 userRepository.findByUsername(d.getSavedBy()).map(User::getName).orElse(d.getSavedBy()),

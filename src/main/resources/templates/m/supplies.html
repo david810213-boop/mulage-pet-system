@@ -11,6 +11,7 @@
     <div style="font-size:18px">店用洗劑</div>
     <div class="sub" th:text="${lowCount > 0} ? ${lowCount} + ' 項低於安全庫存' : '庫存都正常'">2 項低於安全庫存</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -121,6 +122,7 @@
   })();
 </script>
 <script src="/js/barcode-scan.js?v=2"></script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

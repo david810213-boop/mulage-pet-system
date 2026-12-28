@@ -8,6 +8,7 @@
 <header class="topbar">
   <h1>現場單</h1>
   <a href="/m/walk-in/new" class="icon-btn" aria-label="開新單"><svg class="i"><use href="#i-plus"/></svg></a>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -38,6 +39,7 @@
 </main>
 
 <nav th:replace="~{m/fragments/app :: tabs('walkin')}"></nav>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 零售報表與銷售獎金計算，規則見 docs/adr/0024-retail-sales-bonus.md：
  * 會員第一次買某商品（以會員＋商品判定，功能上線前的已結帳紀錄也算買過），銷售美容師拿毛利的 20%；
- * 再次購買、散客購買，依結帳當時的比例提撥到團體獎金池；功能上線前結帳的單不計獎金；退貨的件數不算。
+ * 無人推薦時這 20% 改進團體獎金池；再次購買、散客購買，依結帳當時的比例提撥到團體獎金池；功能上線前結帳的單不計獎金；退貨的件數不算。
  */
 @Service
 @RequiredArgsConstructor
@@ -119,7 +119,7 @@ public class RetailReportService {
     /** 一件商品（單上的一列項目），兩種單共用。 */
     private record Unit(RetailSaleSource source, Long orderId, LocalDateTime paidAt, Long memberId, String memberName,
                         Long productId, String itemName, int price, Integer unitCost, Integer poolRate,
-                        User soldBy, boolean returned) {
+                        User soldBy, boolean noSeller, boolean returned) {
     }
 
     private List<Line> allLines() {
@@ -141,14 +141,14 @@ public class RetailReportService {
             User member = i.getAppointment().getUser();
             units.add(new Unit(RetailSaleSource.APPOINTMENT, i.getAppointment().getId(), at, member.getId(),
                     displayName(member), i.getRetailProductId(), i.getItemName(), i.getPrice(), i.getRetailUnitCost(),
-                    i.getRetailPoolRate(), i.getSoldBy(), i.isReturned()));
+                    i.getRetailPoolRate(), i.getSoldBy(), i.isNoSeller(), i.isReturned()));
         }
         for (WalkInOrderItem i : walkInOrderItemRepository.findPaidRetailItems()) {
             User member = i.getOrder().getMember();
             units.add(new Unit(RetailSaleSource.WALK_IN, i.getOrder().getId(), i.getOrder().getPaymentTime(),
                     member == null ? null : member.getId(), member == null ? "散客" : displayName(member),
                     i.getRetailProductId(), i.getItemName(), i.getPrice(), i.getRetailUnitCost(), i.getRetailPoolRate(),
-                    i.getSoldBy(), i.isReturned()));
+                    i.getSoldBy(), i.isNoSeller(), i.isReturned()));
         }
 
         Map<String, List<Unit>> byLine = units.stream().collect(Collectors.groupingBy(
@@ -183,15 +183,20 @@ public class RetailReportService {
         Integer poolRate = kept.stream().map(Unit::poolRate).filter(Objects::nonNull).findFirst().orElse(null);
         boolean tracked = poolRate != null;
         int base = Math.max(profit, 0);
-        int personal = tracked && first ? (int) Math.round(base * PERSONAL_RATE_PERCENT / 100.0) : 0;
-        int pool = tracked && !first ? (int) Math.round(base * poolRate / 100.0) : 0;
-        User seller = kept.isEmpty() ? head.soldBy() : kept.get(0).soldBy();
+        Unit sale = kept.isEmpty() ? head : kept.get(0);
+        int firstSaleBonus = tracked && first ? (int) Math.round(base * PERSONAL_RATE_PERCENT / 100.0) : 0;
+        // 無人推薦的首次銷售沒有人可以領，原本的個人獎金改進團體獎金池（店家規定）
+        int personal = sale.noSeller() ? 0 : firstSaleBonus;
+        int pool = tracked && !first ? (int) Math.round(base * poolRate / 100.0) : firstSaleBonus - personal;
+        User seller = sale.soldBy();
+        Long sellerId = sale.noSeller() ? Long.valueOf(RetailSalesService.NO_SELLER) : seller == null ? null : seller.getId();
+        String sellerName = sale.noSeller() ? "無人推薦" : seller == null ? null : displayName(seller);
         String orderCode = head.source() == RetailSaleSource.APPOINTMENT
                 ? String.format("AP%03d", head.orderId()) : "現場單#" + head.orderId();
         return new Line(head.source(), head.orderId(), orderCode, head.paidAt(), head.memberName(), head.productId(),
                 product != null ? productLabel(product) : head.itemName().replace("（會員價）", ""),
                 kept.size(), revenue, cost, profit, first, guest, tracked,
-                seller == null ? null : seller.getId(), seller == null ? null : displayName(seller),
+                sellerId, sellerName,
                 personal, pool, returnedQty, head.price());
     }
 

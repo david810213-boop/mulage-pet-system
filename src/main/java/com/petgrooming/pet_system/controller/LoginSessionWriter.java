@@ -31,7 +31,7 @@ class LoginSessionWriter {
     void start(HttpServletResponse response, User user) {
         String csrfToken = UUID.randomUUID().toString();
         write(response, jwtUtils.generateStaffToken(user.getUsername(), user.getRole().name(), csrfToken,
-                user.isMustChangePassword()), csrfToken, MAX_AGE_SECONDS);
+                user.isMustChangePassword(), user.getSessionVersion()), csrfToken, MAX_AGE_SECONDS);
     }
 
     /** 同名、時效為 0 的 Cookie 會讓瀏覽器刪除登入狀態；其他屬性要跟寫入時一致才比對得到。 */

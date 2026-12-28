@@ -3,6 +3,7 @@ package com.petgrooming.pet_system.repository;
 import com.petgrooming.pet_system.model.Transaction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -32,4 +33,27 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     // 首頁今日營收：只查付款時間在指定區間內的已付款交易，不撈全部歷史
     List<Transaction> findByPaidTrueAndPaymentTimeGreaterThanEqualAndPaymentTimeLessThan(LocalDateTime from, LocalDateTime to);
+
+    /** 員工 KPI：一張初體驗的單。 */
+    interface FirstVisitSale {
+        Long getOrderId();
+
+        LocalDateTime getPaidAt();
+
+        String getMemberName();
+
+        String getPetName();
+
+        String getPetType();
+
+        Integer getAmount();
+    }
+
+    @Query("""
+            select a.id as orderId, t.paymentTime as paidAt, u.name as memberName, a.petName as petName,
+                   a.petType as petType, t.finalAmount as amount
+            from Transaction t join t.appointment a join a.user u
+            where a.firstVisit = true and t.paid = true and t.paymentTime >= :from and t.paymentTime < :to
+            """)
+    List<FirstVisitSale> findFirstVisitSales(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

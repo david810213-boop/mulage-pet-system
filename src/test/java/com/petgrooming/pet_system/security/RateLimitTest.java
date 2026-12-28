@@ -62,12 +62,33 @@ class RateLimitTest extends IntegrationTestBase {
     @Test
     void memberLookupAcrossAccountsFromSameIpIsBlocked() throws Exception {
         for (int i = 0; i < LIMIT; i++) {
-            mvc.perform(lookup(testData.customer())).andExpect(status().isOk());
+            mvc.perform(lookup(lineCustomer())).andExpect(status().isOk());
         }
-        mvc.perform(lookup(testData.customer()))
+        mvc.perform(lookup(lineCustomer()))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"))
                 .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    /** 改寫網址（百分號編碼、;參數）會到同一個端點，不能因此不計次數。 */
+    @Test
+    void rewrittenPathsCountTowardTheSameLimit() throws Exception {
+        for (int i = 0; i < LIMIT; i++) {
+            mvc.perform(loginAt("/auth/%6Cogin/submit")).andExpect(status().is3xxRedirection());
+        }
+        mvc.perform(loginAt("/auth/login/submit;x=1")).andExpect(status().isTooManyRequests());
+        mvc.perform(loginAt("/auth/login/submit")).andExpect(status().isTooManyRequests());
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder loginAt(String path) {
+        return post(java.net.URI.create(path)).header("X-Real-IP", "198.51.100.4")
+                .param("username", "nobody@test.local").param("password", "wrong-password");
+    }
+
+    private User lineCustomer() {
+        User customer = testData.customer();
+        customer.setLineUserId("U" + customer.getId());
+        return userRepository.save(customer);
     }
 
     @Test

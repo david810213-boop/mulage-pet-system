@@ -92,7 +92,7 @@ class MemberCardGoldenTest extends IntegrationTestBase {
     @ParameterizedTest(name = "{0}（有效 {1}）零售會員價：{2}")
     @CsvSource({
         "NONE, true, false",
-        "VILLAGE, true, true",
+        "VILLAGE, true, false",
         "NORMAL, true, true",
         "GOLD, true, true",
         "DIAMOND, true, true",

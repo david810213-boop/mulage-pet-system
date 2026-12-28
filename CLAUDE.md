@@ -32,9 +32,13 @@
 
 - **店家/員工**：帳號密碼登入網頁版，JWT 存在 Cookie，`LoginInterceptor` + `RoleInterceptor`（搭配 `@RequireRole` 註解）做權限控管
 - **會員（顧客）**：透過 LINE LIFF 頁面，`liff.getIDToken()` 驗證後換發 JWT
+- **登入憑證可撤銷**：每次請求都會核對帳號是否啟用、目前角色與 `session_version`；新增會改變帳號安全狀態的功能時呼叫 `user.revokeSessions()`（見 `docs/adr/0030-revocable-sessions.md`）
+- **會員不能自己結帳**：結帳、確認收款、退款只限員工，之後開放線上預約也一樣
 - **⚠️ 重要**：新增任何 `/api/**` 端點，如果是要給「未登入狀態」呼叫的（例如 LINE 登入/綁定），**一定要手動加進 `WebConfig` 攔截器的白名單**（踩過這個坑：`/api/line/bind` 一開始漏加）
 - **CSRF**：以 Cookie 登入的 POST／PUT／PATCH／DELETE 一律由 `CsrfInterceptor` 檢查 token，以 Bearer 登入（LIFF）與未登入的請求不檢查。員工頁面的 token 由共用 head 片段載入的 `/js/csrf.js` 自動補到表單與 fetch，**新頁面一定要用 `fragments/header :: common-head` 或 `m/fragments/app :: head`**，不用自己寫；確定無法帶 token 的端點才標 `@SkipCsrf`
+- **必填提醒**：員工頁面由共用 head 載入的 `/js/required-reminder.js` 自動提醒必填沒填的欄位（iPhone 主畫面 App 常不顯示瀏覽器內建提示）。必填就加 `required`，名稱不清楚時加 `data-label`；簽名、時段等用 `FormReminder.extra`。**不要用停用送出鈕的方式擋必填**，按了不會有反應
 - **安全標頭（CSP）**：`SecurityHeadersFilter` 統一加。頁面要載入新的外部網域（腳本、圖片、API）時，一定要同步加進 CSP，否則瀏覽器會直接擋掉；能自己放的函式庫放 `static/js/vendor/`，不要用 CDN
+- **組 HTML 字串前先過濾**：會員姓名、毛孩名字、備注是顧客自己填的，放進 `innerHTML` 前用共用的 `escapeHtml`／`escapeStrings`（`/js/escape-html.js`，共用 head 已載入），能用 `textContent` 就不要用 `innerHTML`
 - **公開端點限流**：新增未登入就能呼叫的 POST 端點時，同步加進 `RateLimitInterceptor` 的對照表
 - **個資遮罩**：log、操作紀錄、Sentry 的電話與 LINE userId 由 `PiiMasker` 在輸出端統一遮罩；姓名、地址不會自動遮罩，不要寫進 log
 - **API 路徑規則**：資源名稱用複數（`/api/top-ups`）、登入者自己的資料放 `/api/me/**`、管理功能放 `/api/admin/**`（`RoleInterceptor` 另外以路徑限制員工角色，與 `@RequireRole` 雙重保護）、網址以數字 id 識別會員而非帳號、URL 不放動詞（用 HTTP 方法表達，狀態轉換如 `/confirm`、`/cancel` 除外）。改路徑時舊路徑先保留並登記在 `DeprecatedApiInterceptor`，log 不再出現「已淘汰的 API」後再移除
@@ -71,6 +75,7 @@
 
 ## 七、給接手對話的操作提醒（每次改動都要遵守）
 
+- **新功能或新需求，先確認需求再動工**：用 `grilling` skill（`.claude/skills/grilling/`，取自 `mattpocock/skills`）一輪一輪問清楚，每題附建議答案，能自己從程式碼查到的不要問；使用者確認理解一致後才開始寫程式。修 bug、已經確認過的計畫不用重問
 - 每次修改都要交付**完整檔案**（不要只給片段）
 - 每次改動後主動做**括號/標籤配對覆查**
 - **交付程式碼前，先在沙盒環境實際驗證過語法**：Java 用 `javac`，JS 用 `node --check`

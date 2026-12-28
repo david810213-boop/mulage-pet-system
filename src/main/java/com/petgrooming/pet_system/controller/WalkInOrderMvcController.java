@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaPolicy;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.CheckoutPreviewService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
@@ -64,6 +65,7 @@ public class WalkInOrderMvcController {
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
+    private final ShampooFormulaPolicy shampooFormulaPolicy;
     private final CheckoutPreviewService checkoutPreviewService; // 儲值金折扣預覽
     private final StoreSettingsService storeSettingsService;
     private final RetailProductService retailProductService;
@@ -401,7 +403,7 @@ public class WalkInOrderMvcController {
                            RedirectAttributes ra,
                            @CurrentUser User user) {
         try {
-            retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
             if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
                 operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id, shampooFormula.trim());
             }
@@ -456,6 +458,7 @@ public class WalkInOrderMvcController {
             checkSummaryService.forWalkIn(id).ifPresent(v -> model.addAttribute("checkSummary", v));
             model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
             model.addAttribute("shampooHistory", shampooFormulaService.recentForWalkIn(id, 3));
+            model.addAttribute("formulaRequired", shampooFormulaPolicy.requiredForWalkIn(id));
             // 非會員單沒有毛孩檔案，不開放核對照片
             model.addAttribute("photoEnabled", orderForCheck.getMemberUsername() != null
                     && !orderForCheck.getMemberUsername().isBlank());

@@ -150,6 +150,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     long countByStatusAndDateGreaterThanEqual(AppointmentStatus status, LocalDate date);
 
+    /** 每個時段未取消的預約數：[日期, 開始時間, 筆數]。 */
+    @Query("select a.date, a.startTime, count(a) from Appointment a where a.status <> :cancelled group by a.date, a.startTime")
+    List<Object[]> countActiveBySlot(@Param("cancelled") AppointmentStatus cancelled);
+
     // 加鎖讀取（SELECT ... FOR UPDATE）：同一筆的結帳／確認收款／退款依序執行。
     // 只讀回判斷用的欄位：鎖定讀取一定讀到最新已提交的值，不受快取中的舊實體與交易快照影響（見 docs/adr/0008）。
     @Query(value = "select paid from appointments where id = :id for update", nativeQuery = true)
@@ -207,4 +211,35 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             group by a.user.id, a.user.username, a.user.name
             """)
     List<MemberAmount> sumPendingRefundByMember();
+
+    /** 員工 KPI：代客預約的一筆。只取需要的欄位，不載入存簽名圖片的 LONGTEXT。 */
+    interface StaffBooking {
+        Long getAppointmentId();
+
+        Long getStaffId();
+
+        LocalDateTime getBookedAt();
+
+        LocalDate getBookingDate();
+
+        LocalTime getBookingTime();
+
+        String getMemberName();
+
+        String getPetName();
+
+        AppointmentStatus getStatus();
+
+        Boolean getPaid();
+    }
+
+    @Query("""
+            select a.id as appointmentId, a.bookedByStaff.id as staffId, a.bookedAt as bookedAt,
+                   a.date as bookingDate, a.startTime as bookingTime,
+                   u.name as memberName, a.petName as petName, a.status as status, a.paid as paid
+            from Appointment a join a.user u
+            where a.bookedByStaff is not null and a.bookedAt >= :start and a.bookedAt < :end
+            order by a.bookedAt desc, a.id desc
+            """)
+    List<StaffBooking> findStaffBookings(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 }

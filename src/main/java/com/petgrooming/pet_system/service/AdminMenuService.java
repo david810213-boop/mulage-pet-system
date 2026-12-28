@@ -48,6 +48,7 @@ public class AdminMenuService {
         pages.add(new Page("財務報表", "/admin/report"));
         if (store.isPointsEnabled()) {
             pages.add(new Page("零售報表與銷售獎金", "/admin/retail-report"));
+            pages.add(new Page("員工 KPI", "/admin/staff-kpi"));
         }
         pages.add(new Page("預收款餘額報表", "/admin/prepaid-report"));
         pages.add(new Page("操作紀錄", "/admin/operation-logs"));

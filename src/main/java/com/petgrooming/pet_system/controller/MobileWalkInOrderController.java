@@ -14,6 +14,7 @@ import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.CheckSummaryService;
 import com.petgrooming.pet_system.service.FinalCheckDraftService;
+import com.petgrooming.pet_system.service.ShampooFormulaPolicy;
 import com.petgrooming.pet_system.service.ShampooFormulaService;
 import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileViewHelper;
@@ -73,6 +74,7 @@ public class MobileWalkInOrderController {
     private final OperationLogService operationLogService;
     private final FinalCheckDraftService finalCheckDraftService;
     private final ShampooFormulaService shampooFormulaService;
+    private final ShampooFormulaPolicy shampooFormulaPolicy;
     private final MobileViewHelper view;
     private final MobileWalkInViews walkInViews; // 列表列、流程階段、搜尋客人、建議套餐
 
@@ -206,15 +208,19 @@ public class MobileWalkInOrderController {
         model.addAttribute("photoEnabled", o.getMemberUsername() != null && !o.getMemberUsername().isBlank());
         model.addAttribute("shampooFormula", shampooFormulaService.getForWalkIn(id));
         model.addAttribute("shampooHistory", shampooFormulaService.recentForWalkIn(id, 3));
+        model.addAttribute("formulaRequired", shampooFormulaPolicy.requiredForWalkIn(id));
         model.addAttribute("draftAction", "/m/walk-in/" + id + "/final-check/draft");
         var draft = finalCheckDraftService.findForWalkIn(id);
         firstVisitService.questionForWalkIn(id)
                 .ifPresent(q -> model.addAttribute("firstVisitQuestion", q.withSaved(draft.orElse(null))));
         draft.ifPresent(d -> {
             model.addAttribute("draftSavedLabel", d.savedLabel());
+            // 送出失敗時沒帶配方欄位（flash 是 null），一樣用先前保存的
+            if (model.getAttribute("draftShampoo") == null) {
+                model.addAttribute("draftShampoo", d.shampooFormula());
+            }
             if (!model.containsAttribute("draftNote")) {
                 model.addAttribute("draftNote", d.note());
-                model.addAttribute("draftShampoo", d.shampooFormula());
                 model.addAttribute("draftPhotoUrls", d.photoUrls());
                 model.addAttribute("draftPhotoIds", d.photoPublicIds());
             }
@@ -240,7 +246,8 @@ public class MobileWalkInOrderController {
             operationLogService.log(user, "WALKIN", "FINAL_CHECK_DRAFT", "現場單 #" + id,
                     (note == null ? "" : note) + "（手機版）");
             ra.addFlashAttribute("toast", "核對單已保存，家長來接時簽名就能結帳");
-            return "redirect:/m/walk-in/" + id;
+            // 家長還沒到就先做別的事，回今日頁；這張單在「今日行程／進行中的現場單」點得到
+            return "redirect:/m/";
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("toastError", e.getMessage());
             ra.addFlashAttribute("draftNote", note);
@@ -422,7 +429,7 @@ public class MobileWalkInOrderController {
             return "redirect:/m/walk-in/" + id + "/checkout";
         }
         try {
-            retailSalesService.assignSellers(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
+            retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, id, sellerProductIds, sellerStaffIds);
             if (shampooFormulaService.saveAtCheckoutForWalkIn(id, shampooFormula)) {
                 operationLogService.log(user, "WALKIN", "SHAMPOO_FORMULA", "現場單 #" + id,
                         shampooFormula.trim() + "（手機版）");

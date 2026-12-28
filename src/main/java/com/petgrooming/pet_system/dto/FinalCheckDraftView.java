@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * 核對頁預先帶入的已保存核對單；照片以「|」分隔，直接給 grooming-photos.js 的 data-initial-* 使用。
+ * shampooFormula 沒填過時為 null（畫面改用單上的配方）。
  * firstVisitAnswer、lastBathDate 是「第一次來店嗎？」先選好的答案，沒選時為 null。
  */
 public record FinalCheckDraftView(String note, String shampooFormula, String photoUrls, String photoPublicIds,

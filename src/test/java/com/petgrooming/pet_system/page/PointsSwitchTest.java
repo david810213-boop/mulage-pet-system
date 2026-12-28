@@ -1,6 +1,8 @@
 package com.petgrooming.pet_system.page;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
@@ -14,6 +16,8 @@ import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
 import com.petgrooming.pet_system.dto.WalkInOrderResponse;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
+import com.petgrooming.pet_system.exception.InventoryException;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.StoreProfile;
@@ -27,6 +31,8 @@ import com.petgrooming.pet_system.repository.StoreProfileRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.PendingOperatorMatrixService;
+import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
 import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.WalkInOrderOperatorService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
@@ -69,6 +75,8 @@ class PointsSwitchTest extends IntegrationTestBase {
     @Autowired private WalkInOrderOperatorService walkInOrderOperatorService;
     @Autowired private AppointmentCheckInService appointmentCheckInService;
     @Autowired private PendingOperatorMatrixService pendingOperatorMatrixService;
+    @Autowired private RetailProductService retailProductService;
+    @Autowired private RetailSalesService retailSalesService;
 
     private MockMvc mvc;
     private StoreProfileRequest original;
@@ -162,6 +170,23 @@ class PointsSwitchTest extends IntegrationTestBase {
         appointmentCheckInService.endService(appointment.getId(), operator.getUsername());
         assertThat(performanceRecordRepository.findByAppointmentId(appointment.getId())).isEmpty();
         assertThat(walkInOrderOperatorService.operatorPointsReport()).isEmpty();
+    }
+
+    /** 關閉後結帳頁沒有銷售美容師選單，不能因為沒選就擋下結帳。 */
+    @Test
+    void switchedOffCheckoutDoesNotAskForTheSeller() throws Exception {
+        User admin = testData.admin();
+        User member = testData.customer();
+        Long orderId = walkIn(admin, null, member, testData.dog(member).getName()).getId();
+        Long productId = retailProductService.create("積分開關商品" + UUID.randomUUID().toString().substring(0, 6),
+                300, 5, null, 0, null, null).getId();
+        walkInOrderService.addRetailItem(orderId, productId, 1, admin.getUsername());
+
+        assertThatThrownBy(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, orderId, null, null))
+                .isInstanceOf(InventoryException.class);
+        saveSetting(admin, false);
+        assertThatCode(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, orderId, null, null))
+                .doesNotThrowAnyException();
     }
 
     @Test

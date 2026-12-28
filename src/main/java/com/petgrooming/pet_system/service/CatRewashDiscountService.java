@@ -5,11 +5,13 @@ import com.petgrooming.pet_system.enums.DiscountType;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.DiscountRule;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.Pet;
 import com.petgrooming.pet_system.model.WalkInOrder;
 import com.petgrooming.pet_system.model.WalkInOrderItem;
+import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import com.petgrooming.pet_system.repository.PetRepository;
@@ -25,6 +27,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * 洗澡紀錄：上一次洗澡的日期、是否在回洗優惠期間內，以及後台的貓咪回洗名單。
@@ -47,6 +50,7 @@ public class CatRewashDiscountService {
             PerformanceCategory.BATH_SMALL, PerformanceCategory.BATH_LARGE);
 
     private final AppointmentRepository appointmentRepository;
+    private final AppointmentItemRepository appointmentItemRepository;
     private final WalkInOrderRepository walkInOrderRepository;
     private final PetRepository petRepository;
     private final GroomingItemRepository groomingItemRepository;
@@ -59,21 +63,42 @@ public class CatRewashDiscountService {
     }
 
     private boolean hasBath(WalkInOrder order) {
-        if (order.getItems() == null) {
-            return false;
-        }
-        if (order.getItems().stream().anyMatch(item -> BATH_CATEGORIES.contains(item.getPerformanceCategory()))) {
-            return true;
-        }
-        List<Long> trims = order.getItems().stream()
-                .filter(item -> item.getPerformanceCategory() == PerformanceCategory.TRIM && item.getGroomingItemId() != null)
-                .map(WalkInOrderItem::getGroomingItemId).toList();
-        return !trims.isEmpty() && groomingItemRepository.findAllById(trims).stream().anyMatch(CatRewashDiscountService::isBath);
+        return order.getItems() != null && hasBath(order.getItems(), WalkInOrderItem::getPerformanceCategory,
+                WalkInOrderItem::getGroomingItemId);
     }
 
-    /** 服務日期距離上一次洗澡未滿 windowDays 天；沒有洗澡紀錄時是 false。recordId 是這次的預約或現場單，要排除。 */
-    public boolean isWithinWindow(int windowDays, Long memberId, String petName, Long recordId, LocalDate serviceDate) {
-        return findLastBathDate(memberId, petName, recordId, serviceDate)
+    /**
+     * 這筆預約實際有沒有洗澡：到店開單後以開單項目為準，沒有開單項目的舊資料才看預約時選的項目。
+     * 初次現場評估的預約沒有選項目，店員到店才開單，只看預約項目會漏掉。
+     */
+    private boolean hasBath(Appointment appointment) {
+        List<AppointmentItem> opened = appointmentItemRepository.findByAppointmentId(appointment.getId());
+        if (!opened.isEmpty()) {
+            return hasBath(opened, AppointmentItem::getPerformanceCategory, AppointmentItem::getGroomingItemId);
+        }
+        return appointment.getSelectedItems() != null
+                && appointment.getSelectedItems().stream().anyMatch(CatRewashDiscountService::isBath);
+    }
+
+    private <T> boolean hasBath(List<T> items, Function<T, PerformanceCategory> category, Function<T, Long> itemId) {
+        if (items.stream().anyMatch(item -> BATH_CATEGORIES.contains(category.apply(item)))) {
+            return true;
+        }
+        // 開單項目只存分類，「洗澡＋剪毛」要回頭查服務項目才分得出來
+        List<Long> trims = items.stream()
+                .filter(item -> category.apply(item) == PerformanceCategory.TRIM && itemId.apply(item) != null)
+                .map(itemId).toList();
+        return !trims.isEmpty()
+                && groomingItemRepository.findAllById(trims).stream().anyMatch(CatRewashDiscountService::isBath);
+    }
+
+    /**
+     * 服務日期距離上一次洗澡未滿 windowDays 天；沒有洗澡紀錄時是 false。
+     * appointmentId、walkInId 是這次的預約或現場單（另一個傳 null），不能把自己當成上次洗澡。
+     */
+    public boolean isWithinWindow(int windowDays, Long memberId, String petName, Long appointmentId, Long walkInId,
+                                  LocalDate serviceDate) {
+        return findLastBathDate(memberId, petName, appointmentId, walkInId, serviceDate)
                 .map(lastBath -> isWithinWindow(windowDays, ChronoUnit.DAYS.between(lastBath, serviceDate)))
                 .orElse(false);
     }
@@ -90,26 +115,23 @@ public class CatRewashDiscountService {
 
     /**
      * 這隻毛孩「上一次完成洗澡服務」的日期，合併「預約」「現場開單（有會員）」與店員補登的上線前洗澡日期取最大值。
-     * excludeAppointmentId：正在結帳、尚未標記 paid 的這一筆本身理論上不會出現在
-     * PaidTrue 查詢結果裡，這裡仍保留排除參數以防呆（例如日後改成先標記付款再算金額）。
-     * 注意：這個 id 同時拿來比對 Appointment.id 與 WalkInOrder.id，兩者是不同表的自增主鍵，
-     * 理論上可能撞號，但因為各自查詢已經先用 (personId, petName, paid=true) 篩過，
-     * 撞號到剛好也符合條件的機率可忽略；如需絕對嚴謹可日後拆成兩個獨立參數。
+     * 要排除正在處理的這一筆：已結帳的單反推折扣標示時，不能把自己當成上次洗澡。
+     * 預約與現場單是不同表、編號會重複，所以分開傳。
      */
     private Optional<LocalDate> findLastBathDate(Long personId, String petName,
-                                                  Long excludeId, LocalDate asOfDate) {
+                                                  Long excludeAppointmentId, Long excludeWalkInId,
+                                                  LocalDate asOfDate) {
         List<LocalDate> bathDates = new ArrayList<>();
 
         appointmentRepository.findByUserIdAndPetNameAndPaidTrue(personId, petName).stream()
-                .filter(a -> excludeId == null || !a.getId().equals(excludeId))
+                .filter(a -> !a.getId().equals(excludeAppointmentId))
                 .filter(a -> !a.getDate().isAfter(asOfDate))
-                .filter(a -> a.getSelectedItems() != null
-                        && a.getSelectedItems().stream().anyMatch(CatRewashDiscountService::isBath))
+                .filter(this::hasBath)
                 .map(Appointment::getDate)
                 .forEach(bathDates::add);
 
         walkInOrderRepository.findByMemberIdAndPetNameAndPaidTrue(personId, petName).stream()
-                .filter(w -> excludeId == null || !w.getId().equals(excludeId))
+                .filter(w -> !w.getId().equals(excludeWalkInId))
                 .filter(w -> w.getCreatedAt() != null && !w.getCreatedAt().toLocalDate().isAfter(asOfDate))
                 .filter(this::hasBath)
                 .map(w -> w.getCreatedAt().toLocalDate())
@@ -127,7 +149,7 @@ public class CatRewashDiscountService {
      * （跟優惠資格共用同一套查詢，只是不用排除某一筆特定紀錄，以今天為基準）。
      */
     public Optional<LocalDate> findLastBathDate(Long userId, String petName) {
-        return findLastBathDate(userId, petName, null, LocalDate.now());
+        return findLastBathDate(userId, petName, null, null, LocalDate.now());
     }
 
     /**

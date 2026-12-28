@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -58,7 +59,6 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         Rule sensitive = new Rule(sensitivePer10Min, Duration.ofMinutes(10));
         this.rules = Map.of(
                 "/auth/login/submit", sensitive,
-                "/auth/register/submit", sensitive,
                 "/api/line/bind", sensitive,
                 "/api/line/member-lookup", sensitive,
                 "/api/line/claim-by-phone", sensitive,
@@ -71,7 +71,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         if (!enabled || !"POST".equals(request.getMethod())) {
             return true;
         }
-        String path = request.getRequestURI();
+        // 用解碼、去掉 ;參數 後的路徑比對，否則改寫網址（例如 %6Cogin）就能繞過
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         Rule rule = rules.get(path);
         if (rule == null) {
             return true;

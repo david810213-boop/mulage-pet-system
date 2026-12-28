@@ -105,7 +105,8 @@ public class LineAuthController {
         // LIFF 以 Bearer 呼叫 API 不需要 CSRF token；但這裡同時寫入 Cookie，
         // 若之後轉到網頁版沿用 Cookie 登入，寫入請求仍要帶 token（見 CsrfInterceptor）
         String csrfToken = UUID.randomUUID().toString();
-        String token = jwtUtils.generateToken(user.getUsername(), user.getRole().name(), "LINE", csrfToken);
+        String token = jwtUtils.generateToken(user.getUsername(), user.getRole().name(), "LINE", csrfToken,
+                user.getSessionVersion());
 
         operationLogService.log(user, "AUTH", isNewMember ? "LINE_REGISTER" : "LINE_LOGIN",
                 user.getUsername(), null);

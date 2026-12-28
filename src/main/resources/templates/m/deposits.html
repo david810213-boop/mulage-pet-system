@@ -11,6 +11,7 @@
     <div style="font-size:18px">訂金核帳</div>
     <div class="sub" th:text="${payments.size()} + ' 筆待核帳・' + ${awaiting.size()} + ' 筆待付訂金・' + ${refunds.size()} + ' 筆待退款'">1 筆待核帳</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -181,6 +182,7 @@
     });
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>
