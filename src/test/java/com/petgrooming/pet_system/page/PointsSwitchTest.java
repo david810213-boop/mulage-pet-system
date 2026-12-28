@@ -178,7 +178,7 @@ class PointsSwitchTest extends IntegrationTestBase {
         User admin = testData.admin();
         User member = testData.customer();
         Long orderId = walkIn(admin, null, member, testData.dog(member).getName()).getId();
-        Long productId = retailProductService.create("積分開關商品" + UUID.randomUUID().toString().substring(0, 6),
+        Long productId = retailProductService.create("開關測試商品" + UUID.randomUUID().toString().substring(0, 6),
                 300, 5, null, 0, null, null).getId();
         walkInOrderService.addRetailItem(orderId, productId, 1, admin.getUsername());
 
