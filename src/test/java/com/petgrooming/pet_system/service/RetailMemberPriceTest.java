@@ -87,6 +87,22 @@ class RetailMemberPriceTest extends IntegrationTestBase {
     }
 
     @Test
+    void villageTierPaysRegularPrice() {
+        RetailProduct product = product(450, 400);
+        User village = testData.customer();
+        walletRepository.save(Wallet.builder().user(village).balance(5200).cardTier(MemberCardTier.VILLAGE)
+                .cardActivatedAt(LocalDate.now()).build());
+        Appointment appointment = appointment(village);
+
+        appointmentItemService.addRetailItem(appointment.getId(), product.getId(), 1, "staff");
+
+        assertThat(appointmentItemRepository.findByAppointmentId(appointment.getId()))
+                .extracting(AppointmentItem::getPrice).containsExactly(450);
+        assertThat(walkInOrderService.addRetailItem(walkIn(village).getId(), product.getId(), 1, "staff")
+                .getTotalAmount()).isEqualTo(450);
+    }
+
+    @Test
     void memberPriceCannotExceedPriceAndCanBeClearedOrLowered() {
         RetailProduct product = product(450, 400);
 

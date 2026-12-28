@@ -67,11 +67,12 @@ class SignatureRecordTest extends IntegrationTestBase {
     }
 
     @Test
-    void staffAssistedBookingRecordsStaffAsOperator() {
-        SignatureRecord contract = only(book(true, staff));
-        assertThat(contract.getSignerName()).isEqualTo(customer.getName());
-        assertThat(contract.getOperatorUsername()).isEqualTo(staff.getUsername());
-        assertThat(contract.getOperatorName()).isEqualTo(staff.getName());
+    void staffAssistedBookingHasNoContractSignature() {
+        Long id = book(true, staff);
+        assertThat(signatureRecordService.findByOrder(SignatureRecord.ORDER_APPOINTMENT, id)).isEmpty();
+        Appointment appointment = appointmentRepository.findById(id).orElseThrow();
+        assertThat(appointment.getContractSignatureImage()).isNull();
+        assertThat(appointment.getContractAgreedAt()).isNull();
     }
 
     @Test

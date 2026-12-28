@@ -4,7 +4,6 @@ import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.exception.InventoryException;
 import com.petgrooming.pet_system.model.RetailProduct;
 import com.petgrooming.pet_system.model.User;
-import com.petgrooming.pet_system.model.Wallet;
 import com.petgrooming.pet_system.repository.RetailProductRepository;
 import com.petgrooming.pet_system.repository.WalletRepository;
 import jakarta.persistence.EntityManager;
@@ -152,12 +151,13 @@ public class RetailProductService {
         retailProductRepository.save(product);
     }
 
-    /** 這位顧客買這項商品是否適用會員價：商品有會員價，且顧客的會員卡在有效期內。 */
+    /** 商品有會員價、會員卡在有效期內，而且等級享有會員價（村民優惠方案沒有）才適用。 */
     public boolean memberPriceApplies(RetailProduct product, User customer) {
         if (product.getMemberPrice() == null || customer == null || customer.getId() == null) {
             return false;
         }
-        return walletRepository.findByUserId(customer.getId()).map(Wallet::isCardActive).orElse(false);
+        return walletRepository.findByUserId(customer.getId())
+                .map(w -> w.isCardActive() && w.getCardTier().isProductPrice()).orElse(false);
     }
 
     @Transactional
