@@ -12,6 +12,7 @@
           th:if="${successMsg}"
           th:text="${successMsg}"
         ></div>
+        <div class="alert alert-error" th:if="${errorMsg}" th:text="${errorMsg}"></div>
 
         <div class="action-bar">
           <h2>🐾 我的毛孩</h2>

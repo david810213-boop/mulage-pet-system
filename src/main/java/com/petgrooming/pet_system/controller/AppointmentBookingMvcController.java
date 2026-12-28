@@ -6,7 +6,6 @@ import com.petgrooming.pet_system.dto.AppointmentRequest;
 import com.petgrooming.pet_system.dto.AppointmentResponse;
 import com.petgrooming.pet_system.dto.GroomingItemResponse;
 import com.petgrooming.pet_system.dto.PetResponse;
-import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.UserRole;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
@@ -139,16 +138,19 @@ public class AppointmentBookingMvcController {
         }
 
         try {
-            AppointmentResponse res = appointmentService.book(req, bookingUsername, true, user.getUsername());
+            AppointmentResponse res = appointmentService.book(req, bookingUsername,
+                    user.isStaffOrAdmin(), user.getUsername());
             if (!bookingUsername.equals(user.getUsername())) {
                 operationLogService.logStaffBooking(user, res,
                         targetMemberName != null ? targetMemberName : res.getOwnerName(), "網頁版");
             } else {
                 operationLogService.log(user, "APPOINTMENT", "BOOK", "預約 " + res.getAppointmentCode(), res.getPetName());
             }
-            String status = res.getStatus() == AppointmentStatus.AWAITING_DEPOSIT
-                    ? "待顧客付訂金，訂金確認後才會通知顧客並同步 Google 日曆"
-                    : "已確認，已通知顧客（有綁定 LINE 時）並同步 Google 日曆";
+            String status = switch (res.getStatus()) {
+                case AWAITING_DEPOSIT -> "待顧客付訂金，訂金確認後才會通知顧客並同步 Google 日曆";
+                case PENDING_CONFIRM -> "等待店家確認";
+                default -> "已確認，已通知顧客（有綁定 LINE 時）並同步 Google 日曆";
+            };
             redirectAttributes.addFlashAttribute("successMsg",
                     (targetMemberName != null ? "已為 " + targetMemberName + " 建立預約，" : "預約成功，") + status);
             return "redirect:/appointments";

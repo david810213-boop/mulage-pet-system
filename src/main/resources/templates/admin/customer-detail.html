@@ -360,13 +360,11 @@
                 type="button"
                 id="mergeConfirmBtn"
                 class="btn"
-                disabled
                 style="
                   margin-top: 10px;
                   background: #e65100;
                   color: #fff;
                   opacity: 0.5;
-                  cursor: not-allowed;
                 "
               >
                 合併到這個帳號
@@ -1512,16 +1510,18 @@
           if (!res.ok) {
             body.innerHTML =
               '<div class="cd-detail-error">載入明細失敗：' +
-              (typeof data === "string"
-                ? data
-                : (data && data.message) || res.status) +
+              escapeHtml(
+                typeof data === "string"
+                  ? data
+                  : (data && data.message) || res.status,
+              ) +
               "</div>";
             return;
           }
           if (sourceType === "WALKIN") {
-            renderWalkInDetail(data);
+            renderWalkInDetail(escapeStrings(data));
           } else {
-            renderAppointmentDetail(data);
+            renderAppointmentDetail(escapeStrings(data));
           }
           appendShampooSection(sourceType, recordId);
         } catch (e) {
@@ -1781,14 +1781,10 @@
               "（" +
               target.username +
               "）";
-            confirmBtn.disabled = false;
             confirmBtn.style.opacity = "1";
-            confirmBtn.style.cursor = "pointer";
           } else {
             selectedBox.textContent = "";
-            confirmBtn.disabled = true;
             confirmBtn.style.opacity = "0.5";
-            confirmBtn.style.cursor = "not-allowed";
           }
         }
 
@@ -1819,7 +1815,7 @@
                   suggestionsBox.style.display = "block";
                   return;
                 }
-                suggestionsBox.innerHTML = filtered
+                suggestionsBox.innerHTML = escapeStrings(filtered)
                   .map(function (u) {
                     return (
                       '<div class="merge-suggestion" data-username="' +
@@ -1836,9 +1832,7 @@
                       "</span>" +
                       (u.matchedPetNames
                         ? '<div style="font-size:12px;color:var(--brown-light);">毛孩：' +
-                          String(u.matchedPetNames).replace(/[&<>"']/g, function (ch) {
-                            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
-                          }) +
+                          u.matchedPetNames +
                           "</div>"
                         : "") +
                       "</div>"
@@ -1875,7 +1869,10 @@
         });
 
         confirmBtn.addEventListener("click", function () {
-          if (!selectedTarget) return;
+          if (!selectedTarget) {
+            FormReminder.show([{ el: searchBox, text: "請先搜尋並選擇要合併到哪個帳號" }]);
+            return;
+          }
           const useImportedPhone = useImportedPhoneChoice();
           const phoneLine =
             useImportedPhone === null

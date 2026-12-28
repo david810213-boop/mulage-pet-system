@@ -62,9 +62,9 @@ public class AccountMvcController {
             req.setNewPassword(newPassword);
             userService.changePassword(user.getUsername(), req);
             operationLogService.log(user, "AUTH", "CHANGE_PASSWORD", user.getUsername(), null);
+            // 改密碼會讓所有已發出的憑證失效，這台裝置換一個新的，不用重新登入
+            loginSessionWriter.start(response, userService.getUserEntityByUsername(user.getUsername()));
             if (replacingInitialPassword) {
-                // 目前的 token 標記了「只能改密碼」，換一個正常的，不用重新登入
-                loginSessionWriter.start(response, userService.getUserEntityByUsername(user.getUsername()));
                 ra.addFlashAttribute("successMsg", "密碼修改成功，可以開始使用系統");
                 return "redirect:/dashboard";
             }

@@ -58,6 +58,7 @@ public class AppointmentService {
     private final GroomingItemRepository groomingItemRepository; // 服務項目價格
     private final GoogleCalendarService googleCalendarService; // Google 日曆串接
     private final SlotCapacityService slotCapacityService; // 時段名額控管
+    private final DefaultSlotCapacityTemplateService slotTemplateService;
     private final ClosedDateService closedDateService; // 公休日設定
     private final PetConsumptionHistoryService petConsumptionHistoryService; // 僅限既有客戶項目判斷
     private final BookingDepositService bookingDepositService; // 預約訂金
@@ -105,6 +106,10 @@ public class AppointmentService {
         Pet pet = findOwnedPet(req.getPetId(), user);
         validateTimeSlot(req);
         if (!staffAssisted) {
+            // 名額是按時段格線計算的，格線以外的時間會繞過額滿與物種限制
+            if (!slotTemplateService.generateStandardSlotTimes().contains(req.getStartTime())) {
+                throw new AppointmentException("請從畫面上的時段選擇預約時間");
+            }
             requireGapForLargeCoatedDog(user, pet, req.getDate(), req.getStartTime());
         }
         User operator = operatorUsername.equals(username) ? user
@@ -130,6 +135,10 @@ public class AppointmentService {
 
         Appointment appointment = newAppointment(req, user, pet, items, signature, assessment, staffAssisted);
         appointment.setContractVersion(contractVersion);
+        if (staffAssisted && !operator.getId().equals(user.getId())) {
+            appointment.setBookedByStaff(operator);
+        }
+        appointment.setBookedAt(LocalDateTime.now());
         Appointment saved = appointmentRepository.save(appointment);
         if (contractRequired) {
             signatureRecordService.recordContract(saved, operator);
@@ -234,6 +243,9 @@ public class AppointmentService {
         String signature = signatureData == null ? "" : signatureData.trim();
         if (!signature.startsWith("data:image") || signature.length() < StoreRules.MIN_SIGNATURE_LENGTH) {
             throw new AppointmentException("請詳閱定型化契約，並在簽名板上親筆簽名後再送出預約");
+        }
+        if (signature.length() > StoreRules.MAX_SIGNATURE_LENGTH) {
+            throw new AppointmentException("簽名圖片太大，請清除後重新簽名");
         }
         return signature;
     }
@@ -356,6 +368,8 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse cancel(Long appointmentId, CancelAppointmentRequest req, String username) {
+        // 先鎖住這筆預約，同時送出兩次取消時依序執行，名額與扣款不會重複處理
+        appointmentRepository.lockPaidById(appointmentId);
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new AppointmentException(ErrorCode.NOT_FOUND, "找不到該預約"));
 
@@ -371,6 +385,10 @@ public class AppointmentService {
 
         if (appointment.isCancelled()) {
             throw new AppointmentException("此預約已經是取消狀態");
+        }
+        if (!isStaffOrAdmin && (appointment.getStatus() == AppointmentStatus.IN_PROGRESS
+                || appointment.getStatus() == AppointmentStatus.COMPLETED)) {
+            throw new AppointmentException("服務已經開始，無法自行取消，請洽店員協助");
         }
 
         // 已結帳的預約需先走退款流程，暫不開放直接取消，避免金流/績效資料不一致

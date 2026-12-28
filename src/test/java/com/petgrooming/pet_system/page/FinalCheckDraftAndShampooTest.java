@@ -5,10 +5,12 @@ import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.model.Appointment;
+import com.petgrooming.pet_system.model.AppointmentItem;
 import com.petgrooming.pet_system.model.FinalCheckDraft;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.model.WalkInOrder;
+import com.petgrooming.pet_system.repository.AppointmentItemRepository;
 import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.repository.FinalCheckDraftRepository;
 import com.petgrooming.pet_system.repository.GroomingItemRepository;
@@ -35,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -48,6 +51,7 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
     @Autowired private JwtUtils jwtUtils;
     @Autowired private TestData testData;
     @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private AppointmentItemRepository appointmentItemRepository;
     @Autowired private WalkInOrderRepository walkInOrderRepository;
     @Autowired private FinalCheckDraftRepository draftRepository;
     @Autowired private GroomingItemRepository groomingItemRepository;
@@ -126,7 +130,7 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         // 再保存一次、沒在員工備忘按儲存（不送配方欄位）不會把配方清掉
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check/draft"))
                         .param("note", "毛有點打結，已梳開"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(redirectedUrl("/m/"));
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/appointments/" + current.getId() + "/final-check"))
                         .param("note", "毛有點打結，已梳開")
@@ -172,6 +176,61 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
         assertThat(draftRepository.findByOrderTypeAndOrderId(FinalCheckDraft.APPOINTMENT, current.getId())).isEmpty();
     }
 
+    /** 有做調理的預約單：沒填員工備忘不能先保存、也不能送出核對，填過一次之後就不用再填。 */
+    @Test
+    void appointmentWithCareItemNeedsFormula() throws Exception {
+        User staff = testData.staff();
+        User customer = testData.customer();
+        for (String prefix : List.of("/appointments/", "/m/appointments/")) {
+            Appointment a = appointment(customer, testData.dog(customer).getName());
+            String url = prefix + a.getId() + "/final-check";
+            assertThat(html(staff, url)).contains("data-required=\"false\"");
+            appointmentItemRepository.save(AppointmentItem.builder().appointment(a)
+                    .itemName("小型犬-短毛-基礎定制調理（加購）").price(300)
+                    .performanceCategory(PerformanceCategory.OTHER).build());
+            assertThat(html(staff, url)).contains("data-required=\"true\"");
+
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url + "/draft")).param("note", "耳朵乾淨"));
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url + "/draft")).param("note", "耳朵乾淨")
+                    .param("shampooFormula", "  "));
+            assertThat(draftRepository.findByOrderTypeAndOrderId(FinalCheckDraft.APPOINTMENT, a.getId())).isEmpty();
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url)).param("note", "耳朵乾淨")
+                    .param("signatureData", TestData.SIGNATURE));
+            assertThat(appointmentRepository.findById(a.getId()).orElseThrow().isFinalCheckDone()).isFalse();
+
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url + "/draft")).param("note", "耳朵乾淨")
+                    .param("shampooFormula", "燕麥 1:5"));
+            assertThat(draftRepository.findByOrderTypeAndOrderId(FinalCheckDraft.APPOINTMENT, a.getId())).isPresent();
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url)).param("note", "耳朵乾淨")
+                    .param("signatureData", TestData.SIGNATURE));
+            Appointment done = appointmentRepository.findById(a.getId()).orElseThrow();
+            assertThat(done.isFinalCheckDone()).isTrue();
+            assertThat(done.getShampooFormula()).isEqualTo("燕麥 1:5");
+        }
+    }
+
+    @Test
+    void walkInWithCareItemNeedsFormula() throws Exception {
+        User staff = testData.staff();
+        for (String prefix : List.of("/admin/walk-in-orders/", "/m/walk-in/")) {
+            WalkInOrder order = walkIn(staff, testData.customer());
+            order.getItems().get(0).setPerformanceCategory(PerformanceCategory.HC);
+            walkInOrderRepository.save(order);
+            String url = prefix + order.getId() + "/final-check";
+            assertThat(html(staff, url)).contains("data-required=\"true\"");
+
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url + "/draft")).param("note", "指甲已修短"));
+            assertThat(draftRepository.findByOrderTypeAndOrderId(FinalCheckDraft.WALK_IN, order.getId())).isEmpty();
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url)).param("note", "指甲已修短")
+                    .param("signatureData", TestData.SIGNATURE));
+            assertThat(walkInOrderRepository.findById(order.getId()).orElseThrow().isFinalCheckDone()).isFalse();
+
+            mvc.perform(WebLogin.as(jwtUtils, staff, post(url)).param("note", "指甲已修短")
+                    .param("shampooFormula", "護毛 1:10").param("signatureData", TestData.SIGNATURE));
+            assertThat(walkInOrderRepository.findById(order.getId()).orElseThrow().isFinalCheckDone()).isTrue();
+        }
+    }
+
     @Test
     void walkInCheckPagesRenderAndDraftWorks() throws Exception {
         User staff = testData.staff();
@@ -185,11 +244,32 @@ class FinalCheckDraftAndShampooTest extends IntegrationTestBase {
 
         mvc.perform(WebLogin.as(jwtUtils, staff, post("/m/walk-in/" + order.getId() + "/final-check/draft"))
                         .param("note", "指甲已修短"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(redirectedUrl("/m/"));
+        // 回到今日頁後，這張單在「進行中的現場單」點得到
+        assertThat(html(staff, "/m/")).contains("/m/walk-in/" + order.getId());
 
         assertThat(html(staff, "/admin/walk-in-orders/" + order.getId() + "/final-check")).contains("指甲已修短");
         assertThat(html(staff, "/m/walk-in/" + order.getId())).contains("核對單已保存");
         assertThat(html(staff, "/admin/walk-in-orders")).contains("簽名結帳（已保存）");
+    }
+
+    /** 必填沒填時由共用提醒處理；送出鈕不能停用，停用的按鈕按了不會有任何反應。 */
+    @Test
+    void checkAndCheckoutPagesRemindInsteadOfDisablingTheButton() throws Exception {
+        User staff = testData.staff();
+        WalkInOrder order = walkIn(staff, testData.customer());
+        Appointment a = appointment(testData.customer(), "毛孩");
+        for (String url : List.of("/m/walk-in/" + order.getId() + "/final-check",
+                "/admin/walk-in-orders/" + order.getId() + "/final-check",
+                "/appointments/" + a.getId() + "/final-check")) {
+            assertThat(html(staff, url)).contains("/js/required-reminder.js").contains("FormReminder.extra")
+                    .doesNotContain("id=\"checkSubmit\" disabled").doesNotContain("submitBtn.disabled");
+        }
+
+        order.setFinalCheckDone(true);
+        walkInOrderRepository.save(order);
+        assertThat(html(staff, "/m/walk-in/" + order.getId() + "/checkout"))
+                .contains("/js/required-reminder.js").contains("required data-label=\"付款方式\"");
     }
 
     @Test

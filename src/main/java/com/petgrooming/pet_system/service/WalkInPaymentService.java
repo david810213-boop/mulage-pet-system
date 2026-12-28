@@ -13,6 +13,7 @@ import com.petgrooming.pet_system.model.WalkInOrderItem;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.repository.GroomingItemRepository;
 import com.petgrooming.pet_system.repository.PerformanceRecordRepository;
+import com.petgrooming.pet_system.repository.PetRepository;
 import com.petgrooming.pet_system.repository.UserRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.service.discount.CheckoutAmount;
@@ -47,6 +48,8 @@ public class WalkInPaymentService {
     private final RetailSalesService retailSalesService; // 結帳時記下零售成本與團體提撥比例
     private final DiscountCalculator discountCalculator; // 首次體驗／回洗優惠與會員折扣擇優
     private final GroomingItemRepository groomingItemRepository;
+    private final PetConsumptionHistoryService petConsumptionHistoryService; // 結帳時記下是不是初體驗
+    private final PetRepository petRepository;
 
     // ── 結帳 ─────────────────────────────────────────────────────────────
     // 選現金/信用卡/LinePay：純標記已付款（金流在店家手上完成，系統只留紀錄）。
@@ -82,6 +85,8 @@ public class WalkInPaymentService {
             throw new PaymentException("請先完成「結束服務」與「核對」後才能結帳");
         }
         PriceBounds.requireQuoted(order.getItems());
+
+        recordFirstVisit(order, hasServiceItems);
 
         // 結帳成功才真的扣零售商品庫存（不管付款方式是不是匯款待對帳，
         // 因為顧客結完帳當下商品就會實際帶走，不是等匯款核對完成才拿走）。
@@ -148,6 +153,18 @@ public class WalkInPaymentService {
         WalkInOrderResponse res = WalkInOrderResponse.from(saved);
         populateDiscountInfo(res, saved);
         return res;
+    }
+
+    /** 記下是不是初體驗；純零售、沒綁會員、名字對不到會員名下的毛孩時判斷不了，留空。 */
+    private void recordFirstVisit(WalkInOrder order, boolean hasServiceItems) {
+        User member = order.getMember();
+        boolean knownPet = hasServiceItems && member != null
+                && petRepository.findByOwnerUsernameAndName(member.getUsername(), order.getPetName()).isPresent();
+        order.setFirstVisit(null);
+        if (knownPet) {
+            order.setFirstVisit(!petConsumptionHistoryService.hasPriorPaidService(
+                    member.getId(), order.getPetName(), order.getId()));
+        }
     }
 
     // ── 確認匯款收款：店員核對銀行入帳後，現場單才正式轉為已完成 ─────────
@@ -273,9 +290,7 @@ public class WalkInPaymentService {
     // 邏輯比照 AppointmentDetailService.getAppointmentDetail()：只有已結帳的單才反推得出「實際」套用哪一種，
     // 未結帳（尚未決定付款方式）則只標示符合的優惠（promotion），不填 appliedDiscountType。
     void populateDiscountInfo(WalkInOrderResponse res, WalkInOrder order) {
-        EligibleOffers offers = order.isPaid()
-                ? discountCalculator.eligibleOffers(order, order.getTailRounding() != null)
-                : discountCalculator.eligibleOffers(order);
+        EligibleOffers offers = order.isPaid() ? offersAtCheckout(order) : discountCalculator.eligibleOffers(order);
         boolean paidByWallet = order.isPaid()
                 && order.getPaymentMethod() == PaymentMethod.WALLET;
         double memberDiscountRate = paidByWallet
@@ -298,6 +313,13 @@ public class WalkInPaymentService {
                 line.setAppliedDiscountLabel(applied.get(i).label());
             }
         }
+    }
+
+    /** 結帳時照原價收的單就是沒有套用促銷，不能因為之後資料或規則改變而標成有優惠。 */
+    private EligibleOffers offersAtCheckout(WalkInOrder order) {
+        boolean fullPrice = order.getChargedAmount() != null && order.getChargedAmount() >= order.getTotalAmount();
+        return fullPrice ? EligibleOffers.NONE
+                : discountCalculator.eligibleOffers(order, order.getTailRounding() != null);
     }
 
     // ── 員工手機版現場單結帳頁的金額預覽 ────────────────

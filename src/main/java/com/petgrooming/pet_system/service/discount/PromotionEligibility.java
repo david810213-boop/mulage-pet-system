@@ -46,18 +46,28 @@ public class PromotionEligibility {
     private final PetRepository petRepository;
 
     public List<DiscountRule> forAppointment(Appointment a) {
-        Visit visit = new Visit(a.getUser(), a.getPetName(), petType(a), a.getDate(), a.getId());
+        Visit visit = new Visit(a.getUser(), a.getPetName(), petType(a), a.getDate(), a.getId(), null,
+                Boolean.FALSE.equals(a.getDogFirstVisitDiscount()));
         return eligible(visit, () -> servicesOf(a));
     }
 
     public List<DiscountRule> forWalkIn(WalkInOrder order) {
         LocalDate date = order.getCreatedAt() != null ? order.getCreatedAt().toLocalDate() : LocalDate.now();
-        Visit visit = new Visit(order.getMember(), order.getPetName(), petType(order), date, order.getId());
+        Visit visit = new Visit(order.getMember(), order.getPetName(), petType(order), date, null, order.getId(),
+                Boolean.FALSE.equals(order.getDogFirstVisitDiscount()));
         return eligible(visit, () -> servicesOf(order));
     }
 
-    /** @param recordId 這筆預約或現場單的 id，查消費紀錄時要排除自己 */
-    private record Visit(User member, String petName, PetType petType, LocalDate date, Long recordId) {
+    /**
+     * 這筆預約或現場單的 id 分開放（另一個是 null）：查消費紀錄時要排除自己，兩張表的編號會重複。
+     * dogFirstVisitOff：狗狗首次體驗暫停期間結帳的舊單，重算明細時不能標成有這個優惠（見 ADR 0027）。
+     */
+    private record Visit(User member, String petName, PetType petType, LocalDate date, Long appointmentId,
+                         Long walkInId, boolean dogFirstVisitOff) {
+
+        Long recordId() {
+            return appointmentId != null ? appointmentId : walkInId;
+        }
     }
 
     private List<DiscountRule> eligible(Visit visit, Supplier<List<GroomingItem>> services) {
@@ -71,10 +81,12 @@ public class PromotionEligibility {
     private boolean isEligible(DiscountRule rule, Visit visit, Supplier<List<GroomingItem>> services) {
         return switch (rule.getType()) {
             case CAMPAIGN -> true;
-            case FIRST_VISIT -> visit.member() != null && !petConsumptionHistoryService.hasPriorPaidService(
+            case FIRST_VISIT -> visit.member() != null && !(visit.dogFirstVisitOff() && visit.petType() == PetType.DOG)
+                    && !petConsumptionHistoryService.hasPriorPaidService(
                     visit.member().getId(), visit.petName(), visit.recordId());
             case REWASH -> visit.member() != null && catRewashDiscountService.isWithinWindow(rule.getWindowDays(),
-                    visit.member().getId(), visit.petName(), visit.recordId(), visit.date());
+                    visit.member().getId(), visit.petName(), visit.appointmentId(), visit.walkInId(),
+                    visit.date());
             case MULTI_CAT -> visit.member() != null && counts(rule, services.get())
                     && petsOnSameDay(rule, visit).size() >= rule.getMinPets();
             default -> false;

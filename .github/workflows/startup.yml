@@ -39,10 +39,10 @@ jobs:
         SELECT COUNT(*) FROM grooming_items
         WHERE is_deleted = 0 AND item_code NOT IN ('CHECKIN', 'CHECKOUT', 'COMPLETE')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -61,6 +61,10 @@ jobs:
         run: |
           SERVER_PORT=8081 nohup java -jar ../previous/target/pet-system-*.jar > previous.log 2>&1 &
           bash .github/scripts/wait-healthy.sh 8081 previous.log
+          # 正式站目前暫停狗狗首次 9 折，升級後要維持暫停；上一版已經沒有這個開關時略過
+          mysql -h 127.0.0.1 -uroot -proot petdb -e "
+            INSERT INTO dog_first_visit_discount_settings (enabled, updated_at, updated_by)
+            VALUES (0, '2026-12-26 20:00:00', 'startup-check')" || echo "上一版沒有狗狗首次優惠的開關"
       - name: 啟動新版
         run: |
           # 萬用字元要照 Railway 的寫法：target 裡多一個 jar 就會啟動到別的檔案
@@ -71,11 +75,11 @@ jobs:
           grep -i '^location:' redirect.txt || { echo "::error::未登入開後台頁沒有轉址"; cat redirect.txt; exit 1; }
           grep -qi '^location: /' redirect.txt || { echo "::error::轉址帶了網域，表單送出後會被 CSP 擋下"; exit 1; }
           # 轉址不能附加 ;jsessionid：網址列會露出工作階段代碼，後台側欄也判斷不出目前頁面
-          curl -sS -o /dev/null -D flash.txt -H 'X-Forwarded-Proto: https' \
-            --data-urlencode 'username=startup-check@example.com' --data-urlencode 'password=startup-check-1' \
-            --data-urlencode 'name=啟動檢查' http://127.0.0.1:8082/auth/register/submit
-          grep -qi '^location: /auth/login' flash.txt || { echo "::error::註冊後沒有轉回登入頁"; cat flash.txt; exit 1; }
-          if grep -i '^location:' flash.txt | grep -qi 'jsessionid'; then echo "::error::轉址網址附加了 ;jsessionid"; cat flash.txt; exit 1; fi
+          curl -sS -o /dev/null -D login.txt -H 'X-Forwarded-Proto: https' \
+            --data-urlencode 'username=startup-check@example.com' --data-urlencode 'password=wrong-password' \
+            http://127.0.0.1:8082/auth/login/submit
+          grep -qi '^location: /auth/login' login.txt || { echo "::error::登入失敗後沒有轉回登入頁"; cat login.txt; exit 1; }
+          if grep -i '^location:' login.txt | grep -qi 'jsessionid'; then echo "::error::轉址網址附加了 ;jsessionid"; cat login.txt; exit 1; fi
           # 既有店家升級後，公開的店家設定要是原本的內容
           bash .github/scripts/wait-migrated.sh current.log
           curl -fsS http://127.0.0.1:8082/liff/store-config.js | tee existing.js
@@ -93,6 +97,11 @@ jobs:
           offers=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM discount_rule')
           groom=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne 'SELECT COUNT(*) FROM grooming_items WHERE full_groom')
           if [ "$offers" != 4 ] || [ "$groom" = 0 ]; then echo "::error::既有店家的優惠不對（優惠 $offers 種，大美容 $groom 項）"; exit 1; fi
+          paused=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'petdb' AND table_name = 'dog_first_visit_discount_settings'")
+          last=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne "SELECT IFNULL(end_date, '') FROM discount_rule WHERE type = 'FIRST_VISIT' AND pet_type = 'DOG'")
+          if [ "$paused" = 1 ] && [ "$last" != 2026-12-26 ]; then echo "::error::狗狗首次優惠原本暫停，升級後變成提供中（結束日期：$last）"; exit 1; fi
+          village=$(mysql -h 127.0.0.1 -uroot -proot petdb -Ne "SELECT member_price + 0 FROM member_tier_config WHERE code = 'VILLAGE'")
+          if [ "$village" != 0 ]; then echo "::error::村民優惠方案不應該有商品會員價"; exit 1; fi
           # 顧客簽的契約要跟升級前逐字相同
           curl -fsS http://127.0.0.1:8081/liff/contract-body.html > contract-before.html
           curl -fsS http://127.0.0.1:8082/liff/contract-body.html > contract-after.html

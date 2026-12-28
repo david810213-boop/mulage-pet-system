@@ -209,7 +209,7 @@ public class AdminMvcController {
         return STAFF_SECTION;
     }
 
-    /** 設為管理員／取消管理員（員工要登出再登入才會套用新權限）。 */
+    /** 設為管理員／取消管理員，立即生效。 */
     @PostMapping("/staff/{id}/admin")
     public String setStaffAdmin(@PathVariable Long id, @RequestParam boolean admin,
                                 HttpServletRequest request, RedirectAttributes redirectAttributes,
@@ -218,7 +218,7 @@ public class AdminMvcController {
         try {
             userService.setStaffAdmin(id, admin, user);
             redirectAttributes.addFlashAttribute("successMsg",
-                    (admin ? "已設為管理員" : "已取消管理員") + "，請對方登出再重新登入才會套用");
+                    admin ? "已設為管理員" : "已取消管理員");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("errorMsg", e.getMessage());
         }

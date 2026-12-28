@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.repository;
 
+import com.petgrooming.pet_system.enums.PerformanceCategory;
 import com.petgrooming.pet_system.model.PerformanceRecord;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -7,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -38,4 +40,7 @@ public interface PerformanceRecordRepository extends JpaRepository<PerformanceRe
 
     // 判斷某筆紀錄是否已經被拆分過（是否已有以它為來源的拆分紀錄）
     boolean existsBySplitFromRecordId(Long id);
+
+    // 員工 KPI：這些預約由誰接進（開始服務的人）
+    List<PerformanceRecord> findByAppointmentIdInAndCategory(Collection<Long> appointmentIds, PerformanceCategory category);
 }

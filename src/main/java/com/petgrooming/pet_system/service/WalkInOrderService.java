@@ -1,5 +1,6 @@
 package com.petgrooming.pet_system.service;
 
+import com.petgrooming.pet_system.config.StoreRules;
 import com.petgrooming.pet_system.dto.*;
 import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
@@ -193,6 +194,9 @@ public class WalkInOrderService {
         if (line.getQuantity() <= 0) {
             return;
         }
+        if (line.getQuantity() > StoreRules.MAX_RETAIL_QUANTITY) {
+            throw new PaymentException("零售商品一次最多 " + StoreRules.MAX_RETAIL_QUANTITY + " 件");
+        }
         var product = retailProductService.getById(line.getRetailProductId());
         for (int i = 0; i < line.getQuantity(); i++) {
             order.addItem(buildRetailOrderItem(product, order.getMember()));
@@ -207,6 +211,9 @@ public class WalkInOrderService {
     @Transactional
     public WalkInOrderResponse addRetailItem(Long orderId, Long retailProductId, int quantity, String username) {
         if (quantity <= 0) throw new PaymentException("加購數量必須大於 0");
+        if (quantity > StoreRules.MAX_RETAIL_QUANTITY) {
+            throw new PaymentException("一次最多加購 " + StoreRules.MAX_RETAIL_QUANTITY + " 件");
+        }
 
         WalkInOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new PaymentException(ErrorCode.NOT_FOUND, "找不到現場單 #" + orderId));
@@ -456,6 +463,10 @@ public class WalkInOrderService {
             throw new PaymentException("這是最後一筆項目，無法移除；如果整張單都要取消，請改用退款流程");
         }
 
+        if (item.isPointsAwarded()) {
+            performanceService.removeItemRecords(performanceService.recordsOfWalkIn(orderId),
+                    item.getPerformanceCategory(), "現場單 #" + orderId + " - " + item.getItemName());
+        }
         order.setTotalAmount(order.getTotalAmount() - item.getPrice());
         order.getItems().remove(item); // orphanRemoval = true，從集合移除就會自動連帶刪除
         WalkInOrder saved = orderRepository.save(order);

@@ -2,6 +2,7 @@ package com.petgrooming.pet_system.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ public class AppointmentRequest {
     @Schema(description = "結束時間", example = "14:00")
     private LocalTime endTime;
     @Schema(description = "選擇的服務項目代碼；初次預約可不選，由店家到店評估")
+    @Size(max = 50, message = "選擇的服務項目太多")
     private List<String> selectedItems;
 
     @Schema(description = "負責美容的員工 id（選填，由店家後台指派；結帳後自動計算績效用）")

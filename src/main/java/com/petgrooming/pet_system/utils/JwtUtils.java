@@ -20,19 +20,19 @@ import java.util.Map;
 @Component
 public class JwtUtils {
 
-    // 密鑰改由環境變數 JWT_SECRET 提供（正式環境務必自行設定，不可沿用預設值）。
-    // 保留一個明顯標記為「不安全」的預設值只是讓本機第一次啟動不會直接掛掉，
-    // 正式環境如果沒設定 JWT_SECRET，啟動時會印出警告提醒。
-    @Value("${JWT_SECRET:INSECURE_DEFAULT_DO_NOT_USE_IN_PRODUCTION_please_set_JWT_SECRET_env_var}")
+    // 不放預設值：程式碼是公開的，寫死的密鑰等於任何人都能偽造管理員登入
+    @Value("${JWT_SECRET:}")
     private String secretString;
 
     private Key key;
 
     @PostConstruct
     public void init() {
-        if (secretString.startsWith("INSECURE_DEFAULT")) {
-            log.warn("尚未設定環境變數 JWT_SECRET，目前使用不安全的預設密鑰！" +
-                    "正式環境請務必設定一組隨機產生、至少 32 字元的 JWT_SECRET，否則任何人都能偽造登入憑證。");
+        if (secretString.isBlank()) {
+            log.warn("尚未設定環境變數 JWT_SECRET，這次啟動使用隨機密鑰，重新啟動後所有人都要重新登入。"
+                    + "正式環境請設定一組隨機產生、至少 32 字元的 JWT_SECRET。");
+            this.key = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+            return;
         }
         this.key = Keys.hmacShaKeyFor(secretString.getBytes(StandardCharsets.UTF_8));
     }
@@ -73,7 +73,13 @@ public class JwtUtils {
      * 顧客端登入，維持現有兩個 overload 呼叫端完全不用改）。
      */
     public String generateToken(String username, String role, String source, String csrfToken) {
+        return generateToken(username, role, source, csrfToken, 0);
+    }
+
+    /** sessionVersion 為帳號目前的登入憑證版本，之後版本改變這個 token 就失效。 */
+    public String generateToken(String username, String role, String source, String csrfToken, int sessionVersion) {
         Map<String, Object> claims = new HashMap<>();
+        claims.put(SESSION_VERSION_CLAIM, sessionVersion);
         claims.put("role", role); // 把角色權限塞進 Payload
         claims.put("source", source);
         if (csrfToken != null) {
@@ -92,9 +98,19 @@ public class JwtUtils {
     /** JWT 裡標記「必須先改密碼」的欄位名稱。 */
     public static final String PASSWORD_CHANGE_CLAIM = "pwc";
 
+    private static final String SESSION_VERSION_CLAIM = "sv";
+
+    /** 加上版本欄位之前發出的 token 沒有這個欄位，視為 0（帳號的初始版本）。 */
+    public static int sessionVersionOf(Claims claims) {
+        Integer version = claims.get(SESSION_VERSION_CLAIM, Integer.class);
+        return version == null ? 0 : version;
+    }
+
     /** 員工網頁登入用；passwordChangeRequired 為 true 時，這個 token 只能用來改密碼（見 PasswordChangeInterceptor）。 */
-    public String generateStaffToken(String username, String role, String csrfToken, boolean passwordChangeRequired) {
+    public String generateStaffToken(String username, String role, String csrfToken, boolean passwordChangeRequired,
+                                     int sessionVersion) {
         Map<String, Object> claims = new HashMap<>();
+        claims.put(SESSION_VERSION_CLAIM, sessionVersion);
         claims.put("role", role);
         claims.put("source", "WEB");
         claims.put("csrf", csrfToken);

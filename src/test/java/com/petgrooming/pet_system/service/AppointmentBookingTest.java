@@ -6,7 +6,9 @@ import com.petgrooming.pet_system.dto.PetResponse;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AppointmentException;
+import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.User;
+import com.petgrooming.pet_system.repository.AppointmentRepository;
 import com.petgrooming.pet_system.support.IntegrationTestBase;
 import com.petgrooming.pet_system.support.TestData;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,9 @@ class AppointmentBookingTest extends IntegrationTestBase {
 
     @Autowired
     private AppointmentService appointmentService;
+
+    @Autowired
+    private AppointmentRepository appointmentRepository;
 
     @Autowired
     private SlotCapacityService slotCapacityService;
@@ -208,6 +213,39 @@ class AppointmentBookingTest extends IntegrationTestBase {
         assertThat(slotCapacityService.bookedCount(date, NOON)).isZero();
         assertThatThrownBy(() -> appointmentService.cancel(booked.getId(), null, customer.getUsername()))
                 .isInstanceOf(AppointmentException.class);
+    }
+
+    @Test
+    void customerCannotCancelOnceServiceStarted() {
+        User customer = testData.customer();
+        AppointmentResponse booked = appointmentService.book(
+                bookingRequest(testData.dog(customer).getId(), testData.openFutureDate(), NOON), customer.getUsername());
+        Appointment started = appointmentRepository.findById(booked.getId()).orElseThrow();
+        started.setStatus(AppointmentStatus.IN_PROGRESS);
+        appointmentRepository.save(started);
+
+        assertThatThrownBy(() -> appointmentService.cancel(booked.getId(), null, customer.getUsername()))
+                .isInstanceOf(AppointmentException.class)
+                .hasMessageContaining("服務已經開始");
+    }
+
+    @Test
+    void customerCannotBookTimesOutsideTheSlotGrid() {
+        User customer = testData.customer();
+        PetResponse dog = testData.dog(customer);
+
+        assertThatThrownBy(() -> appointmentService.book(
+                bookingRequest(dog.getId(), testData.openFutureDate(), LocalTime.of(12, 1)), customer.getUsername()))
+                .hasMessageContaining("畫面上的時段");
+    }
+
+    @Test
+    void oversizedSignatureIsRejected() {
+        User customer = testData.customer();
+        AppointmentRequest req = bookingRequest(testData.dog(customer).getId(), testData.openFutureDate(), NOON);
+        req.setContractSignatureData("data:image/png;base64," + "A".repeat(1_000_001));
+
+        assertThatThrownBy(() -> appointmentService.book(req, customer.getUsername())).hasMessageContaining("太大");
     }
 
     @Test

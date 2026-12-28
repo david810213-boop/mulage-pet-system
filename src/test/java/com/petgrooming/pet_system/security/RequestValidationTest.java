@@ -101,6 +101,6 @@ class RequestValidationTest extends IntegrationTestBase {
     }
 
     private String bearer(UserRole role) {
-        return "Bearer " + jwtUtils.generateToken("validation-test-" + role.name().toLowerCase() + "@test.local", role.name());
+        return "Bearer " + jwtUtils.generateToken(testData.withRole(role).getUsername(), role.name());
     }
 }

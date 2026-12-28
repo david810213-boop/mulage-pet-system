@@ -12,10 +12,7 @@
       <div class="hero-date" th:text="${todayLabel}">9 月 25 日 週五</div>
       <h1 th:text="${greeting + '，' + (#strings.isEmpty(user.name) ? user.username : user.name)}">早安</h1>
     </div>
-    <a href="/m/topups" class="hero-icon" aria-label="儲值審核">
-      <svg class="i"><use href="#i-wallet"/></svg>
-      <span class="dot" th:if="${pendingTopupCount > 0}"></span>
-    </a>
+    <button th:replace="~{m/fragments/app :: operator}"></button>
   </div>
   <div class="stats four">
     <div class="stat">
@@ -179,6 +176,7 @@
     });
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

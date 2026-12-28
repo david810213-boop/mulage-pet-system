@@ -9,6 +9,7 @@
 <header class="topbar">
   <h1>預約</h1>
   <a href="/m/members?pick=book" class="icon-btn" aria-label="代客預約"><svg class="i"><use href="#i-plus"/></svg></a>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -60,6 +61,7 @@
 </main>
 
 <nav th:replace="~{m/fragments/app :: tabs('appointments')}"></nav>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>

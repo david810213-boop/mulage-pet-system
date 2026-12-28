@@ -229,7 +229,7 @@
                         style="display: inline; margin-left: 6px"
                         th:data-name="${s.name}"
                         th:data-to-admin="${s.role.name() != 'ADMIN'}"
-                        onsubmit="return confirm((this.dataset.toAdmin === 'true' ? '確定要把「' + this.dataset.name + '」設為管理員嗎？管理員可以管理員工、服務項目與財務報表。' : '確定要取消「' + this.dataset.name + '」的管理員權限嗎？') + '\n對方要登出再重新登入才會套用。');">
+                        onsubmit="return confirm((this.dataset.toAdmin === 'true' ? '確定要把「' + this.dataset.name + '」設為管理員嗎？管理員可以管理員工、服務項目與財務報表。' : '確定要取消「' + this.dataset.name + '」的管理員權限嗎？') + '\n會立即生效。');">
                     <input type="hidden" name="admin" th:value="${s.role.name() != 'ADMIN'}" />
                     <button type="submit" class="btn btn-outline" style="padding: 2px 8px; font-size: 11.5px; white-space: nowrap"
                             th:text="${s.role.name() == 'ADMIN'} ? '取消管理員' : '設為管理員'">設為管理員</button>
@@ -244,7 +244,7 @@
                   >
                     <input type="email" name="username" required placeholder="登入帳號 Email"
                            style="padding: 4px 8px; font-size: 13px; border: 1px solid var(--cream-300); border-radius: 4px; width: 150px" />
-                    <input type="text" name="password" required minlength="4" placeholder="密碼"
+                    <input type="text" name="password" required minlength="8" placeholder="密碼（至少 8 碼）"
                            style="padding: 4px 8px; font-size: 13px; border: 1px solid var(--cream-300); border-radius: 4px; width: 90px" />
                     <button type="submit" class="btn btn-outline" style="padding: 4px 10px; font-size: 12px; white-space: nowrap">轉正職</button>
                   </form>
@@ -260,7 +260,7 @@
                       type="text"
                       name="newPassword"
                       required
-                      minlength="4"
+                      minlength="8"
                       placeholder="輸入新密碼"
                       style="
                         padding: 4px 8px;

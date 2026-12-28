@@ -4,7 +4,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.PageRequest;
 import com.petgrooming.pet_system.dto.ChangePasswordRequest;
 import com.petgrooming.pet_system.dto.CreateStaffRequest;
-import com.petgrooming.pet_system.dto.RegisterRequest;
 import com.petgrooming.pet_system.dto.ResetPasswordRequest;
 import com.petgrooming.pet_system.dto.UpdateProfileRequest;
 import com.petgrooming.pet_system.dto.UserResponse;
@@ -21,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.AbstractMap;
@@ -39,12 +39,20 @@ public class UserService {
     /** 會員搜尋最多回傳的筆數。 */
     private static final int SEARCH_LIMIT = 20;
 
+    /** 員工與管理員密碼的最短長度。 */
+    static final int MIN_PASSWORD_LENGTH = 8;
+
+    private static final int MAX_PASSWORD_CHECKS = 5;
+    private static final Duration PASSWORD_CHECK_WINDOW = Duration.ofMinutes(10);
+    private static final int MAX_PHONE_CHANGES_PER_DAY = 10;
+
     /** 取代初始管理員密碼時的最短長度。 */
     private static final int MIN_ADMIN_PASSWORD_LENGTH = 12;
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PetRepository petRepository; // 會員搜尋支援寵物名
+    private final RateLimiter rateLimiter;
 
     // ── 登入暴力破解防護 ─────────────────────────
     // 連續密碼答錯達到這個次數，帳號鎖定一段時間，鎖定期間內即使密碼正確
@@ -123,21 +131,6 @@ public class UserService {
         return user.getAdminNote();
     }
 
-    // ── 3. 註冊（CUSTOMER）────────────────────────────────────────────────
-    public UserResponse register(RegisterRequest req) {
-        if (userRepository.existsByUsername(req.getUsername())) {
-            throw new MemberException("帳號已存在：" + req.getUsername());
-        }
-        User user = User.builder()
-                .username(req.getUsername())
-                .password(passwordEncoder.encode(req.getPassword()))
-                .name(req.getName())
-                .role(UserRole.CUSTOMER)
-                .isActive(true)
-                .build();
-        return UserResponse.from(userRepository.save(user));
-    }
-
     // ── 4. 查自己的資料（DTO）─────────────────────────────────────────────
     public UserResponse getMe(String username) {
         return userRepository.findByUsername(username)
@@ -159,6 +152,10 @@ public class UserService {
         String newPhone = MemberImportService.normalizePhone(req.getPhone());
         String oldPhone = MemberImportService.normalizePhone(user.getPhone());
         if (!newPhone.equals(oldPhone)) {
+            // 結果會透露這支電話是不是本店會員，不限次數的話可以拿來逐一查電話
+            if (!rateLimiter.tryAcquire("profile-phone|" + username, MAX_PHONE_CHANGES_PER_DAY, Duration.ofDays(1))) {
+                throw new MemberException(ErrorCode.TOO_MANY_REQUESTS, "今天修改電話的次數太多，請明天再試或聯繫店家");
+            }
             userRepository.findFirstByPhoneAndLineUserIdIsNullAndRoleOrderByIdAsc(newPhone, UserRole.CUSTOMER)
                     .filter(u -> !u.getId().equals(user.getId()))
                     .ifPresent(u -> {
@@ -341,6 +338,7 @@ public class UserService {
     }
 
     public UserResponse createStaff(CreateStaffRequest req) {
+        requirePasswordLength(req.getPassword());
         if (userRepository.existsByUsername(req.getUsername())) {
             throw new MemberException("帳號已存在：" + req.getUsername());
         }
@@ -407,9 +405,10 @@ public class UserService {
         if (!user.isPartTime()) {
             throw new MemberException("這位員工不是代班");
         }
-        if (username == null || username.isBlank() || password == null || password.length() < 4) {
-            throw new MemberException("請填寫帳號，密碼至少 4 碼");
+        if (username == null || username.isBlank()) {
+            throw new MemberException("請填寫帳號");
         }
+        requirePasswordLength(password);
         if (userRepository.existsByUsername(username.trim())) {
             throw new MemberException("帳號已存在：" + username.trim());
         }
@@ -433,6 +432,9 @@ public class UserService {
             requireAnotherActiveAdmin(userId);
         }
         user.setIsActive(active);
+        if (!active) {
+            user.revokeSessions(); // 之後重新啟用時，停用前的登入不會跟著恢復
+        }
         userRepository.save(user);
     }
 
@@ -490,6 +492,10 @@ public class UserService {
         if (user.isPartTime()) {
             throw new MemberException("代班不能登入，需要登入請改用「轉正職」設定帳號密碼");
         }
+        requirePasswordLength(req.getNewPassword());
+        // 重設通常是因為密碼可能外流，用舊密碼設定的 PIN 碼與已登入的裝置也要一起失效
+        user.setSwitchPin(null);
+        user.revokeSessions();
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
         userRepository.save(user);
     }
@@ -499,15 +505,33 @@ public class UserService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new MemberException(ErrorCode.NOT_FOUND, "找不到使用者：" + username));
 
-        if (!passwordEncoder.matches(req.getOldPassword(), user.getPassword())) {
-            throw new MemberException("目前密碼不正確");
-        }
+        requireCurrentPassword(user, req.getOldPassword());
         if (user.isMustChangePassword()) {
             requireStrongReplacement(req.getOldPassword(), req.getNewPassword());
             user.setMustChangePassword(false);
         }
+        requirePasswordLength(req.getNewPassword());
+        user.revokeSessions();
         user.setPassword(passwordEncoder.encode(req.getNewPassword()));
         userRepository.save(user);
+    }
+
+    /** 拿到別人已登入的裝置時，不能靠這裡一直試出密碼。 */
+    private void requireCurrentPassword(User user, String password) {
+        String key = "current-password|" + user.getId();
+        if (!rateLimiter.tryAcquire(key, MAX_PASSWORD_CHECKS, PASSWORD_CHECK_WINDOW)) {
+            throw new MemberException(ErrorCode.TOO_MANY_REQUESTS, "密碼嘗試次數太多，請 10 分鐘後再試");
+        }
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new MemberException("目前密碼不正確");
+        }
+        rateLimiter.reset(key);
+    }
+
+    private static void requirePasswordLength(String password) {
+        if (password == null || password.isBlank() || password.length() < MIN_PASSWORD_LENGTH) {
+            throw new MemberException("密碼至少需要 " + MIN_PASSWORD_LENGTH + " 個字元");
+        }
     }
 
     /** 取代初始密碼時的要求：初始密碼曾放在部署平台的環境變數，不能沿用，也不能換成容易猜的。 */
@@ -526,9 +550,7 @@ public class UserService {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new MemberException(ErrorCode.NOT_FOUND, "找不到使用者：" + username));
 
-        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
-            throw new MemberException("目前密碼不正確");
-        }
+        requireCurrentPassword(user, currentPassword);
         if (newPin == null || !newPin.matches("\\d{4}")) {
             throw new MemberException("PIN 碼必須是 4 位數字");
         }

@@ -6,14 +6,17 @@ import com.petgrooming.pet_system.annotation.RequireRole;
 import com.petgrooming.pet_system.dto.AppointmentAdminResponse;
 import com.petgrooming.pet_system.dto.MobileAppointmentCardView;
 import com.petgrooming.pet_system.enums.UserRole;
+import com.petgrooming.pet_system.exception.MemberException;
 import com.petgrooming.pet_system.interceptor.MobileRedirectInterceptor;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.service.AppointmentListService;
 import com.petgrooming.pet_system.service.AppointmentQueryService;
 import com.petgrooming.pet_system.service.MobileAppointmentCards;
+import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PendingOperatorMatrixService;
 import com.petgrooming.pet_system.service.RetailProductService;
 import com.petgrooming.pet_system.service.BookingDepositService;
+import com.petgrooming.pet_system.service.SwitchReminderService;
 import com.petgrooming.pet_system.service.TopUpService;
 import com.petgrooming.pet_system.utils.CookieUtils;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,8 +26,10 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -58,6 +63,8 @@ public class MobileMvcController {
     private final RetailProductService retailProductService;
     private final MobileAppointmentCards cards; // 預約卡片、流程階段與日期標籤
     private final PendingOperatorMatrixService pendingOperatorMatrixService;
+    private final SwitchReminderService switchReminderService;
+    private final OperationLogService operationLogService;
 
     @Value("${COOKIE_SECURE:false}")
     private boolean cookieSecure;
@@ -158,6 +165,24 @@ public class MobileMvcController {
         model.addAttribute("user", user);
         model.addAttribute("activeTab", "more");
         return "m/more";
+    }
+
+    /** 閒置多久後詢問「現在是誰在操作？」：全店共用，只有管理員能改。 */
+    @PostMapping("/more/idle-minutes")
+    @RequireRole(UserRole.ADMIN)
+    public String setIdleMinutes(@RequestParam int minutes, RedirectAttributes redirectAttributes,
+            @CurrentUser User user) {
+        try {
+            switchReminderService.setIdleMinutes(minutes, user.getUsername());
+        } catch (MemberException e) {
+            redirectAttributes.addFlashAttribute("toastError", e.getMessage());
+            return "redirect:/m/more";
+        }
+        String label = switchReminderService.label(minutes);
+        operationLogService.log(user, "SETTING", "SWITCH_REMINDER", "閒置詢問操作人", label);
+        redirectAttributes.addFlashAttribute("toast",
+                minutes == 0 ? "閒置後不再詢問是誰在操作" : "閒置 " + label + "後會詢問是誰在操作");
+        return "redirect:/m/more";
     }
 
     // ── 切換網頁版 / 手機版 ─────────────────────────────────────────────

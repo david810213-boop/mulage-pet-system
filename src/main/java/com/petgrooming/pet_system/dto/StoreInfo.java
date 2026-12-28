@@ -51,6 +51,11 @@ public class StoreInfo {
     /** 積分從哪一天開始使用；null 是從一開始。 */
     LocalDate pointsSince;
 
+    /** 做了調理就一定要填洗劑配方才能完成核對。這是既有店家自己的規定，其他店選填。 */
+    boolean formulaRequired;
+    /** 員工 KPI，以及為了統計 KPI 而規定的「結帳一定要選銷售美容師」。既有店家自己的規定，其他店不使用。 */
+    boolean staffKpiEnabled;
+
     /** 這一天的服務要不要計算積分。 */
     public boolean countsPoints(LocalDate serviceDate) {
         return pointsEnabled && (pointsSince == null || serviceDate == null || !serviceDate.isBefore(pointsSince));

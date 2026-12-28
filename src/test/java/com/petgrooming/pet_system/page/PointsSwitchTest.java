@@ -1,6 +1,8 @@
 package com.petgrooming.pet_system.page;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
@@ -14,6 +16,8 @@ import com.petgrooming.pet_system.dto.WalkInOrderCreateRequest;
 import com.petgrooming.pet_system.dto.WalkInOrderResponse;
 import com.petgrooming.pet_system.enums.AppointmentStatus;
 import com.petgrooming.pet_system.enums.PerformanceCategory;
+import com.petgrooming.pet_system.enums.RetailSaleSource;
+import com.petgrooming.pet_system.exception.InventoryException;
 import com.petgrooming.pet_system.model.Appointment;
 import com.petgrooming.pet_system.model.GroomingItem;
 import com.petgrooming.pet_system.model.StoreProfile;
@@ -27,6 +31,8 @@ import com.petgrooming.pet_system.repository.StoreProfileRepository;
 import com.petgrooming.pet_system.repository.WalkInOrderRepository;
 import com.petgrooming.pet_system.service.AppointmentCheckInService;
 import com.petgrooming.pet_system.service.PendingOperatorMatrixService;
+import com.petgrooming.pet_system.service.RetailProductService;
+import com.petgrooming.pet_system.service.RetailSalesService;
 import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.WalkInOrderOperatorService;
 import com.petgrooming.pet_system.service.WalkInOrderService;
@@ -69,6 +75,8 @@ class PointsSwitchTest extends IntegrationTestBase {
     @Autowired private WalkInOrderOperatorService walkInOrderOperatorService;
     @Autowired private AppointmentCheckInService appointmentCheckInService;
     @Autowired private PendingOperatorMatrixService pendingOperatorMatrixService;
+    @Autowired private RetailProductService retailProductService;
+    @Autowired private RetailSalesService retailSalesService;
 
     private MockMvc mvc;
     private StoreProfileRequest original;
@@ -85,6 +93,7 @@ class PointsSwitchTest extends IntegrationTestBase {
         StoreProfile profile = storeProfileRepository.findById(StoreProfile.SINGLE_ID).orElseThrow();
         profile.setPointsEnabled(null);
         profile.setPointsSince(null);
+        profile.setLegacyStore(true);
         storeProfileRepository.save(profile);
         storeProfileService.update(original, "test");
     }
@@ -162,6 +171,51 @@ class PointsSwitchTest extends IntegrationTestBase {
         appointmentCheckInService.endService(appointment.getId(), operator.getUsername());
         assertThat(performanceRecordRepository.findByAppointmentId(appointment.getId())).isEmpty();
         assertThat(walkInOrderOperatorService.operatorPointsReport()).isEmpty();
+    }
+
+    /** 關閉後結帳頁沒有銷售美容師選單，不能因為沒選就擋下結帳。 */
+    @Test
+    void switchedOffCheckoutDoesNotAskForTheSeller() throws Exception {
+        User admin = testData.admin();
+        User member = testData.customer();
+        Long orderId = walkIn(admin, null, member, testData.dog(member).getName()).getId();
+        Long productId = retailProductService.create("開關測試商品" + UUID.randomUUID().toString().substring(0, 6),
+                300, 5, null, 0, null, null).getId();
+        walkInOrderService.addRetailItem(orderId, productId, 1, admin.getUsername());
+
+        assertThatThrownBy(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, orderId, null, null))
+                .isInstanceOf(InventoryException.class);
+        saveSetting(admin, false);
+        assertThatCode(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, orderId, null, null))
+                .doesNotThrowAnyException();
+    }
+
+    /** 員工 KPI 是既有店家自己的規定：其他店就算使用積分，也沒有 KPI 頁面，結帳不必選銷售美容師。 */
+    @Test
+    void otherStoresUsePointsWithoutStaffKpi() throws Exception {
+        User admin = testData.admin();
+        User member = testData.customer();
+        WalkInOrder order = saved(walkIn(admin, null, member, testData.dog(member).getName()));
+        Long productId = retailProductService.create("別店測試商品" + UUID.randomUUID().toString().substring(0, 6),
+                300, 5, null, 0, null, null).getId();
+        walkInOrderService.addRetailItem(order.getId(), productId, 1, admin.getUsername());
+        assertThat(html(admin, "/admin/retail-report")).contains("員工 KPI", "無人推薦");
+
+        StoreProfile profile = storeProfileRepository.findById(StoreProfile.SINGLE_ID).orElseThrow();
+        profile.setLegacyStore(false);
+        storeProfileRepository.save(profile);
+        saveSetting(admin, true);
+
+        assertThat(html(admin, "/admin/retail-report")).contains("零售報表").doesNotContain("員工 KPI", "無人推薦");
+        assertThat(html(admin, "/m/more")).contains("我的績效").doesNotContain("我的 KPI");
+        assertThat(html(admin, "/admin/performance/my")).doesNotContain("我的 KPI");
+        assertThat(html(admin, "/admin/walk-in-orders/" + order.getId() + "/checkout"))
+                .contains("零售商品的銷售美容師", "沒選可以先結帳").doesNotContain("無人推薦");
+        for (String url : List.of("/admin/staff-kpi", "/admin/staff-kpi/export.xlsx", "/admin/performance/my-kpi")) {
+            mvc.perform(WebLogin.as(jwtUtils, admin, get(url))).andExpect(redirectedUrl("/dashboard"));
+        }
+        assertThatCode(() -> retailSalesService.assignSellersAtCheckout(RetailSaleSource.WALK_IN, order.getId(),
+                List.of(productId), List.of(""))).doesNotThrowAnyException();
     }
 
     @Test

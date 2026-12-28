@@ -59,6 +59,16 @@ public class DiscountRuleService {
         return activeOn(date).stream().filter(rule -> rule.getType() == type && rule.matches(petType)).findFirst();
     }
 
+    /** 以前提供過、目前沒有的優惠（結束日期已過）。沒設定過這種優惠的店是 false。 */
+    @Transactional(readOnly = true)
+    public boolean isPaused(DiscountType type, PetType petType) {
+        LocalDate today = LocalDate.now();
+        List<DiscountRule> rules = discountRuleRepository.findAll().stream()
+                .filter(rule -> rule.getType() == type && rule.matches(petType)).toList();
+        return rules.stream().noneMatch(rule -> rule.isActiveOn(today))
+                && rules.stream().anyMatch(rule -> rule.getEndDate() != null && rule.getEndDate().isBefore(today));
+    }
+
     @Transactional
     public DiscountRule create(DiscountRuleRequest req) {
         return save(new DiscountRule(), req);

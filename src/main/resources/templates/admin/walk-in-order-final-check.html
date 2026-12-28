@@ -279,7 +279,6 @@
                 type="submit"
                 class="btn btn-primary"
                 id="submitBtn"
-                disabled
               >
                 送出核對，可進行結帳
               </button>
@@ -312,7 +311,6 @@
       const placeholder = document.getElementById("signaturePlaceholder");
       const hint = document.getElementById("signatureHint");
       const hiddenInput = document.getElementById("signatureData");
-      const submitBtn = document.getElementById("submitBtn");
       const clearBtn = document.getElementById("clearSignatureBtn");
 
       let hasSigned = false;
@@ -393,18 +391,16 @@
           hint.style.color = "var(--brown-light)";
           hint.textContent = "簽名須為親筆手寫，系統才會受理此核對";
         }
-        submitBtn.disabled = !hasSigned;
       }
 
       const formEl = document.getElementById("finalCheckForm");
       if (formEl) {
+        FormReminder.extra(formEl, function () {
+          return hasSigned ? [] : [{ el: canvas.parentElement, text: "請家長在簽名板簽名" }];
+        });
         formEl.addEventListener("submit", function (e) {
           // 「保存核對單」不需要簽名
           if (e.submitter && e.submitter.dataset.draft) {
-            return;
-          }
-          if (!hasSigned) {
-            e.preventDefault();
             return;
           }
           hiddenInput.value = canvas.toDataURL("image/png");

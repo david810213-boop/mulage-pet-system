@@ -534,7 +534,7 @@
 
       function renderError(msg) {
         document.getElementById("app").innerHTML =
-          '<div class="loading-page" style="color:#8B0000">' + msg + "</div>";
+          '<div class="loading-page" style="color:#8B0000">' + escapeHtml(msg) + "</div>";
       }
 
       let bookingRules = null;

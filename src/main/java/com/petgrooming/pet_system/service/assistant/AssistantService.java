@@ -5,11 +5,14 @@ import com.petgrooming.pet_system.dto.AssistantMessageRequest;
 import com.petgrooming.pet_system.dto.AssistantQuotaResponse;
 import com.petgrooming.pet_system.dto.AssistantReplyResponse;
 import com.petgrooming.pet_system.dto.AssistantTrialView;
+import com.petgrooming.pet_system.enums.DiscountType;
+import com.petgrooming.pet_system.enums.PetType;
 import com.petgrooming.pet_system.exception.AssistantException;
 import com.petgrooming.pet_system.exception.ErrorCode;
 import com.petgrooming.pet_system.model.AssistantMessage;
 import com.petgrooming.pet_system.model.User;
 import com.petgrooming.pet_system.repository.AssistantMessageRepository;
+import com.petgrooming.pet_system.service.DiscountRuleService;
 import com.petgrooming.pet_system.service.OnlineBookingService;
 import com.petgrooming.pet_system.service.StoreProfileService;
 import com.petgrooming.pet_system.service.assistant.LlmClient.LlmResult;
@@ -21,6 +24,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -53,6 +58,7 @@ public class AssistantService {
     private final AssistantMessageRepository repository;
     private final OnlineBookingService onlineBookingService;
     private final StoreProfileService storeProfileService;
+    private final DiscountRuleService discountRuleService;
 
     private String assistantName() {
         return storeProfileService.current().getAssistantName();
@@ -65,8 +71,30 @@ public class AssistantService {
         return new AssistantQuotaResponse(true, remainingToday(user), settings.getDailyQuestionLimit());
     }
 
+    /** 同時最多幾題在等模型回答：等待期間會佔用伺服器資源，太多會拖慢整個系統。 */
+    private static final int MAX_CONCURRENT_QUESTIONS = 3;
+
+    private final Set<Long> answering = ConcurrentHashMap.newKeySet();
+
+    /** 每位會員一次只處理一題（同時送很多題會繞過每日題數），全店同時處理的題數也有上限。 */
     public AssistantReplyResponse ask(User user, AssistantMessageRequest req) {
-        if (user == null || !settings.availableTo(user.getId())) {
+        if (user == null) {
+            throw new AssistantException(ErrorCode.FORBIDDEN, assistantName() + "目前還沒開放");
+        }
+        if (answering.size() >= MAX_CONCURRENT_QUESTIONS || !answering.add(user.getId())) {
+            throw new AssistantException(ErrorCode.TOO_MANY_REQUESTS, assistantName() + "正在回答其他問題，請稍等一下再問");
+        }
+        try {
+            // 頁面名稱由前端帶入，不能讓顧客冒用「後台試問」，那一類不計入每日題數
+            boolean fakeTrial = AssistantMessage.PAGE_TRIAL.equalsIgnoreCase(req.page() == null ? "" : req.page().trim());
+            return answer(user, fakeTrial ? new AssistantMessageRequest(req.message(), null) : req);
+        } finally {
+            answering.remove(user.getId());
+        }
+    }
+
+    private AssistantReplyResponse answer(User user, AssistantMessageRequest req) {
+        if (!settings.availableTo(user.getId())) {
             throw new AssistantException(ErrorCode.FORBIDDEN, assistantName() + "目前還沒開放");
         }
         String message = req.message().trim();
@@ -234,7 +262,8 @@ public class AssistantService {
 
     private LlmResult call(User user, List<Map<String, Object>> messages, String page, boolean allowTools) {
         return llmClient.send(prompt.cachedSystem(),
-                prompt.dynamicSystem(LocalDateTime.now(), user.getName(), page, onlineBookingService.isEnabled()),
+                prompt.dynamicSystem(LocalDateTime.now(), user.getName(), page, onlineBookingService.isEnabled(),
+                        discountRuleService.isPaused(DiscountType.FIRST_VISIT, PetType.DOG)),
                 tools.definitions(), messages, allowTools);
     }
 

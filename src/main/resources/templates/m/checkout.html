@@ -12,6 +12,7 @@
     <div class="sub" th:text="${subtitle}">豆豆，陳小姐</div>
   </div>
   <span class="av" th:classappend="${avSpecies}" th:text="${avInitial}">豆</span>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -70,7 +71,7 @@
     <div class="section-h"><h2>付款方式</h2></div>
 
     <label class="pay">
-      <input type="radio" name="paymentMethod" value="CASH" th:attr="data-amount=${standardAmount}" />
+      <input type="radio" name="paymentMethod" value="CASH" required data-label="付款方式" th:attr="data-amount=${standardAmount}" />
       <span class="dot"></span>
       <span class="nm">現金<small th:if="${standardTail > 0}" th:text="'已扣尾數折讓 NT$ ' + ${standardTail}">已扣尾數折讓 NT$ 30</small></span>
       <span class="pr num" th:text="${#numbers.formatInteger(standardAmount, 1, 'COMMA')}">1,050</span>
@@ -127,6 +128,7 @@
 </main>
 
 <div class="actionbar">
+  <div th:replace="~{m/fragments/app :: operatorStrip}"></div>
   <div class="form-err" id="payErr" hidden>請先選擇付款方式</div>
   <div class="total-row">
     <div class="sum"><small id="payLabel">應收</small><b class="num" id="payTotal">—</b></div>
@@ -237,6 +239,7 @@
     }
   })();
 </script>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 <script src="/js/barcode-scan.js?v=2"></script>
 </body>

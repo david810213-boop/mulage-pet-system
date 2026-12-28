@@ -110,7 +110,7 @@
                 <option
                   th:each="pet : ${myPets}"
                   th:value="${pet.id}"
-                  th:text="${pet.name + '（' + pet.sizeCategoryLabel + '・' + pet.coatTypeLabel + '）'}"
+                  th:text="${pet.nameWithBreed + '（' + pet.sizeCategoryLabel + '・' + pet.coatTypeLabel + '）'}"
                   th:attr="data-recommend=${#strings.listJoin(pet.recommendedItemCodes, ',')},data-existing=${pet.isExistingCustomer},data-pettype=${pet.petType},data-weight=${pet.weight},data-coat-type=${pet.coatType},data-cat-coat-category=${pet.catCoatCategory},data-locked-item-id=${pet.lockedGroomingItemId},data-locked-codes=${pet.lockedItemCodesCsv},data-menu-item-ids=${#strings.listJoin(pet.menuItemIds, ',')}"
                 ></option>
               </select>
@@ -496,7 +496,6 @@
                 type="submit"
                 class="btn btn-primary"
                 id="submitBtn"
-                th:disabled="${!user.staffOrAdmin}"
                 style="padding: 10px 24px; min-width: auto; height: auto"
               >
                 確認送出預約
@@ -520,12 +519,22 @@
       </div>
     </div>
     <script>
-      document.getElementById("submitBtn").form.addEventListener("submit", function (e) {
+      const bookForm = document.getElementById("submitBtn").form;
+      const signaturePad = document.getElementById("signaturePad"); // 員工代客預約不簽契約，沒有簽名板
+      let hasSigned = false;
+
+      FormReminder.extra(bookForm, function () {
+        const missing = [];
         if (!document.getElementById("startTimeHidden").value) {
-          e.preventDefault();
-          alert("請先選擇預約時段");
-          return;
+          missing.push({ el: document.getElementById("slotsField"), text: "請選擇預約時段" });
         }
+        const agree = document.getElementById("contractAgreeCheckbox");
+        if (agree && agree.disabled) missing.push({ el: agree, text: "契約還沒載入，請重新整理頁面再送出" });
+        if (signaturePad && !hasSigned) missing.push({ el: signaturePad.parentElement, text: "請在簽名板簽名" });
+        return missing;
+      });
+
+      bookForm.addEventListener("submit", function (e) {
         // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
         if (!document.querySelector('input[name="selectedItems"]:checked')
             && !confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {
@@ -546,16 +555,13 @@
       /*<![CDATA[*/
       /*]]>*/
 
-      const canvas = document.getElementById("signaturePad");
+      const canvas = signaturePad;
       const ctx = canvas.getContext("2d");
       const placeholder = document.getElementById("signaturePlaceholder");
       const hint = document.getElementById("signatureHint");
       const hiddenInput = document.getElementById("contractSignatureData");
-      const submitBtn = document.getElementById("submitBtn");
-      const agreeCheckbox = document.getElementById("contractAgreeCheckbox");
       const clearBtn = document.getElementById("clearSignatureBtn");
 
-      let hasSigned = false;
       let drawing = false;
 
       // Canvas 實際繪圖解析度對齊顯示尺寸，簽名線條才不會模糊或跑位
@@ -623,8 +629,6 @@
       });
 
       function updateSubmitState() {
-        const agreed = agreeCheckbox.checked;
-
         if (!hasSigned) {
           hint.style.color = "var(--brown-light)";
           hint.textContent = "簽名須為親筆手寫，系統才會受理此預約";
@@ -632,19 +636,11 @@
           hint.style.color = "#2e7d32";
           hint.textContent = "✓ 已完成簽名";
         }
-
-        submitBtn.disabled = !(agreed && hasSigned);
       }
 
-      agreeCheckbox.addEventListener("change", updateSubmitState);
-
       // 送出表單前，把簽名畫布內容轉成圖片資料寫入隱藏欄位
-      document.getElementById("submitBtn").form.addEventListener("submit", function (e) {
+      bookForm.addEventListener("submit", function (e) {
         if (e.defaultPrevented) return;
-        if (!hasSigned) {
-          e.preventDefault();
-          return;
-        }
         hiddenInput.value = canvas.toDataURL("image/png");
       });
     </script>

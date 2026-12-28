@@ -21,4 +21,13 @@ public final class StoreRules {
 
     /** 簽名圖片 data URL 的最短長度，太短代表只點了一下或沒簽。 */
     public static final int MIN_SIGNATURE_LENGTH = 1000;
+
+    /** 簽名圖片 data URL 的最長長度（約 750 KB 的圖片），正常簽名遠小於這個大小。 */
+    public static final int MAX_SIGNATURE_LENGTH = 1_000_000;
+
+    /** 零售商品一次最多加購的件數，每件會建立一筆明細。 */
+    public static final int MAX_RETAIL_QUANTITY = 99;
+
+    /** 每位會員同時最多幾筆待審核的儲值申請。 */
+    public static final int MAX_PENDING_TOP_UPS = 5;
 }

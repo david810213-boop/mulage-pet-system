@@ -11,6 +11,7 @@
     <div style="font-size:18px">代客預約</div>
     <div class="sub" th:text="${memberName}">陳小姐</div>
   </div>
+  <button th:replace="~{m/fragments/app :: operator}"></button>
 </header>
 
 <main class="wrap">
@@ -20,7 +21,7 @@
     <div class="empty" th:if="${pets.isEmpty()}">這位會員還沒有毛孩資料，請先到網頁版會員資料新增毛孩。</div>
     <a th:each="p : ${pets}" class="card" th:href="@{/m/appointments/book(forUsername=${forUsername},petId=${p.id})}">
       <span class="main">
-        <span class="nm" th:text="${p.name}">豆豆</span>
+        <span class="nm" th:text="${p.nameWithBreed}">豆豆-柴犬</span>
         <span class="sb" style="display:block" th:text="${p.sizeCategoryLabel} + '・' + ${p.coatTypeLabel}">中型・中長毛</span>
       </span>
       <svg class="i chev"><use href="#i-chev"/></svg>
@@ -90,10 +91,11 @@
 </main>
 
 <div class="actionbar" th:if="${pet != null}">
+  <div th:replace="~{m/fragments/app :: operatorStrip}"></div>
   <div class="hint" id="bookHint">選好時段後即可送出</div>
   <div class="total-row">
     <div class="sum"><small id="countLabel">已選 0 項</small><b class="num" id="totalLabel">NT$ 0</b></div>
-    <button type="submit" form="bookForm" class="btn pri" id="submitBtn" disabled>確認預約</button>
+    <button type="submit" form="bookForm" class="btn pri" id="submitBtn">確認預約</button>
   </div>
 </div>
 
@@ -200,11 +202,14 @@
     if (dateInput.value) loadSlots();
 
     function update() {
-      var hasSlot = !!startHidden.value;
-      submit.disabled = !hasSlot;
-      hint.textContent = hasSlot ? "確認無誤就可以送出" : "還沒選時段";
+      hint.textContent = startHidden.value ? "確認無誤就可以送出" : "還沒選時段";
     }
 
+    FormReminder.extra(form, function () {
+      var missing = [];
+      if (!startHidden.value) missing.push({ el: document.getElementById("slotBox"), text: "請選擇預約時段" });
+      return missing;
+    });
     form.addEventListener("submit", function (e) {
       if (submit.disabled) { e.preventDefault(); return; }
       var any = Array.prototype.some.call(boxes, function (b) { return b.checked; });
@@ -220,6 +225,7 @@
 </script>
 <th:block th:replace="~{fragments/weight-reminder :: weightReminder}"></th:block>
 </th:block>
+<th:block th:replace="~{m/fragments/app :: switchUser}"></th:block>
 <script th:replace="~{m/fragments/app :: pwa}"></script>
 </body>
 </html>
