@@ -14,7 +14,6 @@ import com.petgrooming.pet_system.service.GroomingMenuFilter;
 import com.petgrooming.pet_system.service.MobileViewHelper;
 import com.petgrooming.pet_system.service.OperationLogService;
 import com.petgrooming.pet_system.service.PetService;
-import com.petgrooming.pet_system.service.StoreSettingsService;
 import com.petgrooming.pet_system.service.UserService;
 import com.petgrooming.pet_system.service.interfaces.GroomingService;
 import jakarta.validation.Valid;
@@ -35,7 +34,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 手機版代客預約：先在會員列表選會員，再選毛孩，最後選日期時段、項目，請顧客看契約並簽名。
+ * 手機版代客預約：先在會員列表選會員，再選毛孩，最後選日期時段、項目。
  * 送出後跟網頁版代客預約走同一個 {@code AppointmentService.book}。
  */
 @Controller
@@ -50,7 +49,6 @@ public class MobileBookingController {
     private final GroomingMenuFilter groomingMenuFilter;
     private final AppointmentService appointmentService;
     private final OperationLogService operationLogService;
-    private final StoreSettingsService storeSettingsService;
     private final MobileViewHelper view;
 
     @GetMapping
@@ -111,13 +109,12 @@ public class MobileBookingController {
             }
         }
 
-        // 送出失敗：留在原頁，日期與已勾的項目保留，只需要重選時段、重新簽名
+        // 送出失敗：留在原頁，日期與已勾的項目保留，只需要重選時段
         List<PetResponse> pets = petService.getMyPets(member.getUsername());
         PetResponse pet = pickPet(pets, req.getPetId());
         fillModel(model, user, member, pets, pet,
                 req.getSelectedItems() != null ? Set.copyOf(req.getSelectedItems()) : Set.of());
         model.addAttribute("bookDate", req.getDate());
-        model.addAttribute("photoConsent", Boolean.TRUE.equals(req.getPhotoShareConsent()));
         model.addAttribute("toastError", error);
         return "m/book";
     }
@@ -146,7 +143,6 @@ public class MobileBookingController {
         model.addAttribute("preselected", preselected);
         model.addAttribute("lockedCodes", groomingMenuFilter.lockedComboCodes(pet));
         model.addAttribute("weightMissing", groomingMenuFilter.needsWeight(petType, pet));
-        model.addAttribute("companySignatureImage", storeSettingsService.getCompanySignatureImage());
     }
 
     /** 預設勾選：依體型建議的洗澡項目，加上固定組合裡的項目（跟網頁版代客預約相同）。 */

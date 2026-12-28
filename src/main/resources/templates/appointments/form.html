@@ -338,8 +338,8 @@
               </script>
             </div>
 
-            <!-- ── 寵物美容定型化契約 ── -->
-            <div class="field" style="margin-bottom: 1.5rem">
+            <!-- ── 寵物美容定型化契約（員工代客預約時顧客不在現場，不簽） ── -->
+            <div class="field" style="margin-bottom: 1.5rem" th:unless="${user.staffOrAdmin}">
               <label
                 style="
                   display: block;
@@ -516,20 +516,42 @@
         </div>
       </div>
     </div>
+    <script>
+      const bookForm = document.getElementById("submitBtn").form;
+      const signaturePad = document.getElementById("signaturePad"); // 員工代客預約不簽契約，沒有簽名板
+      let hasSigned = false;
+
+      FormReminder.extra(bookForm, function () {
+        const missing = [];
+        if (!document.getElementById("startTimeHidden").value) {
+          missing.push({ el: document.getElementById("slotsField"), text: "請選擇預約時段" });
+        }
+        if (signaturePad && !hasSigned) missing.push({ el: signaturePad.parentElement, text: "請在簽名板簽名" });
+        return missing;
+      });
+
+      bookForm.addEventListener("submit", function (e) {
+        // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
+        if (!document.querySelector('input[name="selectedItems"]:checked')
+            && !confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {
+          e.preventDefault();
+        }
+      });
+    </script>
+    <th:block th:unless="${user.staffOrAdmin}">
     <script src="/liff/contract-loader.js?v=2"></script>
     <script>MulageContract.load(document.getElementById("contractBodyHolder"));</script>
     <script th:inline="javascript">
       /*<![CDATA[*/
       /*]]>*/
 
-      const canvas = document.getElementById("signaturePad");
+      const canvas = signaturePad;
       const ctx = canvas.getContext("2d");
       const placeholder = document.getElementById("signaturePlaceholder");
       const hint = document.getElementById("signatureHint");
       const hiddenInput = document.getElementById("contractSignatureData");
       const clearBtn = document.getElementById("clearSignatureBtn");
 
-      let hasSigned = false;
       let drawing = false;
 
       // Canvas 實際繪圖解析度對齊顯示尺寸，簽名線條才不會模糊或跑位
@@ -606,26 +628,13 @@
         }
       }
 
-      FormReminder.extra(document.querySelector("form"), function () {
-        const missing = [];
-        if (!document.getElementById("startTimeHidden").value) {
-          missing.push({ el: document.getElementById("slotsField"), text: "請選擇預約時段" });
-        }
-        if (!hasSigned) missing.push({ el: canvas.parentElement, text: "請在簽名板簽名" });
-        return missing;
-      });
-
       // 送出表單前，把簽名畫布內容轉成圖片資料寫入隱藏欄位
-      document.querySelector("form").addEventListener("submit", function (e) {
-        // 沒勾項目＝初次現場評估（只有第一次來的毛孩可以，後端會檢查）
-        if (!document.querySelector('input[name="selectedItems"]:checked')
-            && !confirm("沒有勾選服務項目，將建立成「初次・現場評估」預約（只限第一次來的毛孩），確定嗎？")) {
-          e.preventDefault();
-          return;
-        }
+      bookForm.addEventListener("submit", function (e) {
+        if (e.defaultPrevented) return;
         hiddenInput.value = canvas.toDataURL("image/png");
       });
     </script>
+    </th:block>
     <script>
       let selectedSlotEl = null;
 

@@ -55,6 +55,7 @@ public class AppointmentResponse {
     private String depositRefundStatus;  // NONE / PENDING / DONE
     private String depositRefundStatusLabel;
     private int rescheduleCount;
+    private boolean contractSigned;     // 員工代客預約沒有簽契約，「查看契約」不顯示
     private String rescheduledFrom;
 
     // 從 Entity 轉成 DTO 的靜態工廠方法
@@ -93,6 +94,7 @@ public class AppointmentResponse {
         res.setDepositRefundStatus(a.getDepositRefundStatus().name());
         res.setDepositRefundStatusLabel(a.getDepositRefundStatus().getLabel());
         res.setRescheduleCount(a.getRescheduleCount());
+        res.setContractSigned(a.getContractAgreedAt() != null);
         res.setRescheduledFrom(a.getRescheduledFrom());
         return res;
     }
